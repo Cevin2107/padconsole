@@ -379,6 +379,13 @@ export function CardTable({ room }: { room: RoomView }) {
   const settings = room.cardSettings!,
     state = room.cards;
   const result = !!state?.done;
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const update = () => setFullscreen(Boolean(document.fullscreenElement));
+    update();
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
   const resolution = state?.tan?.resolved;
   const incoming = state?.history.at(-1)?.id;
   const displaySeats = room.seats.filter((seat) =>
@@ -415,7 +422,25 @@ export function CardTable({ room }: { room: RoomView }) {
           Ván {room.round}/{room.rounds} ·{" "}
           {settings.reverse ? "↺ Ngược chiều" : "↻ Thuận chiều"}
         </p>
-        <button onClick={() => socket.emit("command", "lobby")}>Về sảnh</button>
+        <div className="card-tv-actions">
+          {document.fullscreenEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                void (
+                  document.fullscreenElement
+                    ? document.exitFullscreen()
+                    : document.documentElement.requestFullscreen()
+                ).catch(() => {});
+              }}
+            >
+              {fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+            </button>
+          )}
+          <button onClick={() => socket.emit("command", "lobby")}>
+            Về sảnh
+          </button>
+        </div>
       </header>
       <section className="card-table-felt" aria-label="Bàn bài chung">
         {!state ? (
@@ -887,236 +912,243 @@ export function CardPhone({
         </p>
         {turn && <Clock deadline={state?.deadline ?? 0} />}
       </header>
-      {tan && (
-        <>
-          <div className="card-phone-context">
-            <strong>Chất chủ {cardLabel(tan.trump).slice(-1)}</strong>
-            <span>
-              {seatName(room, tan.attacker)} tấn {seatName(room, tan.defender)}{" "}
-              · Nọc còn {tan.deck} lá
-            </span>
-          </div>
-          {defense && (
-            <p className="card-context">
-              Chọn lá trên tay rồi chọn ô cần đỡ, hoặc kéo lá lên ô đó.
-            </p>
-          )}
-          <TableCards
-            room={room}
-            slots={tan.slots}
-            target={target}
-            eligible={settings.hints || defense ? legal : []}
-            pick={defense ? setTarget : undefined}
-          />
-          <p>
-            {tan.slots.filter((slot) => slot.defense === null).length} lá chưa
-            đỡ · Còn tấn tối đa {tan.max - tan.slots.length} ·{" "}
-            {tan.ranks.map((n) => ranks[n - 2]).join(", ")}
-          </p>
-        </>
-      )}
-      {state && !tan && (
-        <>
-          <div className="card-phone-context">
-            <strong>
-              {poker
-                ? "Bài chung · " + state.phase
-                : state.board.length
-                  ? "Bộ cần chặn · " + state.phase
-                  : state.phase}
-            </strong>
-            {poker && (
-              <span>
-                {state.players.find((p) => p.id === id)?.stack ?? 0} chip của
-                bạn
-                {options
-                  ? options.call
-                    ? " · Cần theo " +
-                      Math.min(options.call, options.stack) +
-                      " chip"
-                    : " · Có thể Check"
-                  : ""}
-              </span>
-            )}
-          </div>
-          <div className="public-cards">
-            {state.board.map((card) => (
-              <Face card={card} key={card} />
-            ))}
-          </div>
-        </>
-      )}
-      <p className="card-hand-label">
-        Bài của bạn <strong>{cards.length} lá</strong>
-      </p>
-      <div className="private-cards" aria-label="Bài của bạn">
-        {cards.map((card) => (
-          <button
-            type="button"
-            key={card}
-            data-card-id={card}
-            data-trump={tan && suit(tan.trump) === suit(card)}
-            aria-pressed={selected.includes(card)}
-            onPointerDown={(e) => press(e, card)}
-            onPointerMove={slide}
-            onPointerUp={release}
-            onPointerCancel={release}
-            onClick={(e) => {
-              if (!poker && e.detail === 0)
-                select((all) =>
-                  all.includes(card)
-                    ? all.filter((v) => v !== card)
-                    : defense
-                      ? [card]
-                      : [...all, card],
-                );
-            }}
-          >
-            <Face card={card} />
-          </button>
-        ))}
-      </div>
-      {preview && (
-        <p>
-          {selected.length} lá · {preview}
-        </p>
-      )}
-      {!poker && (
-        <div className="card-actions">
-          <label>
-            Xếp bài
-            <select value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="rank">Theo số</option>
-              <option value="suit">Theo chất</option>
-              <option value="group">Theo bộ</option>
-            </select>
-          </label>
-          <button
-            onClick={() => {
-              select([]);
-              setTarget(undefined);
-            }}
-          >
-            Bỏ chọn
-          </button>
-          {settings.hints && (
-            <button disabled={!turn} onClick={hintCards}>
-              Gợi ý
-            </button>
-          )}
-          {!defense && (
-            <label className="card-toggle">
-              <input
-                type="checkbox"
-                checked={swipe}
-                onChange={(e) => setSwipe(e.target.checked)}
-              />
-              Vuốt lên để xác nhận
-            </label>
-          )}
-        </div>
-      )}
-      <div className="card-actions">
-        {poker && (
+      <section
+        className="card-phone-play"
+        aria-label="Bài trên bàn và bài trên tay"
+      >
+        {tan && (
           <>
-            <button
-              disabled={!turn || !options}
-              onClick={() => setConfirm("fold")}
-            >
-              Fold
-            </button>
-            <button
-              disabled={!turn || !options}
-              onClick={() => send(options?.call ? "call" : "check")}
-            >
-              {options?.call
-                ? "Call " + Math.min(options.call, options.stack)
-                : "Check"}
-            </button>
-            {slider && (
-              <>
-                <label>
-                  Mức tăng
-                  <input
-                    type="range"
-                    min={options.min}
-                    max={options.max}
-                    value={amount}
-                    onChange={(e) => setAmount(+e.target.value)}
-                  />
-                </label>
-                <button onClick={() => setAmount(options.min)}>
-                  Tối thiểu
-                </button>
-                <button onClick={() => send("raise")}>
-                  Đặt / tăng {amount}
-                </button>
-              </>
+            <div className="card-phone-context">
+              <strong>Chất chủ {cardLabel(tan.trump).slice(-1)}</strong>
+              <span>
+                {seatName(room, tan.attacker)} tấn{" "}
+                {seatName(room, tan.defender)} · Nọc còn {tan.deck} lá
+              </span>
+            </div>
+            {defense && (
+              <p className="card-context">
+                Chọn lá trên tay rồi chọn ô cần đỡ, hoặc kéo lá lên ô đó.
+              </p>
             )}
-            <button
-              disabled={!turn || !allIn}
-              onClick={() => setConfirm("all-in")}
-            >
-              All-in
-            </button>
+            <TableCards
+              room={room}
+              slots={tan.slots}
+              target={target}
+              eligible={settings.hints || defense ? legal : []}
+              pick={defense ? setTarget : undefined}
+            />
+            <p>
+              {tan.slots.filter((slot) => slot.defense === null).length} lá chưa
+              đỡ · Còn tấn tối đa {tan.max - tan.slots.length} ·{" "}
+              {tan.ranks.map((n) => ranks[n - 2]).join(", ")}
+            </p>
           </>
         )}
-        {!poker &&
-          (defense ? (
-            <>
-              <button
-                className="primary"
-                disabled={
-                  !turn || selected.length !== 1 || target === undefined
-                }
-                onClick={() => send("defend")}
-              >
-                Xác nhận đỡ
-              </button>
-              <button disabled={!turn} onClick={() => setConfirm("take")}>
-                Ôm bài
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                className="primary"
-                disabled={(!turn && !outsideTurn) || !selected.length}
-                onClick={() => send(tan ? "attack" : "play")}
-              >
-                {tan ? "Tấn bài" : "Đánh bài"}
-              </button>
-              <button
-                disabled={
-                  !turn || !(tan ? tan.slots.length : state?.board.length)
-                }
-                onClick={() => send("pass")}
-              >
-                {tan ? "Không tấn thêm" : "Bỏ lượt"}
-              </button>
-            </>
+        {state && !tan && (
+          <>
+            <div className="card-phone-context">
+              <strong>
+                {poker
+                  ? "Bài chung · " + state.phase
+                  : state.board.length
+                    ? "Bộ cần chặn · " + state.phase
+                    : state.phase}
+              </strong>
+              {poker && (
+                <span>
+                  {state.players.find((p) => p.id === id)?.stack ?? 0} chip của
+                  bạn
+                  {options
+                    ? options.call
+                      ? " · Cần theo " +
+                        Math.min(options.call, options.stack) +
+                        " chip"
+                      : " · Có thể Check"
+                    : ""}
+                </span>
+              )}
+            </div>
+            <div className="public-cards">
+              {state.board.map((card) => (
+                <Face card={card} key={card} />
+              ))}
+            </div>
+          </>
+        )}
+        <p className="card-hand-label">
+          Bài của bạn <strong>{cards.length} lá</strong>
+        </p>
+        <div className="private-cards" aria-label="Bài của bạn">
+          {cards.map((card) => (
+            <button
+              type="button"
+              key={card}
+              data-card-id={card}
+              data-trump={tan && suit(tan.trump) === suit(card)}
+              aria-pressed={selected.includes(card)}
+              onPointerDown={(e) => press(e, card)}
+              onPointerMove={slide}
+              onPointerUp={release}
+              onPointerCancel={release}
+              onClick={(e) => {
+                if (!poker && e.detail === 0)
+                  select((all) =>
+                    all.includes(card)
+                      ? all.filter((v) => v !== card)
+                      : defense
+                        ? [card]
+                        : [...all, card],
+                  );
+              }}
+            >
+              <Face card={card} />
+            </button>
           ))}
-      </div>
-      {confirm && (
-        <div role="alert" className="card-confirm">
-          <p>
-            Xác nhận{" "}
-            {confirm === "take"
-              ? "ôm toàn bộ bài trên bàn"
-              : confirm === "attack"
-                ? "tấn bài"
-                : confirm === "play"
-                  ? "đánh bài"
-                  : confirm}
-            ?
-          </p>
-          <button onClick={() => setConfirm(undefined)}>Hủy</button>
-          <button className="primary" onClick={() => send(confirm)}>
-            Xác nhận
-          </button>
         </div>
-      )}
-      {error && <p role="alert">{error}</p>}
+        {preview && (
+          <p>
+            {selected.length} lá · {preview}
+          </p>
+        )}
+      </section>
+      <section className="card-phone-controls" aria-label="Thao tác chơi bài">
+        {!poker && (
+          <div className="card-actions">
+            <label>
+              Xếp bài
+              <select value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="rank">Theo số</option>
+                <option value="suit">Theo chất</option>
+                <option value="group">Theo bộ</option>
+              </select>
+            </label>
+            <button
+              onClick={() => {
+                select([]);
+                setTarget(undefined);
+              }}
+            >
+              Bỏ chọn
+            </button>
+            {settings.hints && (
+              <button disabled={!turn} onClick={hintCards}>
+                Gợi ý
+              </button>
+            )}
+            {!defense && (
+              <label className="card-toggle">
+                <input
+                  type="checkbox"
+                  checked={swipe}
+                  onChange={(e) => setSwipe(e.target.checked)}
+                />
+                Vuốt lên để xác nhận
+              </label>
+            )}
+          </div>
+        )}
+        <div className="card-actions">
+          {poker && (
+            <>
+              <button
+                disabled={!turn || !options}
+                onClick={() => setConfirm("fold")}
+              >
+                Fold
+              </button>
+              <button
+                disabled={!turn || !options}
+                onClick={() => send(options?.call ? "call" : "check")}
+              >
+                {options?.call
+                  ? "Call " + Math.min(options.call, options.stack)
+                  : "Check"}
+              </button>
+              {slider && (
+                <>
+                  <label>
+                    Mức tăng
+                    <input
+                      type="range"
+                      min={options.min}
+                      max={options.max}
+                      value={amount}
+                      onChange={(e) => setAmount(+e.target.value)}
+                    />
+                  </label>
+                  <button onClick={() => setAmount(options.min)}>
+                    Tối thiểu
+                  </button>
+                  <button onClick={() => send("raise")}>
+                    Đặt / tăng {amount}
+                  </button>
+                </>
+              )}
+              <button
+                disabled={!turn || !allIn}
+                onClick={() => setConfirm("all-in")}
+              >
+                All-in
+              </button>
+            </>
+          )}
+          {!poker &&
+            (defense ? (
+              <>
+                <button
+                  className="primary"
+                  disabled={
+                    !turn || selected.length !== 1 || target === undefined
+                  }
+                  onClick={() => send("defend")}
+                >
+                  Xác nhận đỡ
+                </button>
+                <button disabled={!turn} onClick={() => setConfirm("take")}>
+                  Ôm bài
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className="primary"
+                  disabled={(!turn && !outsideTurn) || !selected.length}
+                  onClick={() => send(tan ? "attack" : "play")}
+                >
+                  {tan ? "Tấn bài" : "Đánh bài"}
+                </button>
+                <button
+                  disabled={
+                    !turn || !(tan ? tan.slots.length : state?.board.length)
+                  }
+                  onClick={() => send("pass")}
+                >
+                  {tan ? "Không tấn thêm" : "Bỏ lượt"}
+                </button>
+              </>
+            ))}
+        </div>
+        {confirm && (
+          <div role="alert" className="card-confirm">
+            <p>
+              Xác nhận{" "}
+              {confirm === "take"
+                ? "ôm toàn bộ bài trên bàn"
+                : confirm === "attack"
+                  ? "tấn bài"
+                  : confirm === "play"
+                    ? "đánh bài"
+                    : confirm}
+              ?
+            </p>
+            <button onClick={() => setConfirm(undefined)}>Hủy</button>
+            <button className="primary" onClick={() => send(confirm)}>
+              Xác nhận
+            </button>
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
     </main>
   );
 }

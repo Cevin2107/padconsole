@@ -574,6 +574,130 @@
 .card-phone[data-game="poker-holdem"] .private-cards .playing-card {
   width: clamp(60px, 16vw, 92px);
 }
+.card-table-page {
+  width: 100%;
+  max-width: none;
+  padding: clamp(10px, 2vh, 24px) clamp(14px, 2.6vw, 46px);
+  background: radial-gradient(
+    ellipse at 50% -20%,
+    var(--room-light),
+    #101316 74%
+  );
+}
+.card-table-felt {
+  width: 100%;
+  border-radius: 28% / 37%;
+  border-width: clamp(8px, 1.15vw, 22px);
+}
+.card-tv-actions {
+  display: flex;
+  gap: 8px;
+}
+.card-tv-actions button:first-child:not(:last-child) {
+  background: #182428;
+  color: #f0d6a5;
+  border: 1px solid #a98d675e;
+}
+.card-phone-play,
+.card-phone-controls {
+  min-width: 0;
+}
+.card-phone-play {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.card-phone-controls {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+@media (orientation: landscape) and (max-height: 650px) {
+  .card-phone {
+    width: 100%;
+    max-width: none;
+    min-height: 100dvh;
+    grid-template-columns: minmax(0, 2.45fr) minmax(175px, 1fr);
+    gap: 8px 12px;
+    padding: max(7px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .card-phone header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    text-align: left;
+  }
+  .card-phone h1 {
+    font-size: clamp(15px, 2.55vw, 26px);
+  }
+  .card-phone .card-phone-meta {
+    margin: 0 !important;
+  }
+  .card-phone .card-phone-turn {
+    padding: 3px 9px;
+    border-radius: 16px;
+    background: #253a3c;
+  }
+  .card-phone-context {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 5px 9px;
+  }
+  .card-phone-play {
+    gap: 5px;
+  }
+  .card-phone-play > p,
+  .card-phone-context {
+    font-size: clamp(11px, 1.8vw, 15px);
+  }
+  .card-phone .card-hand-label {
+    padding-top: 5px;
+  }
+  .card-phone .private-cards {
+    padding-top: 11px;
+  }
+  .card-phone .private-cards .playing-card {
+    width: clamp(30px, 5.8vw, 50px);
+    font-size: 15px;
+  }
+  .card-phone .public-cards .playing-card {
+    width: clamp(30px, 6vw, 48px);
+  }
+  .card-phone[data-game="poker-holdem"] .private-cards .playing-card {
+    width: clamp(49px, 8vw, 72px);
+  }
+  .card-phone-controls {
+    padding: 8px;
+    border: 1px solid #cfb58c50;
+    border-radius: 14px;
+    background: #17242be8;
+    gap: 8px;
+  }
+  .card-phone-controls .card-actions {
+    gap: 6px;
+  }
+  .card-phone-controls .card-actions button {
+    flex: 1 1 auto;
+    padding: 6px 8px;
+    font-size: 13px;
+    min-height: 35px;
+  }
+  .card-phone-controls .card-actions label {
+    font-size: 12px;
+  }
+  .card-phone-controls .card-actions > label:has(input[type="range"]) {
+    flex: 1 1 100%;
+  }
+  .card-phone-controls input[type="range"] {
+    width: 100%;
+  }
+}
 .playing-card {
   background: linear-gradient(153deg, #fffdfa, #f6edd9);
   box-shadow:

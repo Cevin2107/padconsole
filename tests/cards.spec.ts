@@ -94,6 +94,31 @@ for (const title of titles) {
         expect(await cards(players[0])).toEqual(initial[0]);
         await shot(page, poker ? "pre-flop" : "table");
         await shot(players[0], "phone");
+        const fullscreen = page.getByRole("button", {
+          name: "Toàn màn hình",
+          exact: true,
+        });
+        await fullscreen.click();
+        await expect(
+          page.getByRole("button", { name: "Thoát toàn màn hình" }),
+        ).toBeVisible();
+        await page.getByRole("button", { name: "Thoát toàn màn hình" }).click();
+        const layout = await players[1]
+          .locator(".card-phone")
+          .evaluate((phone) => {
+            const play = phone
+              .querySelector(".card-phone-play")!
+              .getBoundingClientRect();
+            const controls = phone
+              .querySelector(".card-phone-controls")!
+              .getBoundingClientRect();
+            return {
+              across: controls.left >= play.right,
+              fits: phone.scrollHeight <= innerHeight + 1,
+            };
+          });
+        expect(layout).toEqual({ across: true, fits: true });
+        await shot(players[1], "phone-landscape");
         const button = (phone: Page, name: string | RegExp) =>
           phone.getByRole("button", { name, exact: typeof name === "string" });
         const choose = (phone: Page, card: number) =>
