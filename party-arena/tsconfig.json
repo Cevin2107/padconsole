@@ -1,0 +1,1 @@
+{"compilerOptions":{"strict":true,"target":"ES2022","module":"ESNext","moduleResolution":"Bundler","jsx":"react-jsx","allowSyntheticDefaultImports":true,"skipLibCheck":true,"noEmit":true,"types":["node","vite/client"]},"include":["apps","packages","games","tests","*.ts"]}

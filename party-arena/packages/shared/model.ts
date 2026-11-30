@@ -1,0 +1,171 @@
+import type { Territory, TerritoryResult } from "../../games/color-rush/types";
+export const animals = [
+  "1f43b",
+  "1f42f",
+  "1f43c",
+  "1f431",
+  "1f438",
+  "1f43a",
+  "1f42e",
+  "1f437",
+  "1f430",
+  "1f428",
+];
+export const colors = [
+  "#ffc04d",
+  "#ff836b",
+  "#8dddff",
+  "#c7aeff",
+  "#afde66",
+  "#f5a5ce",
+  "#6ce6cd",
+  "#d6ae87",
+  "#f4f19b",
+  "#9daeff",
+];
+export const maps = ["Đảo nổi", "Sông băng", "Miệng núi lửa"] as const;
+export type MapName = (typeof maps)[number];
+export type GameId =
+  | "sumo"
+  | "crown"
+  | "treasure"
+  | "bomb"
+  | "lava"
+  | "tank"
+  | "football"
+  | "racing"
+  | "snake"
+  | "color"
+  | "zombie"
+  | "dodge";
+export interface Seat {
+  id: number;
+  name: string;
+  ready: boolean;
+  online: boolean;
+}
+export interface Input {
+  x: number;
+  y: number;
+  action: boolean;
+  sample?: number;
+  seq?: number;
+}
+export interface Body extends Seat {
+  sample?: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  fx: number;
+  fy: number;
+  alive: boolean;
+  outAt: number;
+  ko: number;
+  lastHit: number;
+  hitter: number;
+  dash: number;
+  cool: number;
+  shield: boolean;
+  heavy: number;
+  boost: number;
+  score: number;
+  hit: number;
+}
+export interface Item {
+  x: number;
+  y: number;
+  kind: "shield" | "speed" | "heavy" | "gem" | "crown";
+}
+export interface Entity {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  owner: number;
+  life: number;
+  kind: string;
+  r: number;
+}
+export interface World {
+  territory?: Territory;
+  roundKey?: number;
+  t: number;
+  seed: number;
+  r: number;
+  map: MapName;
+  players: Body[];
+  items: Item[];
+  entities: Entity[];
+  nextItem: number;
+  hazard: { x: number; y: number; at: number };
+  holder: number;
+  done: boolean;
+  limit: number;
+}
+export interface Module {
+  playerCollision?: false;
+  id: GameId;
+  title: string;
+  description: string;
+  action: string;
+  icon: string;
+  min: number;
+  max: number;
+  seconds: number;
+  team?: boolean;
+  pad?: "dpad" | "steer";
+  init: (w: World) => void;
+  update: (w: World, dt: number) => void;
+  move?: (p: Body, input: Input, w: World, dt: number) => void;
+  rank: (p: Body, w: World) => number;
+}
+export type Phase =
+  | "LOBBY"
+  | "GAME_SELECTION"
+  | "TUTORIAL"
+  | "COUNTDOWN"
+  | "PLAYING"
+  | "TIME_UP"
+  | "ROUND_RESULT"
+  | "FINAL_RESULT";
+export interface RoomView {
+  colorSeconds?: number;
+  territoryResult?: TerritoryResult;
+  code: string;
+  phase: Phase;
+  paused: boolean;
+  count: number;
+  round: number;
+  rounds: number;
+  leg: number;
+  queue: GameId[];
+  game: GameId;
+  map: MapName;
+  seats: Seat[];
+  points: Record<number, number>;
+  match: Record<number, number>;
+  roundScore: Record<number, number>;
+  url: string;
+}
+export const neutral = (): Input => ({ x: 0, y: 0, action: false });
+export function award(values: number[]) {
+  const sorted = [...values].sort((a, b) => b - a);
+  return values.map((v) => {
+    const rank = (sorted.indexOf(v) + sorted.lastIndexOf(v)) / 2;
+    return values.length === 1 ? 100 : 100 - (90 * rank) / (values.length - 1);
+  });
+}
+export function random(w: World) {
+  w.seed = (Math.imul(1664525, w.seed) + 1013904223) >>> 0;
+  return w.seed / 4294967296;
+}
+export function scatter(w: World, r = w.r * 0.78) {
+  const a = random(w) * 2 * Math.PI,
+    d = Math.sqrt(random(w)) * r;
+  return { x: Math.cos(a) * d, y: Math.sin(a) * d };
+}
+export const dist = (
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) => Math.hypot(a.x - b.x, a.y - b.y);

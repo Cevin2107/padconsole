@@ -1,0 +1,65 @@
+export const prefs = {
+  master: 0.55,
+  music: 0.22,
+  sfx: 0.6,
+  shake: true,
+  flash: true,
+  ...JSON.parse(localStorage.getItem("arena.audio") || "{}"),
+} as {
+  master: number;
+  music: number;
+  sfx: number;
+  shake: boolean;
+  flash: boolean;
+};
+let ctx: AudioContext | undefined;
+export function unlock() {
+  ctx ??= new AudioContext();
+  void ctx.resume();
+}
+function note(
+  f: number,
+  d: number,
+  volume: number,
+  type: OscillatorType = "sine",
+) {
+  if (!ctx || ctx.state !== "running" || volume <= 0) return;
+  const o = ctx.createOscillator(),
+    g = ctx.createGain();
+  o.type = type;
+  o.frequency.value = f;
+  g.gain.setValueAtTime(0.001, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(
+    Math.max(0.001, volume * prefs.master * 0.16),
+    ctx.currentTime + 0.009,
+  );
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + d);
+  o.connect(g);
+  g.connect(ctx.destination);
+  o.start();
+  o.stop(ctx.currentTime + d + 0.01);
+  o.onended = () => {
+    o.disconnect();
+    g.disconnect();
+  };
+}
+export function effect(f = 310) {
+  note(f, 0.16, prefs.sfx, "triangle");
+}
+export function music(urgent = false) {
+  let i = 0;
+  const sequence = [
+    196, 294, 392, 330, 220, 330, 440, 392, 174.6, 261.6, 349, 294, 196, 247,
+    294, 392,
+  ];
+  const timer = setInterval(
+    () =>
+      note(
+        sequence[i++ % sequence.length] * (urgent ? 1.25 : 1),
+        urgent ? 0.16 : 0.27,
+        prefs.music,
+      ),
+    urgent ? 205 : 310,
+  );
+  return () => clearInterval(timer);
+}
