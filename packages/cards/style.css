@@ -1,10 +1,18 @@
 .card-setup {
+  grid-area: settings;
   margin: 0;
   padding: clamp(16px, 4vw, 34px);
   background: #132824;
   border: 1px solid #3e6355;
   border-radius: 22px;
   color: #f6f0df;
+}
+.game .game-card-art {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at top, #32665a, #15282c);
+  color: #ffe0a0;
+  font-size: clamp(24px, 4vw, 48px);
 }
 .card-catalog,
 .card-settings {
@@ -403,4 +411,172 @@
 }
 [hidden].catalog-layout {
   display: none;
+}
+.card-table-page,
+.card-phone {
+  --felt-light: #30715b;
+  --felt-mid: #16483c;
+  --felt-dark: #0b2b27;
+  --room-light: #24372e;
+  --metal: #ebc48a;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    var(--room-light),
+    #101316 70%
+  );
+}
+[data-game="tien-len-south"] {
+  --felt-light: #8b4549;
+  --felt-mid: #5d2a39;
+  --felt-dark: #361b28;
+  --room-light: #442233;
+}
+[data-game="tien-len-north"] {
+  --felt-light: #3d607c;
+  --felt-mid: #233f58;
+  --felt-dark: #16283a;
+  --room-light: #263c56;
+}
+[data-game="vietnamese-tan"] {
+  --felt-light: #386a65;
+  --felt-mid: #204947;
+  --felt-dark: #142f34;
+  --room-light: #254548;
+}
+.card-table-felt {
+  isolation: isolate;
+  background:
+    repeating-linear-gradient(121deg, #ffffff08 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(31deg, #040b1417 0 1px, transparent 1px 5px),
+    radial-gradient(
+      ellipse at 50% 24%,
+      var(--felt-light),
+      var(--felt-mid) 59%,
+      var(--felt-dark)
+    );
+  border-color: #79503b;
+  box-shadow:
+    0 11px 0 #38201a,
+    0 19px 38px #000a,
+    inset 0 0 0 2px #efbd81,
+    inset 0 0 0 10px #130c1660,
+    inset 0 0 54px #090f148a;
+}
+.card-table-felt::before,
+.card-table-felt::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 6%;
+  border-radius: inherit;
+  border: 1px solid #f4dab047;
+  z-index: -1;
+}
+.card-table-felt::after {
+  content: "♠ ♥";
+  inset: 9%;
+  border-style: dashed;
+  display: grid;
+  place-items: center;
+  white-space: nowrap;
+  word-spacing: 27vw;
+  color: #ffedcd18;
+  font-size: clamp(30px, 7vw, 125px);
+}
+.card-table-header h1 {
+  letter-spacing: -0.035em;
+}
+.card-table-center h2 {
+  color: #ffe1a4;
+  font-size: clamp(19px, 2.5vw, 42px);
+}
+.card-table-center .card-turn-chip {
+  display: inline-flex;
+  gap: 0.45em;
+  align-items: center;
+  padding: 0.16em 0.64em;
+  border-radius: 2em;
+  background: #101f23c7;
+  border: 1px solid #e9c07b80;
+}
+.card-context,
+.card-table-center .card-context {
+  color: #f2e6d0;
+}
+.card-seat {
+  background: #112127f5;
+  border-color: #d8bb9180;
+  padding: 7px 11px;
+}
+.card-seat[data-turn="true"] {
+  background: #243a3e;
+  box-shadow: 0 0 16px #ffce744d;
+}
+.card-seat strong {
+  font-size: clamp(11px, 1.23vw, 21px);
+}
+.card-seat small {
+  font-size: clamp(9px, 0.9vw, 16px);
+}
+.card-history {
+  padding: 6px 9px;
+  background: #121d22cc;
+  border-radius: 10px;
+}
+.card-history-label {
+  color: #edc58b;
+  font-weight: 700;
+}
+.card-phone {
+  max-width: 1050px;
+  margin: auto;
+  gap: 12px;
+}
+.card-phone header,
+.card-phone-context {
+  border: 1px solid #cfb58c50;
+  background: #17242be8;
+  border-radius: 14px;
+  padding: 10px;
+}
+.card-phone-meta {
+  margin-block: 4px !important;
+}
+.card-phone .card-phone-turn {
+  color: #f6e8cc;
+  font-weight: 750;
+}
+.card-phone .card-phone-turn[data-turn="true"] {
+  color: #ffe3a1;
+}
+.card-phone-context {
+  display: grid;
+  gap: 4px;
+}
+.card-phone-context span {
+  color: #ded7ca;
+}
+.card-phone .card-hand-label {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px 0;
+  color: #f6dca7;
+  border-top: 1px solid #edd6ae45;
+}
+.card-phone .private-cards {
+  background: radial-gradient(
+    ellipse at top,
+    var(--felt-mid),
+    var(--felt-dark)
+  );
+  border-radius: 10px;
+}
+.card-phone[data-game="poker-holdem"] .private-cards .playing-card {
+  width: clamp(60px, 16vw, 92px);
+}
+.playing-card {
+  background: linear-gradient(153deg, #fffdfa, #f6edd9);
+  box-shadow:
+    0 4px 9px #050c1490,
+    inset 0 0 0 2px #fffcf6;
 }

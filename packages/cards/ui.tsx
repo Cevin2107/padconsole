@@ -41,12 +41,18 @@ const names = {
   pairRun: "Đôi thông",
 };
 
-export function CardSetup({ room }: { room: RoomView }) {
+export function CardSetup({
+  room,
+  gameId,
+}: {
+  room: RoomView;
+  gameId: CardSettings["game"];
+}) {
   const [settings, setSettings] = useState<CardSettings>({
-    game: "poker-holdem",
+    game: gameId,
     rounds: 3,
     timer: 30,
-    reverse: false,
+    reverse: gameId === "vietnamese-tan",
     hints: true,
     animated: true,
     sound: true,
@@ -55,7 +61,7 @@ export function CardSetup({ room }: { room: RoomView }) {
     bigBlind: 10,
     show: false,
     instant: [],
-    finishEarly: false,
+    finishEarly: gameId === "tien-len-north",
     countCards: false,
     penaltyTwo: 0,
     penaltyShutout: 0,
@@ -99,29 +105,7 @@ export function CardSetup({ room }: { room: RoomView }) {
   );
   return (
     <section className="card-setup">
-      <h2>Tú lơ khơ</h2>
-      <div className="card-catalog">
-        {Object.entries(cardCatalog).map(([id, entry]) => (
-          <button
-            key={id}
-            aria-pressed={id === settings.game}
-            onClick={() => {
-              const game = id as CardSettings["game"];
-              setSettings({
-                ...settings,
-                game,
-                reverse: game === "vietnamese-tan",
-                finishEarly: game === "tien-len-north",
-                instant: [],
-              });
-            }}
-          >
-            <span aria-hidden="true">♠</span>
-            <strong>{entry.title}</strong>
-            <small>2–{entry.max} người</small>
-          </button>
-        ))}
-      </div>
+      <h2>{game.title}</h2>
       <p>{game.hint}</p>
       <div className="card-settings">
         <label>
@@ -417,7 +401,11 @@ export function CardTable({ room }: { room: RoomView }) {
     if (settings.sound && state?.revision) effect(390);
   }, [state?.revision, settings.sound]);
   return (
-    <main className="card-table-page" data-animated={settings.animated}>
+    <main
+      className="card-table-page"
+      data-game={settings.game}
+      data-animated={settings.animated}
+    >
       <header className="card-table-header">
         <div>
           <small>PARTY ARENA · {room.code}</small>
@@ -474,9 +462,15 @@ export function CardTable({ room }: { room: RoomView }) {
                     {badge && <small>{badge}</small>}
                     <small>
                       {p.stack !== undefined
-                        ? p.stack + " chip · Đặt " + p.bet
-                        : p.count + " lá"}
-                      {p.folded ? " · Bỏ lượt" : ""}
+                        ? p.stack +
+                          " chip" +
+                          (p.bet ? " · Đã đặt " + p.bet : "")
+                        : "Còn " + p.count + " lá"}
+                      {p.folded
+                        ? state.poker
+                          ? " · Đã bỏ bài"
+                          : " · Đã bỏ lượt"
+                        : ""}
                       {p.place ? " · Hạng " + p.place : ""}
                     </small>
                     {p.id === state.actor && (
@@ -488,7 +482,20 @@ export function CardTable({ room }: { room: RoomView }) {
             })}
             <div className="card-table-center" style={arriving}>
               <h2>{state.phase}</h2>
-              {!result && <p>{seatName(room, state.actor)} đang tới lượt</p>}
+              {!result && (
+                <p className="card-turn-chip">
+                  Tới lượt <strong>{seatName(room, state.actor)}</strong>
+                </p>
+              )}
+              {state.poker && (
+                <p className="card-context">
+                  {state.done
+                    ? "Kết quả ván"
+                    : state.board.length
+                      ? "Bài chung · " + state.board.length + "/5 lá"
+                      : "Vòng cược trước khi mở bài chung"}
+                </p>
+              )}
               {state.tan ? (
                 <>
                   <p>
@@ -619,6 +626,7 @@ export function CardTable({ room }: { room: RoomView }) {
       </section>
       {state && (
         <ol className="card-history" aria-label="Nước đi gần nhất">
+          <li className="card-history-label">Nước đi gần nhất</li>
           {state.history.slice(-4).map((item, i) => (
             <li key={i}>
               <b>{seatName(room, item.id)}</b> {item.label}
@@ -856,11 +864,17 @@ export function CardPhone({
     setError("Không tìm thấy bộ chặn.");
   };
   return (
-    <main className="card-phone" data-animated={settings.animated}>
+    <main
+      className="card-phone"
+      data-game={settings.game}
+      data-animated={settings.animated}
+    >
       <header>
         <h1>{cardCatalog[settings.game].title}</h1>
-        <p>
-          {seatName(room, id)} ·{" "}
+        <p className="card-phone-meta">
+          {seatName(room, id)} · Ván {room.round}/{room.rounds}
+        </p>
+        <p className="card-phone-turn" data-turn={turn}>
           {!online
             ? "Đang kết nối lại"
             : !state
@@ -875,10 +889,18 @@ export function CardPhone({
       </header>
       {tan && (
         <>
-          <p>
-            Chủ {cardLabel(tan.trump)} · {seatName(room, tan.attacker)} tấn{" "}
-            {seatName(room, tan.defender)} · Nọc {tan.deck}
-          </p>
+          <div className="card-phone-context">
+            <strong>Chất chủ {cardLabel(tan.trump).slice(-1)}</strong>
+            <span>
+              {seatName(room, tan.attacker)} tấn {seatName(room, tan.defender)}{" "}
+              · Nọc còn {tan.deck} lá
+            </span>
+          </div>
+          {defense && (
+            <p className="card-context">
+              Chọn lá trên tay rồi chọn ô cần đỡ, hoặc kéo lá lên ô đó.
+            </p>
+          )}
           <TableCards
             room={room}
             slots={tan.slots}
@@ -895,14 +917,28 @@ export function CardPhone({
       )}
       {state && !tan && (
         <>
-          <p>
-            {state.phase}{" "}
-            {options &&
-              " · Stack " +
-                options.stack +
-                " · Theo " +
-                Math.min(options.call, options.stack)}
-          </p>
+          <div className="card-phone-context">
+            <strong>
+              {poker
+                ? "Bài chung · " + state.phase
+                : state.board.length
+                  ? "Bộ cần chặn · " + state.phase
+                  : state.phase}
+            </strong>
+            {poker && (
+              <span>
+                {state.players.find((p) => p.id === id)?.stack ?? 0} chip của
+                bạn
+                {options
+                  ? options.call
+                    ? " · Cần theo " +
+                      Math.min(options.call, options.stack) +
+                      " chip"
+                    : " · Có thể Check"
+                  : ""}
+              </span>
+            )}
+          </div>
           <div className="public-cards">
             {state.board.map((card) => (
               <Face card={card} key={card} />
@@ -910,6 +946,9 @@ export function CardPhone({
           </div>
         </>
       )}
+      <p className="card-hand-label">
+        Bài của bạn <strong>{cards.length} lá</strong>
+      </p>
       <div className="private-cards" aria-label="Bài của bạn">
         {cards.map((card) => (
           <button

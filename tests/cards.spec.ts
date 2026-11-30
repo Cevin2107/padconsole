@@ -66,9 +66,10 @@ for (const title of titles) {
         await page
           .getByRole("button", { name: "Chọn game", exact: true })
           .click();
-        await page
-          .getByRole("button", { name: "Tú lơ khơ", exact: true })
-          .click();
+        await expect(page.getByLabel("Số ván")).toHaveCount(0);
+        await expect(
+          page.locator(".catalog-layout .game").first(),
+        ).toContainText("Poker Texas Hold’em");
         await page
           .getByRole("button", { name: new RegExp("^" + title) })
           .click();
