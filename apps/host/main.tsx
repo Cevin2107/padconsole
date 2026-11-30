@@ -43,8 +43,8 @@ const hues: Record<GameId, string> = {
   treasure: "182",
 };
 const cmd = (name: string, value?: unknown) => {
-  unlock();
   socket.emit("command", name, value);
+  unlock();
 };
 function Board({ r }: { r: RoomView }) {
   const parent = useRef<HTMLDivElement>(null),
@@ -213,9 +213,10 @@ function Settings() {
 function Selection({ r }: { r: RoomView }) {
   const hasBots = r.seats.some((p) => p.bot);
   const available = hasBots ? ids.filter(supportsBots) : ids;
-  const [queue, setQueue] = useState<GameId[]>(["sumo"]),
+  const [draftQueue, setQueue] = useState<GameId[]>(["sumo"]),
     [map, setMap] = useState<MapName>(r.map),
     [rounds, setRounds] = useState(3);
+  const queue = draftQueue.map((id) => (available.includes(id) ? id : "sumo"));
   const [colorSeconds, setColorSeconds] = useState<number>(
     colorRules.defaultDuration,
   );
@@ -241,6 +242,7 @@ function Selection({ r }: { r: RoomView }) {
           · {r.seats.length} người trong phòng
         </p>
       </div>
+      <Roster r={r} />
       <div className="catalog-layout">
         <div className="cards">
           {available.map((id) => (
@@ -249,7 +251,7 @@ function Selection({ r }: { r: RoomView }) {
               key={id}
               aria-pressed={queue[0] === id}
               style={{ "--hue": hues[id] } as CSSProperties}
-              onClick={() => setQueue((current) => [id, ...current.slice(1)])}
+              onClick={() => setQueue([id, ...queue.slice(1)])}
             >
               <span className="game-art">
                 <img
@@ -458,6 +460,53 @@ function Lobby({ room }: { room: RoomView }) {
 }
 function Roster({ r }: { r: RoomView }) {
   const ready = r.seats.filter((p) => p.ready && p.online).length;
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState("");
+  const stop = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => stop.current?.(), []);
+  function addBot() {
+    if (stop.current) return;
+    if (!socket.connected) {
+      setNotice("Mất kết nối với phòng. Hãy thử lại khi đã kết nối.");
+      return;
+    }
+    const knownIds = new Set(r.seats.map((p) => p.id));
+    const onRoom = (next: RoomView) => {
+      if (next.code !== r.code) return;
+      const bot = next.seats.find((p) => p.bot && !knownIds.has(p.id));
+      if (bot) finish("Đã thêm " + bot.name + ".");
+    };
+    const onDisconnect = () =>
+      finish("Mất kết nối trong lúc thêm bot. Kiểm tra danh sách rồi thử lại.");
+    const onProblem = (message: string) => finish(message);
+    const timer = setTimeout(
+      () =>
+        finish(
+          "Máy chủ chưa xác nhận thêm bot. Kiểm tra kết nối hoặc phiên bản đang chạy.",
+        ),
+      4000,
+    );
+    stop.current = () => {
+      clearTimeout(timer);
+      socket
+        .off("room", onRoom)
+        .off("disconnect", onDisconnect)
+        .off("problem", onProblem);
+      stop.current = undefined;
+    };
+    function finish(message: string) {
+      stop.current?.();
+      setAdding(false);
+      setNotice(message);
+    }
+    socket
+      .on("room", onRoom)
+      .on("disconnect", onDisconnect)
+      .on("problem", onProblem);
+    setAdding(true);
+    setNotice("Đang thêm bot…");
+    cmd("addBot");
+  }
   return (
     <section className="roster">
       <div className="roster-title">
@@ -472,12 +521,12 @@ function Roster({ r }: { r: RoomView }) {
           </p>
         </div>
         <div className="roster-actions">
-          {(r.phase === "LOBBY" ||
+          {(["LOBBY", "GAME_SELECTION"].includes(r.phase) ||
             (r.phase === "TUTORIAL" && r.queue.every(supportsBots))) && (
             <button
               className="secondary"
-              disabled={r.seats.length >= 10}
-              onClick={() => cmd("addBot")}
+              disabled={adding || r.seats.length >= 10}
+              onClick={addBot}
             >
               + Thêm bot
             </button>
@@ -489,6 +538,11 @@ function Roster({ r }: { r: RoomView }) {
           )}
         </div>
       </div>
+      {notice && (
+        <p className="bot-notice" role="status">
+          {notice}
+        </p>
+      )}
       <div className="roster-grid">
         {r.seats.map((p) => (
           <div className="chip" key={p.id}>

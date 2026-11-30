@@ -4,6 +4,15 @@ import { io } from "socket.io-client";
 test("host adds one bot per click, removes bots, and starts Color Rush", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "AudioContext", {
+      value: class {
+        constructor() {
+          throw new Error("Audio is unavailable");
+        }
+      },
+    });
+  });
   await page.goto("/");
   const add = page.getByRole("button", { name: "Thêm bot" });
   for (let i = 1; i <= 10; i++) {
@@ -17,6 +26,13 @@ test("host adds one bot per click, removes bots, and starts Color Rush", async (
       .click();
   await expect(page.locator(".chip")).toHaveCount(1);
   await page.getByRole("button", { name: "Chọn game", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm bot" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Đã thêm Bot 2." }),
+  ).toBeVisible();
+  await expect(page.locator(".chip")).toHaveCount(2);
+  await page.getByRole("button", { name: "Bỏ Bot 2", exact: true }).click();
+  await expect(page.locator(".chip")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Sumo Battle/ })).toBeVisible();
   await expect(page.locator(".game")).toHaveCount(2);
   await page.getByRole("button", { name: /Color Rush/ }).click();

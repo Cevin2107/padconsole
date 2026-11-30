@@ -14,8 +14,13 @@ export const prefs = {
 };
 let ctx: AudioContext | undefined;
 export function unlock() {
-  ctx ??= new AudioContext();
-  void ctx.resume();
+  if (typeof AudioContext === "undefined") return;
+  try {
+    ctx ??= new AudioContext();
+    void ctx.resume().catch(() => {});
+  } catch {
+    // Audio is optional on devices that cannot create an audio context.
+  }
 }
 function note(
   f: number,
