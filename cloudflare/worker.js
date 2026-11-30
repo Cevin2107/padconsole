@@ -4,6 +4,7 @@ import { createArena } from "../apps/server/arena";
 import { ArenaWebSockets } from "./websockets";
 
 const qrRoute = /^\/qr\/([A-Z2-9]{5})$/;
+const roomStatusRoute = /^\/room\/([A-Z2-9]{5})\/status$/;
 const joinUrl = (code, origin) => `${origin}/join?code=${code}`;
 
 export class Room extends DurableObject {
@@ -13,6 +14,13 @@ export class Room extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+    const checkedCode = roomStatusRoute.exec(url.pathname)?.[1];
+    if (checkedCode) {
+      return new Response(null, {
+        status: this.arena.hasRoom(checkedCode) ? 204 : 404,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     const code = qrRoute.exec(url.pathname)?.[1];
     if (code) {
       if (!this.arena.hasRoom(code)) return new Response(null, { status: 404 });
@@ -45,7 +53,7 @@ export class Room extends DurableObject {
 export default {
   fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/socket.io/" || qrRoute.test(url.pathname)) {
+    if (url.pathname === "/socket.io/" || qrRoute.test(url.pathname) || roomStatusRoute.test(url.pathname)) {
       return env.ROOMS.getByName("party-arena-realtime").fetch(request);
     }
     if (url.pathname === "/" || url.pathname === "/join") {

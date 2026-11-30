@@ -1,0 +1,124 @@
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  background: var(--raised);
+}
+.mode-switch:hover {
+  border-color: var(--accent);
+}
+.mode-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.room-code-label {
+  font-weight: 800;
+}
+.room-code {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(5px, 2vw, 10px);
+  margin-top: 6px;
+  --code-border: #464054;
+  --code-background: #201b2d;
+}
+.room-code input,
+.avatar-options input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.room-code input {
+  z-index: 1;
+  cursor: text;
+}
+.room-code-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 5 / 6;
+  border: 2px solid var(--code-border);
+  border-radius: clamp(9px, 3vw, 17px);
+  background: var(--code-background);
+  color: var(--text);
+  font:
+    900 clamp(1.4rem, 7vw, 2.7rem) / 1 system-ui,
+    sans-serif;
+}
+.room-code:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 15px;
+}
+.room-code[data-status="found"] {
+  --code-border: #85dfa9;
+  --code-background: #18362a;
+}
+.room-code[data-status="missing"] {
+  --code-border: #ff898f;
+  --code-background: #3d1e2b;
+}
+.room-code-feedback {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.room-code-feedback[data-status="found"] {
+  color: var(--green);
+}
+.room-code-feedback[data-status="missing"] {
+  color: #ffabb0;
+}
+.avatar-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.avatar-picker legend {
+  margin-bottom: 6px;
+  font-weight: 800;
+}
+.avatar-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.avatar-options label {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.avatar-options label > span {
+  display: grid;
+  place-items: center;
+  min-height: 67px;
+  padding: 3px 1px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--raised);
+  font-size: clamp(0.57rem, 2.6vw, 0.75rem);
+  text-align: center;
+}
+.avatar-options .arena-avatar {
+  width: min(40px, 100%);
+}
+.avatar-options input:checked + span {
+  border-color: var(--accent);
+  background: #392c39;
+}
+.avatar-options input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

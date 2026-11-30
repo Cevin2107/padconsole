@@ -8,7 +8,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "html_handling": "none",
-    "run_worker_first": ["/", "/join", "/qr/*", "/socket.io/*"]
+    "run_worker_first": ["/", "/join", "/qr/*", "/room/*", "/socket.io/*"]
   },
   "durable_objects": {
     "bindings": [

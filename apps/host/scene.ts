@@ -301,7 +301,7 @@ export class ArenaScene extends Phaser.Scene {
                 ? "1f699"
                 : this.mode === "tank"
                   ? "1f69c"
-                  : animals[p.id],
+                  : animals[p.avatar ?? p.id],
             )
             .setDepth(1),
           label: this.add
@@ -418,7 +418,7 @@ export class ArenaScene extends Phaser.Scene {
             : speed > 45
               ? 2 + (Math.floor(w.t * 8) % 2)
               : Math.floor(w.t * 2) % 2;
-        obj.face.setTexture("wrestlers", p.id * 6 + pose);
+        obj.face.setTexture("wrestlers", (p.avatar ?? p.id) * 6 + pose);
       }
       obj.label
         .setPosition(x, this.mode === "sumo" ? y - 59 : y + 32)

@@ -19,7 +19,8 @@ import {
 } from "../../packages/shared/model";
 import { games } from "../../packages/shared/registry";
 import { unlock, effect, music, prefs } from "../../packages/shared/audio";
-import { Avatar, Brand, Connection } from "../../packages/shared/chrome";
+import { Avatar, Brand, Connection, ModeSwitch } from "../../packages/shared/chrome";
+import "../../packages/shared/entry.css";
 import "../../packages/shared/style.css";
 const ids: GameId[] = [
   "sumo",
@@ -546,7 +547,7 @@ function Roster({ r }: { r: RoomView }) {
       <div className="roster-grid">
         {r.seats.map((p) => (
           <div className="chip" key={p.id}>
-            <Avatar id={p.id} />
+            <Avatar id={p.avatar ?? p.id} />
             <div>
               <b>
                 {p.id + 1} · {p.name}
@@ -587,6 +588,7 @@ function App() {
   if (!r)
     return (
       <main>
+        <header className="topbar"><Brand /><ModeSwitch role="host" /></header>
         <h1>Party Arena</h1>
         <p>{error || "Đang mở phòng…"}</p>
       </main>
@@ -600,6 +602,7 @@ function App() {
       <header className="topbar">
         <Brand />
         <div className="top-actions">
+          <ModeSwitch role="host" />
           <Connection online={online}>
             {online ? "LAN · " + r.code : "Mất kết nối"}
           </Connection>
@@ -698,7 +701,7 @@ function App() {
               )
               .map((p) => (
                 <div className="standing" key={p.id}>
-                  <Avatar id={p.id} />
+                  <Avatar id={p.avatar ?? p.id} />
                   <b>{p.name}</b>
                   <span>
                     Hiệp {fmt(r.roundScore[p.id])} · Trận {fmt(r.match[p.id])} ·
@@ -721,4 +724,9 @@ function App() {
   );
 }
 const fmt = (v: number) => Number((v || 0).toFixed(1));
-createRoot(document.getElementById("root")!).render(<App />);
+const explicitHost = new URLSearchParams(location.search).get("mode") === "host";
+if (!explicitHost && matchMedia("(orientation: portrait)").matches) {
+  location.replace("/join");
+} else {
+  createRoot(document.getElementById("root")!).render(<App />);
+}

@@ -1,5 +1,13 @@
 import type { CSSProperties } from "react";
 
+export function ModeSwitch({ role }: { role: "host" | "player" }) {
+  return (
+    <a className="mode-switch" href={role === "host" ? "/join" : "/?mode=host"}>
+      {role === "host" ? "Chuyển sang tay cầm" : "Chuyển sang máy tính"}
+    </a>
+  );
+}
+
 export function Brand() {
   return (
     <b className="brand">

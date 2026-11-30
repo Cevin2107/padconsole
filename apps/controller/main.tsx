@@ -5,7 +5,9 @@ import { useRoom, socket } from "../../packages/shared/client";
 import { games } from "../../packages/shared/registry";
 import { colors, neutral, type Input } from "../../packages/shared/model";
 import "../../packages/shared/style.css";
-import { Avatar, Brand, Connection } from "../../packages/shared/chrome";
+import { Avatar, Connection, ModeSwitch } from "../../packages/shared/chrome";
+import "../../packages/shared/entry.css";
+import { JoinRoom } from "./join";
 import {
   rules as colorRules,
   territoryColors,
@@ -208,9 +210,7 @@ function Pad({
 }
 function App() {
   const { room: r, id, online, ms, hint, error } = useRoom("player");
-  const [name, setName] = useState(sessionStorage.getItem("arena.name") || ""),
-    [code, setCode] = useState(hint),
-    [hud, setHud] = useState<{
+  const [hud, setHud] = useState<{
       alive: boolean;
       cool: number;
       item: string;
@@ -234,69 +234,7 @@ function App() {
       navigator.vibrate?.(32);
     lastImpact.current = hit;
   }, [hud.impact, r?.game]);
-  if (!r)
-    return (
-      <main className="phone join-phone">
-        <header className="topbar">
-          <Brand />
-        </header>
-        <div className="phone-intro">
-          <div className="avatar-disc">
-            <Avatar id={2} />
-          </div>
-          <h1>Vào đấu trường</h1>
-          <p>Nhập mã đang hiển thị trên TV để dùng điện thoại làm tay cầm.</p>
-        </div>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            sessionStorage.setItem("arena.name", name);
-            socket.emit("hello", {
-              role: "player",
-              code: code.toUpperCase(),
-              name,
-            });
-          }}
-        >
-          <label>
-            Mã phòng
-            <input
-              value={code}
-              required
-              maxLength={5}
-              minLength={5}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) =>
-                setCode(e.target.value.toUpperCase().replace(/[^A-Z2-9]/g, ""))
-              }
-            />
-          </label>
-          <label>
-            Tên người chơi
-            <input
-              value={name}
-              required
-              maxLength={20}
-              autoComplete="nickname"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <button
-            className="primary wide"
-            disabled={code.length !== 5 || !name.trim()}
-          >
-            Vào phòng
-          </button>
-        </form>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-      </main>
-    );
+  if (!r) return <JoinRoom hint={hint} online={online} error={error} />;
   const me = r.seats.find((p) => p.id === id);
   if (!me) return <main>Đang nhận ghế…</main>;
   const playing = r.phase === "PLAYING" && !r.paused && online && hud.alive;
@@ -318,7 +256,7 @@ function App() {
     >
       <header className="topbar">
         <div className="phone-player">
-          {sumo ? <Wrestler id={id} /> : <Avatar id={id} />}
+          {sumo ? <Wrestler id={me.avatar ?? id} /> : <Avatar id={me.avatar ?? id} />}
           <b>
             {territory && territoryMarks[id] + " "}
             {sumo && sumoMarks[id] + " "}
@@ -328,6 +266,7 @@ function App() {
         <Connection online={online}>
           {online ? (ms ? ms + " ms" : "Đã kết nối") : "Đang kết nối lại"}
         </Connection>
+        {!playing && <ModeSwitch role="player" />}
       </header>
       {playing ? (
         <LandscapeController>
@@ -365,7 +304,7 @@ function App() {
       ) : (
         <section className="brief phone-state">
           <div className="avatar-disc">
-            <Avatar id={id} />
+            <Avatar id={me.avatar ?? id} />
           </div>
           <h1>
             {!online

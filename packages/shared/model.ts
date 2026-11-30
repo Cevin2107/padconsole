@@ -41,6 +41,7 @@ export type GameId =
 export const supportsBots = (game: GameId) =>
   game === "color" || game === "sumo";
 export interface Seat {
+  avatar?: number;
   bot?: boolean;
   id: number;
   name: string;

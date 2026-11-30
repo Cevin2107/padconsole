@@ -359,7 +359,7 @@ export class TempleScene extends Phaser.Scene {
       );
       a.shadow.setPosition(f.x, f.y).setSize(65 * f.scale, 20 * f.scale);
       a.pose
-        .setFrame(p.id * 6 + frame)
+        .setFrame((p.avatar ?? p.id) * 6 + frame)
         .setPosition(f.x, f.y)
         .setScale(f.scale * 0.89 * (p.dash ? 1.1 : 1), f.scale * 0.89)
         .setFlipX(p.fx < -0.2)

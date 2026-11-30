@@ -25,6 +25,9 @@ const origin =
 const joinUrl = (code: string) => `${origin}/join?code=${code}`;
 const arena = createArena(io, joinUrl);
 app.get("/join", (req, res) => res.sendFile(resolve("dist/controller.html")));
+app.get("/room/:code/status", (req, res) => {
+  res.set("Cache-Control", "no-store").sendStatus(arena.hasRoom(req.params.code) ? 204 : 404);
+});
 app.get("/qr/:code", async (req, res) => {
   if (!arena.hasRoom(req.params.code)) {
     res.sendStatus(404);

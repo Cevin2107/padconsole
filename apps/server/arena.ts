@@ -3,6 +3,7 @@ import { z } from "zod";
 import { games } from "../../packages/shared/registry";
 import {
   maps,
+  animals,
   neutral,
   supportsBots,
   award,
@@ -97,12 +98,13 @@ export function createArena(
   }
   const rooms = new Map<string, Room>();
   function announce(r: Room) {
-    r.view.seats = r.members.map(({ id, name, ready, online, bot }) => ({
+    r.view.seats = r.members.map(({ id, name, ready, online, bot, avatar }) => ({
       id,
       name,
       ready,
       online,
       bot,
+      avatar,
     }));
     io.to(r.view.code).emit("room", r.view);
   }
@@ -238,6 +240,7 @@ export function createArena(
       role: z.literal("player"),
       code: z.string().regex(/^[A-Z2-9]{5}$/),
       name: z.string().trim().min(1).max(20),
+      avatar: z.number().int().min(0).max(animals.length - 1).optional(),
       token: z.string().uuid().optional(),
     }),
   ]);
@@ -335,6 +338,7 @@ export function createArena(
           member = {
             id,
             name: h.name,
+            avatar: h.avatar,
             token: randomUUID(),
             online: true,
             socket: s.id,

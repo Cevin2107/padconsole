@@ -18,7 +18,7 @@ export function TerritoryHud({
   const group = (start: number, end: number) =>
     room.seats.slice(start, end).map((p) => (
       <div className="territory-seat" key={p.id}>
-        <Avatar id={p.id} />
+        <Avatar id={p.avatar ?? p.id} />
         <div>
           <b>
             {territoryMarks[p.id]} {p.name}
@@ -112,7 +112,7 @@ export function TerritoryResults({ room }: { room: RoomView }) {
           .filter((p) => rank(p.id) <= 3)
           .map((p) => (
             <div key={p.id} data-winner={rank(p.id) === 1}>
-              <Avatar id={p.id} />
+              <Avatar id={p.avatar ?? p.id} />
               <strong>
                 #{rank(p.id)} · {p.name}
               </strong>
@@ -149,7 +149,7 @@ export function TerritoryResults({ room }: { room: RoomView }) {
         if (!s) return null;
         return (
           <div className="standing paint-standing" key={p.id}>
-            <Avatar id={p.id} />
+            <Avatar id={p.avatar ?? p.id} />
             <b>
               {s.dnf ? "DNF" : "#" + rank(p.id)} · {p.name}
             </b>

@@ -34,7 +34,7 @@ export function SumoHud({
         key={p.id}
         style={{ "--flag": sumoColors[p.id] } as CSSProperties}
       >
-        <Wrestler id={p.id} />
+        <Wrestler id={p.avatar ?? p.id} />
         <div>
           <b>
             {sumoMarks[p.id]} {p.name}
@@ -102,7 +102,7 @@ export function SumoResults({ room }: { room: RoomView }) {
           .filter((p) => rank(p.id) === 1)
           .map((p) => (
             <div key={p.id}>
-              <Wrestler id={p.id} />
+              <Wrestler id={p.avatar ?? p.id} />
               <b>
                 #{rank(p.id)} · {p.name}
               </b>
@@ -113,7 +113,7 @@ export function SumoResults({ room }: { room: RoomView }) {
         .sort((a, b) => points(b.id) - points(a.id))
         .map((p) => (
           <div className="standing sumo-standing" key={p.id}>
-            <Wrestler id={p.id} />
+            <Wrestler id={p.avatar ?? p.id} />
             <b>
               #{rank(p.id)} · {p.name}
             </b>
