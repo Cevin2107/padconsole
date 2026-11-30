@@ -51,25 +51,35 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     }
     await expect(page.locator(".chip")).toHaveCount(10);
     await page.getByRole("button", { name: "Chọn game" }).click();
+    await expect(
+      phones[1].getByRole("heading", { name: "Xoay ngang điện thoại" }),
+    ).toBeVisible();
+    await phones[1].setViewportSize({ width: 844, height: 390 });
+    await expect(
+      phones[1].getByText("Bạn có thể chơi ngay trong trình duyệt."),
+    ).toBeVisible();
+    const fullscreenPrompt = phones[0].getByRole("button", {
+      name: "Chạm để bật toàn màn hình",
+    });
+    const exitFullscreen = phones[0].getByRole("button", {
+      name: "Thoát toàn màn hình",
+    });
+    await fullscreenPrompt.tap();
+    await expect(exitFullscreen).toBeVisible();
+    await expect(fullscreenPrompt).toHaveCount(0);
+    await exitFullscreen.tap();
+    await phones[0]
+      .getByRole("button", { name: "Bật toàn màn hình", exact: true })
+      .tap();
+    await expect(exitFullscreen).toBeVisible();
     await page.getByLabel("Số hiệp mỗi trận").selectOption("1");
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu" }).click();
-    await expect(
-      phones[1].getByRole("heading", { name: "Xoay ngang điện thoại" }),
-    ).toBeVisible({ timeout: 12000 });
-    await expect(phones[1].locator(".stick")).toHaveCount(0);
-    await phones[1].setViewportSize({ width: 844, height: 390 });
-    await phones[1]
-      .getByRole("button", { name: "Chơi trong trình duyệt" })
-      .tap();
     await expect(phones[1].locator(".stick")).toBeVisible();
     await phones[1].setViewportSize({ width: 390, height: 844 });
     await expect(
       phones[1].getByRole("heading", { name: "Xoay ngang điện thoại" }),
     ).toBeVisible();
-    await phones[0]
-      .getByRole("button", { name: "Chạm để bật toàn màn hình" })
-      .tap();
     await expect
       .poll(() => phones[0].evaluate(() => Boolean(document.fullscreenElement)))
       .toBe(true);
@@ -91,16 +101,29 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 10000 });
     await phones[0].reload();
     await phones[0]
-      .getByRole("button", { name: "Chạm để bật toàn màn hình" })
+      .getByRole("button", { name: "Bật toàn màn hình", exact: true })
       .tap();
     await expect(phones[0].locator(".stick")).toBeVisible();
     const pad = phones[0].locator(".stick"),
-      box = (await pad.boundingBox())!;
-    await phones[0].mouse.move(
-      box.x + box.width * 0.89,
-      box.y + box.height * 0.5,
-    );
+      ring = pad.locator(".stick-ring"),
+      box = (await pad.boundingBox())!,
+      bottom = box.y + box.height * 0.85;
+    await expect(ring).toHaveCount(0);
+    await phones[0].mouse.move(box.x + 24, bottom);
     await phones[0].mouse.down();
+    await expect(ring).toHaveCSS("left", "24px");
+    await expect(ring.locator("span")).toHaveCSS("transform", "none");
+    await phones[0].mouse.up();
+    await expect(ring).toHaveCount(0);
+
+    await phones[0].mouse.move(box.x + 96, bottom);
+    await phones[0].mouse.down();
+    await expect(ring).toHaveCSS("left", "96px");
+    await phones[0].mouse.move(box.x + 156, bottom);
+    await expect(ring.locator("span")).toHaveCSS(
+      "transform",
+      "matrix(1, 0, 0, 1, 30, 0)",
+    );
     await expect(phones[0].getByText(/Khán giả/)).toBeVisible();
     await phones[0].mouse.up();
     const timer = setInterval(

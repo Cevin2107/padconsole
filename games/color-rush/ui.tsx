@@ -30,7 +30,7 @@ export function TerritoryHud({
       </div>
     ));
   return (
-    <div className="territory-hud">
+    <div className="territory-hud" data-crowded={room.seats.length > 6}>
       <div className="territory-seats">
         {group(0, Math.ceil(room.seats.length / 2))}
       </div>
@@ -38,7 +38,9 @@ export function TerritoryHud({
         <small>
           HIỆP {room.round}/{room.rounds}
         </small>
-        <strong data-urgent={seconds <= 10}>{seconds}</strong>
+        <strong data-urgent={seconds <= 10}>
+          {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+        </strong>
         {room.phase !== "TIME_UP" && (
           <button className="compact secondary" onClick={pause}>
             {room.paused ? "Tiếp tục" : "Tạm dừng"}

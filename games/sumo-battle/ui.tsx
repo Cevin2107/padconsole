@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import type { RoomView, World } from "../../packages/shared/model";
-import { sumoColors, sumoMarks } from "./config";
+import type { MapName, RoomView, World } from "../../packages/shared/model";
+import { sumoColors, sumoMaps, sumoMarks } from "./config";
 
 export function Wrestler({ id }: { id: number }) {
   return (
@@ -72,7 +72,7 @@ export function SumoHud({
     </div>
   );
 }
-export function SumoTutorial() {
+export function SumoTutorial({ map }: { map: MapName }) {
   return (
     <div className="sumo-tutorial">
       <div className="sumo-demo" aria-hidden="true">
@@ -86,7 +86,9 @@ export function SumoTutorial() {
       <div>
         <p>Di chuyển bằng joystick.</p>
         <p>Nhấn DASH để đẩy đối thủ.</p>
-        <p>Đừng rơi xuống nước!</p>
+        <p>
+          <strong>{sumoMaps[map].title}</strong> · {sumoMaps[map].hint}
+        </p>
       </div>
     </div>
   );

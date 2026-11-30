@@ -1,6 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 
-export function LandscapeController({ children }: { children: ReactNode }) {
+export function LandscapeController({
+  children,
+  preparing,
+  playing,
+}: {
+  children: ReactNode;
+  preparing: boolean;
+  playing: boolean;
+}) {
   const [mobile, setMobile] = useState(
     () => matchMedia("(any-pointer: coarse)").matches,
   );
@@ -9,9 +17,6 @@ export function LandscapeController({ children }: { children: ReactNode }) {
   );
   const [fullscreen, setFullscreen] = useState(() =>
     Boolean(document.fullscreenElement),
-  );
-  const [inBrowser, setInBrowser] = useState(
-    () => sessionStorage.getItem("arena.play-in-browser") === "1",
   );
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -33,57 +38,79 @@ export function LandscapeController({ children }: { children: ReactNode }) {
       document.removeEventListener("fullscreenchange", fullscreenChange);
     };
   }, []);
-  if (!mobile || (landscape && (fullscreen || inBrowser)))
-    return <>{children}</>;
   const canFullscreen =
     document.fullscreenEnabled &&
     typeof document.documentElement.requestFullscreen === "function";
-  async function enter() {
-    if (canFullscreen && !failed) {
-      try {
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
         await document.documentElement.requestFullscreen({
           navigationUI: "hide",
         });
-        return;
-      } catch {
-        setFailed(true);
-        return;
       }
+      setFailed(false);
+    } catch {
+      setFailed(true);
     }
-    sessionStorage.setItem("arena.play-in-browser", "1");
-    setInBrowser(true);
   }
-  return (
-    <div className="controller-gate">
+  const rotate = mobile && !landscape;
+  const fullscreenLabel = fullscreen
+    ? "Thoát toàn màn hình"
+    : "Bật toàn màn hình";
+  const rotateGate = (
+    <section className="controller-gate">
       <div className="controller-gate-content">
         <div className="gate-phone" aria-hidden="true" />
-        <h1>{landscape ? "Sẵn sàng chơi?" : "Xoay ngang điện thoại"}</h1>
-        {landscape ? (
-          <>
-            <p>
-              {canFullscreen && !failed
-                ? "Chạm để bật toàn màn hình và mở tay cầm."
-                : "Trình duyệt hiện không thể bật toàn màn hình. Bạn có thể chơi ở chế độ ngang."}
-            </p>
-            <button className="primary" onClick={enter}>
-              {canFullscreen && !failed
-                ? "Chạm để bật toàn màn hình"
-                : "Chơi trong trình duyệt"}
-            </button>
-          </>
-        ) : (
-          <>
-            <p>Cầm điện thoại theo chiều ngang để điều khiển.</p>
-            <div className="rotate-help">
-              <strong>Xoay rồi mà màn hình vẫn dọc?</strong>
-              <p>
-                Mở cài đặt nhanh của điện thoại. Bật tự động xoay trên Android
-                hoặc tắt khóa xoay dọc trên iPhone.
-              </p>
-            </div>
-          </>
-        )}
+        <h1>Xoay ngang điện thoại</h1>
+        <p>Cầm điện thoại theo chiều ngang để điều khiển.</p>
+        <div className="rotate-help">
+          <strong>Xoay rồi mà màn hình vẫn dọc?</strong>
+          <p>
+            Bật tự động xoay trên Android hoặc tắt khóa xoay dọc trên iPhone.
+          </p>
+        </div>
       </div>
-    </div>
+    </section>
+  );
+  return (
+    <>
+      {(canFullscreen || fullscreen) && (
+        <button
+          className="secondary controller-fullscreen"
+          aria-label={fullscreenLabel}
+          title={fullscreenLabel}
+          onClick={toggleFullscreen}
+        >
+          <span aria-hidden="true">{fullscreen ? "↙" : "⛶"}</span>
+        </button>
+      )}
+      {rotate && playing ? (
+        rotateGate
+      ) : (
+        <>
+          {preparing && mobile && (rotate || !fullscreen) && (
+            <aside className="controller-prompt">
+              {rotate ? (
+                <h2>Xoay ngang điện thoại</h2>
+              ) : canFullscreen && !failed ? (
+                <button className="primary" onClick={toggleFullscreen}>
+                  Chạm để bật toàn màn hình
+                </button>
+              ) : (
+                <p>Bạn có thể chơi ngay trong trình duyệt.</p>
+              )}
+            </aside>
+          )}
+          {children}
+        </>
+      )}
+      {failed && (
+        <p className="controller-fullscreen-status" role="status">
+          Trình duyệt không thể đổi chế độ toàn màn hình.
+        </p>
+      )}
+    </>
   );
 }

@@ -1,3 +1,5 @@
+import type { MapName } from "../../packages/shared/model";
+
 export const sumoRules = {
   radius: 400,
   playerRadius: 28,
@@ -42,3 +44,27 @@ export const sumoColors = [
   "#eeeaf2",
 ];
 export const sumoMarks = ["●", "◆", "▲", "■", "✦", "✚", "♥", "⬟", "≋", "✕"];
+
+export const sumoMaps = {
+  "Đảo nổi": {
+    title: "Đảo Cát",
+    hint: "Bám sân và hất đối thủ xuống nước.",
+  },
+  "Sông băng": {
+    title: "Sông Băng",
+    hint: "Băng trơn. Giảm tốc sớm trước khi tới mép sân.",
+  },
+  "Miệng núi lửa": {
+    title: "Miệng Núi Lửa",
+    hint: "Rời vòng cảnh báo trước khi mạch dung nham phun và hất bạn văng ra.",
+  },
+} satisfies Record<MapName, { title: string; hint: string }>;
+
+export const eruption = {
+  first: 8,
+  interval: 9,
+  warning: 2.4,
+  active: 0.7,
+  radius: 108,
+  impulse: 340,
+};

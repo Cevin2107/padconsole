@@ -37,9 +37,10 @@ function Pad({
   sumo?: boolean;
 }) {
   const input = useRef<Input>(neutral()),
-    stick = useRef(-1),
+    stick = useRef<{ id: number; x: number; y: number } | null>(null),
     button = useRef(-1),
     knob = useRef<HTMLSpanElement>(null);
+  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
   const last = useRef(-Infinity),
     fingers = useRef(new Map<number, [number, number]>());
   const send = () => {
@@ -56,8 +57,9 @@ function Pad({
   function reset() {
     fingers.current.clear();
     input.current = neutral();
-    stick.current = button.current = -1;
-    if (knob.current) knob.current.style.transform = "translate(0,0)";
+    stick.current = null;
+    button.current = -1;
+    setOrigin(null);
     send();
   }
   useEffect(() => {
@@ -74,26 +76,21 @@ function Pad({
     };
   }, []);
   function point(e: React.PointerEvent<HTMLDivElement>) {
-    if (stick.current !== e.pointerId) return;
-    const b = e.currentTarget.getBoundingClientRect(),
-      x = (e.clientX - b.left - b.width / 2) / (b.width * 0.34),
-      y = (e.clientY - b.top - b.height / 2) / (b.height * 0.34),
-      l = Math.max(1, Math.hypot(x, y));
-    input.current.x = x / l;
-    input.current.y = y / l;
+    const start = stick.current;
+    if (start?.id !== e.pointerId) return;
+    const x = e.clientX - start.x;
+    const y = e.clientY - start.y;
+    const scale = Math.max(42, Math.hypot(x, y));
+    input.current.x = x / scale;
+    input.current.y = y / scale;
     if (knob.current)
-      knob.current.style.transform =
-        "translate(" +
-        (x / l) * b.width * 0.29 +
-        "px," +
-        (y / l) * b.height * 0.29 +
-        "px)";
+      knob.current.style.transform = `translate(${input.current.x * 30}px, ${input.current.y * 30}px)`;
   }
   const releaseStick = (e: React.PointerEvent) => {
-    if (e.pointerId === stick.current) {
-      stick.current = -1;
+    if (e.pointerId === stick.current?.id) {
+      stick.current = null;
       input.current.x = input.current.y = 0;
-      if (knob.current) knob.current.style.transform = "translate(0,0)";
+      setOrigin(null);
       send();
     }
   };
@@ -145,7 +142,7 @@ function Pad({
   );
   if (layout === "steer") return <div className="pad">{directions}</div>;
   return (
-    <div className={"pad" + (!action ? " pad-solo" : "")}>
+    <div className={"pad" + (!layout ? " pad-split" : "")}>
       {layout === "dpad" ? (
         directions
       ) : (
@@ -153,10 +150,15 @@ function Pad({
           aria-label="Joystick"
           className="stick"
           onPointerDown={(e) => {
-            if (stick.current !== -1) return;
-            stick.current = e.pointerId;
+            if (stick.current || e.button !== 0) return;
+            const bounds = e.currentTarget.getBoundingClientRect();
+            stick.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
             e.currentTarget.setPointerCapture(e.pointerId);
-            point(e);
+            input.current.x = input.current.y = 0;
+            setOrigin({
+              x: e.clientX - bounds.left,
+              y: e.clientY - bounds.top,
+            });
             send();
           }}
           onPointerMove={point}
@@ -164,7 +166,18 @@ function Pad({
           onPointerUp={releaseStick}
           onPointerCancel={releaseStick}
         >
-          <span ref={knob} />
+          <span className="stick-hint" aria-hidden="true">
+            Chạm và kéo để di chuyển
+          </span>
+          {origin && (
+            <div
+              className="stick-ring"
+              aria-hidden="true"
+              style={{ left: origin.x, top: origin.y }}
+            >
+              <span ref={knob} />
+            </div>
+          )}
         </div>
       )}
       {action && (
@@ -211,16 +224,16 @@ function Pad({
 function App() {
   const { room: r, id, online, ms, hint, error } = useRoom("player");
   const [hud, setHud] = useState<{
-      alive: boolean;
-      cool: number;
-      item: string;
-      owned?: number;
-      rank?: number;
-      score?: number;
-      total?: number;
-      remaining?: number;
-      impact?: number;
-    }>({ alive: true, cool: 0, item: "" });
+    alive: boolean;
+    cool: number;
+    item: string;
+    owned?: number;
+    rank?: number;
+    score?: number;
+    total?: number;
+    remaining?: number;
+    impact?: number;
+  }>({ alive: true, cool: 0, item: "" });
   useEffect(() => {
     socket.on("hud", setHud);
     return () => {
@@ -256,7 +269,11 @@ function App() {
     >
       <header className="topbar">
         <div className="phone-player">
-          {sumo ? <Wrestler id={me.avatar ?? id} /> : <Avatar id={me.avatar ?? id} />}
+          {sumo ? (
+            <Wrestler id={me.avatar ?? id} />
+          ) : (
+            <Avatar id={me.avatar ?? id} />
+          )}
           <b>
             {territory && territoryMarks[id] + " "}
             {sumo && sumoMarks[id] + " "}
@@ -268,78 +285,87 @@ function App() {
         </Connection>
         {!playing && <ModeSwitch role="player" />}
       </header>
-      {playing ? (
-        <LandscapeController>
-          <div className="playing-caption">{games[r.game].title}</div>
-          {sumo && (
-            <div className="paint-pad-stats">
-              <b>{hud.score ?? 0} điểm</b>
-              <span>
-                Hiệp {r.round}/{r.rounds}
-              </span>
+      <LandscapeController
+        preparing={
+          r.phase === "GAME_SELECTION" ||
+          r.phase === "TUTORIAL" ||
+          r.phase === "COUNTDOWN"
+        }
+        playing={playing}
+      >
+        {playing ? (
+          <>
+            <div className="playing-caption">{games[r.game].title}</div>
+            {sumo && (
+              <div className="paint-pad-stats">
+                <b>{hud.score ?? 0} điểm</b>
+                <span>
+                  Hiệp {r.round}/{r.rounds}
+                </span>
+              </div>
+            )}
+            {territory && (
+              <div className="paint-pad-stats">
+                <b>{hud.score ?? 0} điểm</b>
+                <span>
+                  {hud.owned ?? 0} ô ·{" "}
+                  {Math.round((100 * (hud.owned ?? 0)) / (hud.total || 1))}%
+                </span>
+                <span>Hạng {hud.rank ?? 1}</span>
+                <span>
+                  Hiệp {r.round} · {hud.remaining ?? r.colorSeconds ?? 60}s
+                </span>
+              </div>
+            )}
+            <Pad
+              layout={games[r.game].pad}
+              action={games[r.game].action}
+              cool={hud.cool}
+              item={hud.item}
+              territory={territory}
+              sumo={sumo}
+            />
+          </>
+        ) : (
+          <section className="brief phone-state">
+            <div className="avatar-disc">
+              <Avatar id={me.avatar ?? id} />
             </div>
-          )}
-          {territory && (
-            <div className="paint-pad-stats">
-              <b>{hud.score ?? 0} điểm</b>
-              <span>
-                {hud.owned ?? 0} ô ·{" "}
-                {Math.round((100 * (hud.owned ?? 0)) / (hud.total || 1))}%
-              </span>
-              <span>Hạng {hud.rank ?? 1}</span>
-              <span>
-                Hiệp {r.round} · {hud.remaining ?? r.colorSeconds ?? 60}s
-              </span>
-            </div>
-          )}
-          <Pad
-            layout={games[r.game].pad}
-            action={games[r.game].action}
-            cool={hud.cool}
-            item={hud.item}
-            territory={territory}
-            sumo={sumo}
-          />
-        </LandscapeController>
-      ) : (
-        <section className="brief phone-state">
-          <div className="avatar-disc">
-            <Avatar id={me.avatar ?? id} />
-          </div>
-          <h1>
-            {!online
-              ? "Đang kết nối lại"
-              : r.paused
-                ? "Tạm dừng"
-                : r.phase === "PLAYING"
-                  ? "Khán giả · Theo dõi TV"
-                  : r.phase === "COUNTDOWN"
-                    ? r.count || "GO!"
-                    : r.phase.endsWith("RESULT")
-                      ? "Kết quả trên TV"
-                      : r.phase === "TIME_UP"
-                        ? "Hết giờ"
-                        : r.phase === "TUTORIAL"
-                          ? games[r.game].title
-                          : "Đã vào phòng"}
-          </h1>
-          <p>
-            {r.phase === "TUTORIAL"
-              ? games[r.game].description
-              : "Ghế " + (id + 1) + " · Phòng " + r.code}
-          </p>
-          {ready && online && (
-            <button
-              className={(me.ready ? "secondary" : "primary") + " wide"}
-              aria-pressed={me.ready}
-              onClick={() => socket.emit("ready", !me.ready)}
-            >
-              {me.ready ? "Hủy sẵn sàng" : "Sẵn sàng"}
-            </button>
-          )}
-          {ready && me.ready && <small>Đang chờ chủ phòng bắt đầu.</small>}
-        </section>
-      )}
+            <h1>
+              {!online
+                ? "Đang kết nối lại"
+                : r.paused
+                  ? "Tạm dừng"
+                  : r.phase === "PLAYING"
+                    ? "Khán giả · Theo dõi TV"
+                    : r.phase === "COUNTDOWN"
+                      ? r.count || "GO!"
+                      : r.phase.endsWith("RESULT")
+                        ? "Kết quả trên TV"
+                        : r.phase === "TIME_UP"
+                          ? "Hết giờ"
+                          : r.phase === "TUTORIAL"
+                            ? games[r.game].title
+                            : "Đã vào phòng"}
+            </h1>
+            <p>
+              {r.phase === "TUTORIAL"
+                ? games[r.game].description
+                : "Ghế " + (id + 1) + " · Phòng " + r.code}
+            </p>
+            {ready && online && (
+              <button
+                className={(me.ready ? "secondary" : "primary") + " wide"}
+                aria-pressed={me.ready}
+                onClick={() => socket.emit("ready", !me.ready)}
+              >
+                {me.ready ? "Hủy sẵn sàng" : "Sẵn sàng"}
+              </button>
+            )}
+            {ready && me.ready && <small>Đang chờ chủ phòng bắt đầu.</small>}
+          </section>
+        )}
+      </LandscapeController>
       {error && (
         <p role="status" className="error">
           {error}

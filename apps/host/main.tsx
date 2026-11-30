@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import Phaser from "phaser";
 import { ArenaScene } from "./scene";
 import { SumoHud, SumoResults, SumoTutorial } from "../../games/sumo-battle/ui";
+import { sumoMaps } from "../../games/sumo-battle/config";
 import { TempleScene } from "../../games/color-rush/temple-scene";
 import { TerritoryHud, TerritoryResults } from "../../games/color-rush/ui";
 import { rules as colorRules } from "../../games/color-rush/config";
@@ -338,10 +339,11 @@ function Selection({ r }: { r: RoomView }) {
                 >
                   {maps.map((m) => (
                     <option key={m} value={m}>
-                      {m === maps[0] ? "Đảo Cát" : m}
+                      {sumoMaps[m].title}
                     </option>
                   ))}
                 </select>
+                <small>{sumoMaps[map].hint}</small>
               </label>
             )}
             <label>
@@ -634,7 +636,7 @@ function App() {
           <img src={"/art/" + game.icon + ".svg"} alt="" />
           <h1>{game.title}</h1>
           <p>{game.description}</p>
-          {r.game === "sumo" && <SumoTutorial />}
+          {r.game === "sumo" && <SumoTutorial map={r.map} />}
           {r.game === "color" && (
             <div className="paint-tutorial">
               <span>Chạy để tô màu!</span>

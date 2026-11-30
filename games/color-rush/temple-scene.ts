@@ -39,17 +39,15 @@ function tileFace(
   shape: Point[],
   color: number,
 ) {
-  fill(g, moveY(shape, 6), shade(color, 55));
-  fill(g, shape, 0x29202b);
-  const top = inset(shape, 0.92);
-  fill(g, top, color);
-  fill(g, inset(top, 0.8), 0xffffff, 0.09);
-  g.lineStyle(2, 0xffefd3, 0.4).lineBetween(
-    top[0].x,
-    top[0].y,
-    top[1].x,
-    top[1].y,
-  );
+  const top = inset(shape, 0.94);
+  const bevel = inset(top, 0.78);
+  const lip = moveY(top, 6);
+  fill(g, [top[3], top[2], lip[2], lip[3]], shade(color, 53));
+  fill(g, top, shade(color, 22));
+  fill(g, [top[0], top[1], bevel[1], bevel[0]], 0xffedcc, 0.47);
+  fill(g, [top[0], bevel[0], bevel[3], top[3]], 0xffedd7, 0.25);
+  fill(g, bevel, color);
+  fill(g, inset(bevel, 0.78), 0xffefd9, 0.11);
   return top;
 }
 export class TempleScene extends Phaser.Scene {
@@ -89,7 +87,7 @@ export class TempleScene extends Phaser.Scene {
     });
   }
   create() {
-    this.cameras.main.setBackgroundColor("#22181c");
+    this.cameras.main.setBackgroundColor("#171019");
     this.ready = true;
     const g = this.make.graphics({ x: 0, y: 0 }, false);
     g.fillStyle(0xffde98).fillRect(0, 0, 6, 6);
@@ -157,65 +155,180 @@ export class TempleScene extends Phaser.Scene {
     this.board = this.add.container(0, 0).setDepth(-10);
     const g = this.add.graphics();
     this.board.add(g);
-    g.fillStyle(0x34242a).fillRect(0, 138, 1920, 942);
-    g.fillStyle(0x624139).fillRect(0, 146, 1920, 118);
+    g.fillStyle(0x4c3040).fillRect(0, 176, 1920, 904);
+    for (let y = 176; y < 1080; y += 28) {
+      g.fillStyle(0x201526, ((y - 176) / 904) * 0.8).fillRect(0, y, 1920, 28);
+    }
+    g.fillStyle(0x604035).fillRect(0, 176, 1920, 128);
     for (let row = 0; row < 3; row++)
       for (let i = 0; i < 19; i++) {
         const x = i * 110 - (row % 2) * 56,
-          y = 148 + row * 40;
-        g.fillStyle((i + row) % 3 === 0 ? 0x9d7051 : 0x8a5d48).fillRoundedRect(
+          y = 176 + row * 40;
+        g.fillStyle((i + row) % 3 === 0 ? 0xa67150 : 0x8c5744).fillRoundedRect(
           x,
           y,
           105,
           36,
           4,
         );
-        g.lineStyle(2, 0xd8a170, 0.38).lineBetween(
+        g.lineStyle(2, 0xd8a170, 0.22).lineBetween(
           x + 4,
           y + 3,
           x + 101,
           y + 3,
         );
       }
-    fill(g, [nw, ne, se, sw], 0x241c23);
+    g.fillStyle(0x100c14, 0.66).fillEllipse(960, 946, 1750, 165);
+    // Carved frieze is flush with the rear wall and above the deck.
+    g.fillStyle(0x51313a).fillRoundedRect(704, 193, 512, 74, 12);
+    g.lineStyle(3, 0xd3975e).strokeRoundedRect(709, 198, 502, 64, 10);
+    for (const x of [765, 820, 875, 1045, 1100, 1155]) {
+      g.lineStyle(3, 0xb77d53).strokeCircle(x, 230, 13);
+      g.fillStyle(0x64ae98).fillCircle(x, 230, 5);
+    }
+    g.fillStyle(0x392635).fillCircle(960, 230, 38);
+    g.lineStyle(4, 0xf3bf76).strokeCircle(960, 230, 33);
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      g.fillStyle(0xdca468).fillCircle(
+        960 + 23 * Math.cos(angle),
+        230 + 23 * Math.sin(angle),
+        3,
+      );
+    }
+    fill(
+      g,
+      [
+        { x: 960, y: 213 },
+        { x: 976, y: 230 },
+        { x: 960, y: 247 },
+        { x: 944, y: 230 },
+      ],
+      0x74c4ae,
+    );
+    fill(
+      g,
+      [
+        { x: 960, y: 213 },
+        { x: 960, y: 230 },
+        { x: 944, y: 230 },
+      ],
+      0xb2e1c4,
+    );
+    g.fillStyle(0xc28a58).fillRect(nw.x - 8, nw.y - 20, ne.x - nw.x + 16, 10);
+    g.fillStyle(0x59362f).fillRect(nw.x - 8, nw.y - 10, ne.x - nw.x + 16, 15);
+    fill(g, [nw, ne, se, sw], 0x35212b);
     for (const [back, front, d] of [
       [nw, sw, -1],
       [ne, se, 1],
     ] as const) {
       const outerBack = { x: back.x + d * 112, y: back.y - 67 },
         outerFront = { x: front.x + d * 94, y: front.y - 15 };
-      fill(g, [outerBack, back, front, outerFront], 0x553338);
-      const cap = moveY([outerBack, back, front, outerFront], -28);
-      fill(g, cap, 0xb98556);
-      g.lineStyle(4, 0xf4c88a).strokePoints(cap, true);
+      const rail = [outerBack, back, front, outerFront];
+      const cap = moveY(rail, -30);
+      const wallTop = moveY([cap[0], cap[3]], -55);
+      fill(g, [wallTop[0], wallTop[1], cap[3], cap[0]], 0x83503b);
+      const coping = wallTop.map((p) => ({ x: p.x + d * 17, y: p.y - 9 }));
+      fill(g, [coping[0], coping[1], wallTop[1], wallTop[0]], 0xe3a86b);
+      g.lineStyle(3, 0xc89058, 0.9).lineBetween(
+        wallTop[0].x,
+        wallTop[0].y,
+        wallTop[1].x,
+        wallTop[1].y,
+      );
+      fill(g, [cap[1], cap[2], front, back], 0x704136);
+      fill(
+        g,
+        [cap[2], cap[3], moveY(rail, 18)[3], moveY(rail, 18)[2]],
+        0x56313a,
+      );
+      fill(g, cap, 0xbc8051);
+      fill(g, inset(cap, 0.86), 0x9a6042);
+      g.lineStyle(3, 0xedba77, 0.75).strokePoints(cap, true);
+      for (let i = 1; i < 13; i++) {
+        const t = i / 13;
+        const a = Phaser.Math.Linear(outerBack.x, outerFront.x, t);
+        const b = Phaser.Math.Linear(back.x, front.x, t);
+        const ay = Phaser.Math.Linear(outerBack.y, outerFront.y, t) - 30;
+        const by = Phaser.Math.Linear(back.y, front.y, t) - 30;
+        g.lineStyle(2, 0x4b2b33, 0.72).lineBetween(a, ay - 55, a, ay);
+        if (i % 4 === 2) {
+          fill(
+            g,
+            [
+              { x: a - 11, y: ay - 60 },
+              { x: a + 11, y: ay - 60 },
+              { x: a + 13, y: ay + 5 },
+              { x: a - 13, y: ay + 5 },
+            ],
+            0xb77b50,
+          );
+          g.fillStyle(0xe8af72).fillRect(a - 15, ay - 60, 30, 7);
+        }
+        g.lineStyle(3, 0x301d28, 0.72).lineBetween(a, ay, b, by);
+        if (i % 3 === 1) {
+          const x = Phaser.Math.Linear(a, b, 0.47);
+          const y = Phaser.Math.Linear(ay, by, 0.47) + 16;
+          fill(
+            g,
+            [
+              { x: x - 11, y },
+              { x, y: y - 8 },
+              { x: x + 11, y },
+              { x, y: y + 8 },
+            ],
+            0xe6b778,
+          );
+          g.fillStyle(0x518773).fillCircle(x, y, 4);
+        }
+      }
     }
     fill(
       g,
       [sw, se, { x: se.x, y: se.y + 42 }, { x: sw.x, y: sw.y + 42 }],
-      0x755041,
+      0x654036,
     );
-    g.lineStyle(5, 0xe8b37a).lineBetween(sw.x, sw.y + 1, se.x, se.y + 1);
-    for (const x of [180, 390, 765, 1155, 1530, 1740]) {
-      g.fillStyle(0x573d35).fillRoundedRect(x - 29, 151, 67, 143, 7);
-      g.fillStyle(0xb48a60).fillRoundedRect(x - 36, 143, 65, 143, 6);
-      g.fillStyle(0xdaa571)
-        .fillRect(x - 41, 152, 74, 12)
-        .fillRect(x - 39, 269, 70, 15);
-      g.fillStyle(0x855b44).fillTriangle(x - 13, 211, x + 17, 211, x + 2, 238);
-      if (x === 180 || x === 1740 || x === 765 || x === 1155) {
-        g.fillStyle(0xffad49, 0.13)
-          .fillCircle(x - 4, 199, 66)
-          .fillCircle(x - 4, 199, 45);
-        g.fillStyle(0xe9803d).fillTriangle(
-          x - 18,
-          203,
-          x + 12,
-          204,
-          x - 5,
-          167,
-        );
-        g.fillStyle(0xffe38a).fillTriangle(x - 12, 207, x + 8, 207, x, 183);
+    g.lineStyle(5, 0xc18c58).lineBetween(sw.x, sw.y + 3, se.x, se.y + 3);
+    g.lineStyle(2, 0xa36c49).lineBetween(sw.x, sw.y + 31, se.x, se.y + 31);
+    for (let x = sw.x + 37; x < se.x - 20; x += 72) {
+      fill(
+        g,
+        [
+          { x: x - 8, y: sw.y + 19 },
+          { x, y: sw.y + 12 },
+          { x: x + 8, y: sw.y + 19 },
+          { x, y: sw.y + 26 },
+        ],
+        0xc99058,
+        0.7,
+      );
+    }
+    // Keep torch supports beyond the outer rails.
+    for (const x of [nw.x - 230, ne.x + 230]) {
+      g.fillStyle(0x432934).fillRoundedRect(x - 29, 181, 67, 114, 7);
+      g.fillStyle(0x795043).fillRoundedRect(x - 36, 175, 65, 113, 6);
+      g.fillStyle(0xa97451).fillRect(x - 34, 183, 20, 91);
+      g.fillStyle(0xba8455)
+        .fillRect(x - 41, 175, 74, 10)
+        .fillRect(x - 39, 274, 70, 12);
+      g.fillStyle(0x4c2c2d).fillTriangle(x - 16, 226, x + 13, 226, x - 2, 252);
+      for (let radius = 79; radius >= 19; radius -= 10) {
+        g.fillStyle(0xff9b43, 0.055).fillCircle(x - 3, 210, radius);
       }
+      fill(
+        g,
+        [
+          { x: x - 15, y: 223 },
+          { x: x - 23, y: 208 },
+          { x: x - 14, y: 194 },
+          { x: x - 5, y: 199 },
+          { x: x, y: 180 },
+          { x: x + 15, y: 206 },
+          { x: x + 11, y: 223 },
+        ],
+        0xf29542,
+      );
+      g.fillStyle(0xffde85).fillTriangle(x - 12, 224, x + 8, 224, x, 200);
     }
     const plates: Plate[] = [];
     for (let r = 0; r < rows; r++)
@@ -233,7 +346,8 @@ export class TempleScene extends Phaser.Scene {
           (c + 0.5) * rules.tileSize,
           (r + 0.5) * rules.tileSize,
         );
-        tileFace(g, points, 0x695357);
+        const stone = [0x827075, 0x8c777b, 0x78666f][(c + 2 * r) % 3];
+        tileFace(g, points, stone);
         const layer = this.add.graphics().setVisible(false),
           mark = this.add
             .text(center.x, center.y, "", {
@@ -325,7 +439,7 @@ export class TempleScene extends Phaser.Scene {
       let a = this.actors.get(p.id);
       if (!a) {
         a = {
-          shadow: this.add.ellipse(0, 0, 1, 1, 0x251727, 0.32).setDepth(1),
+          shadow: this.add.ellipse(0, 0, 1, 1, 0x211423, 0.63).setDepth(1),
           pose: this.add.sprite(0, 0, "temple-beasts").setOrigin(0.5, 0.86),
           text: this.add
             .text(0, 0, "", {
@@ -357,11 +471,13 @@ export class TempleScene extends Phaser.Scene {
         (territoryColors[p.id] ?? colors[p.id]).slice(1),
         16,
       );
-      a.shadow.setPosition(f.x, f.y).setSize(65 * f.scale, 20 * f.scale);
+      a.shadow
+        .setPosition(f.x + 8 * f.scale, f.y + 4 * f.scale)
+        .setDisplaySize(79 * f.scale, 24 * f.scale);
       a.pose
         .setFrame((p.avatar ?? p.id) * 6 + frame)
         .setPosition(f.x, f.y)
-        .setScale(f.scale * 0.89 * (p.dash ? 1.1 : 1), f.scale * 0.89)
+        .setScale(f.scale * 1.04 * (p.dash ? 1.1 : 1), f.scale * 1.04)
         .setFlipX(p.fx < -0.2)
         .setRotation(
           running ? Phaser.Math.Clamp(p.fx, -1, 1) * (p.dash ? 0.17 : 0.06) : 0,
@@ -375,7 +491,7 @@ export class TempleScene extends Phaser.Scene {
             p.name +
             (p.online ? "" : " · Mất kết nối"),
         )
-        .setPosition(f.x, f.y - 82 * f.scale)
+        .setPosition(f.x, f.y - 92 * f.scale)
         .setDepth(1200 + f.y * 0.2);
       a.trail.clear();
       if (p.dash) {

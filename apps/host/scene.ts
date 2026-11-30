@@ -7,7 +7,12 @@ import {
 } from "../../packages/shared/model";
 import { effect, prefs } from "../../packages/shared/audio";
 import { shrinkingWarning } from "../../games/sumo-battle";
-import { sumoColors, sumoMarks } from "../../games/sumo-battle/config";
+import {
+  sumoColors,
+  sumoMarks,
+  sumoMaps,
+} from "../../games/sumo-battle/config";
+import { sumoTextures } from "../../games/sumo-battle/maps";
 type Artwork = {
   id: GameId;
   theme: string;
@@ -36,7 +41,10 @@ export class ArenaScene extends Phaser.Scene {
   private caption!: Phaser.GameObjects.Text;
   private style: Artwork | undefined;
   private island?: Phaser.GameObjects.Image;
+  private backdrop?: Phaser.GameObjects.Image;
+  private renderedMap?: World["map"];
   private surface?: Phaser.GameObjects.Graphics;
+  private cliff?: Phaser.GameObjects.Graphics;
   private lastStepSound = 0;
   constructor(readonly mode: GameId) {
     super("arena-" + mode);
@@ -93,8 +101,9 @@ export class ArenaScene extends Phaser.Scene {
       .setOrigin(0.5);
     if (this.mode === "color") return;
     if (this.mode === "sumo") {
-      this.add.image(960, 540, "sumo-water").setDepth(-5);
+      this.backdrop = this.add.image(960, 540, "sumo-water").setDepth(-5);
       this.island = this.add.image(960, 540, "sumo-sand").setDepth(-4);
+      this.cliff = this.add.graphics().setDepth(-4.5);
       this.surface = this.add.graphics().setDepth(-3);
       return;
     }
@@ -145,9 +154,10 @@ export class ArenaScene extends Phaser.Scene {
   }
   private splash(x: number, y: number) {
     effect(104);
+    const hot = this.world?.map === "Miệng núi lửa";
     const ring = this.add
       .ellipse(x, y, 39, 22)
-      .setStrokeStyle(4, 0xc8f6ec, 0.86)
+      .setStrokeStyle(4, hot ? 0xffb962 : 0xc8f6ec, 0.86)
       .setDepth(4);
     this.tweens.add({
       targets: ring,
@@ -159,7 +169,9 @@ export class ArenaScene extends Phaser.Scene {
     });
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4,
-        drop = this.add.ellipse(x, y, 8, 14, 0xbbe7e3).setDepth(4);
+        drop = this.add
+          .ellipse(x, y, 8, 14, hot ? 0xff8642 : 0xbbe7e3)
+          .setDepth(4);
       this.tweens.add({
         targets: drop,
         x: x + Math.cos(a) * 64,
@@ -196,12 +208,33 @@ export class ArenaScene extends Phaser.Scene {
       Y = 540,
       R = w.r;
     if (this.island && this.surface) {
-      this.island
-        .setDisplaySize(R * 2, R * 2)
-        .setTint(ice ? 0xbcefff : fire ? 0xffa075 : 0xffffff);
+      if (this.renderedMap !== w.map) {
+        const { backdrop, ground } = sumoTextures(this.textures, w.map);
+        this.backdrop?.setTexture(backdrop);
+        this.island.setTexture(ground);
+        this.renderedMap = w.map;
+      }
+      this.island.setDisplaySize(R * 2, R * 2);
+      this.cliff?.clear();
+      if (this.cliff && (ice || fire)) {
+        this.cliff
+          .fillStyle(0x191b30, 0.35)
+          .fillEllipse(X + 11, Y + 52, R * 2 + 38, R * 2);
+        this.cliff
+          .fillStyle(ice ? 0x275776 : 0x392638)
+          .fillCircle(X, Y + 39, R);
+        this.cliff
+          .fillStyle(ice ? 0x437e9d : 0x734647)
+          .fillCircle(X, Y + 24, R);
+        this.cliff.lineStyle(3, ice ? 0x8ad2e4 : 0xd87b52, 0.65);
+        this.cliff
+          .beginPath()
+          .arc(X, Y + 24, R - 2, 0.21, Math.PI - 0.21)
+          .strokePath();
+      }
       this.surface.clear();
       this.surface
-        .lineStyle(2, 0xc1f1dd, 0.27)
+        .lineStyle(ice || fire ? 5 : 2, fire ? 0xffaf5e : 0xc1f1dd, 0.37)
         .strokeCircle(X, Y, R + 9 + 4 * Math.sin(w.t * 2.4));
       if (shrinkingWarning(w.t))
         this.surface
@@ -241,7 +274,9 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
     const overlay = this.style?.draw(g, w);
-    this.caption.setText((this.style?.theme ?? "") + " · " + (overlay ?? ""));
+    const theme =
+      this.mode === "sumo" ? sumoMaps[w.map].title : this.style?.theme;
+    this.caption.setText((theme ?? "") + " · " + (overlay ?? ""));
     const textures: Record<string, string> = {
       bomb: "1f4a3",
       ball: "26bd",

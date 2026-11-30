@@ -3,7 +3,7 @@ import { games } from "../packages/shared/registry";
 import { maps, award, dist, neutral } from "../packages/shared/model";
 import { newWorld, tick } from "../packages/shared/physics";
 import { islandRadius, shrinkingWarning } from "../games/sumo-battle";
-import { sumoRules } from "../games/sumo-battle/config";
+import { eruption, sumoRules } from "../games/sumo-battle/config";
 import { contacts } from "../games/sumo-battle/physics";
 const seats = (n: number) =>
   Array.from({ length: n }, (_, id) => ({
@@ -14,6 +14,28 @@ const seats = (n: number) =>
   }));
 const make = (n = 2) => newWorld(seats(n), maps[0], 714, games.sumo);
 describe("sumo", () => {
+  it("marks a seeded vent before giving only nearby players one knockback", () => {
+    const w = newWorld(seats(2), maps[2], 714, games.sumo);
+    const { x, y, at } = w.hazard;
+    expect(w.hazard).toEqual(
+      newWorld(seats(2), maps[2], 714, games.sumo).hazard,
+    );
+    const [near, far] = w.players;
+    Object.assign(near, { x: x + 20, y });
+    Object.assign(far, { x: x > 0 ? -280 : 280, y: 0 });
+    w.t = at - 0.01;
+    games.sumo.update(w, 1 / 60);
+    expect(near.vx).toBe(0);
+    tick(w, games.sumo, new Map());
+    expect(near.vx).toBeGreaterThan(250);
+    expect(far.vx).toBe(0);
+    const speed = near.vx;
+    tick(w, games.sumo, new Map());
+    expect(near.vx).toBeLessThan(speed);
+    w.t = at + eruption.active;
+    games.sumo.update(w, 1 / 60);
+    expect(w.hazard.at).toBe(at + eruption.interval);
+  });
   it("separates ten bodies pressed towards the centre", () => {
     const w = make(10);
     let deepest = 0;
