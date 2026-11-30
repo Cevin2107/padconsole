@@ -1,16 +1,57 @@
-import { Container, getContainer } from "@cloudflare/containers";
+import { DurableObject } from "cloudflare:workers";
+import QRCode from "qrcode";
+import { createArena } from "../apps/server/arena";
+import { ArenaWebSockets } from "./websockets";
 
-export class PartyArenaContainer extends Container {
-  defaultPort = 8080;
-  sleepAfter = "15m";
+const qrRoute = /^\/qr\/([A-Z2-9]{5})$/;
+const joinUrl = (code, origin) => `${origin}/join?code=${code}`;
+
+export class Room extends DurableObject {
+  transport = new ArenaWebSockets();
+  arena = createArena(this.transport, (code, socket) => joinUrl(code, socket.origin));
+  timer;
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const code = qrRoute.exec(url.pathname)?.[1];
+    if (code) {
+      if (!this.arena.hasRoom(code)) return new Response(null, { status: 404 });
+      const svg = await QRCode.toString(joinUrl(code, url.origin), { type: "svg", width: 300 });
+      return new Response(svg, {
+        headers: { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" },
+      });
+    }
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket" ||
+        url.searchParams.get("EIO") !== "4" ||
+        url.searchParams.get("transport") !== "websocket") {
+      return new Response("Expected a WebSocket connection", { status: 426 });
+    }
+    if (request.headers.get("Origin") && request.headers.get("Origin") !== url.origin) {
+      return new Response("Origin not allowed", { status: 403 });
+    }
+    const { 0: client, 1: server } = new WebSocketPair();
+    server.accept();
+    this.transport.connect(server, url.origin);
+    this.timer ??= setInterval(() => {
+      this.arena.advance();
+      if (this.transport.size || this.arena.hasRooms()) return;
+      clearInterval(this.timer);
+      this.timer = undefined;
+    }, 8);
+    return new Response(null, { status: 101, webSocket: client });
+  }
 }
 
 export default {
   fetch(request, env) {
-    const headers = new Headers(request.headers);
-    headers.set("x-party-arena-public-origin", new URL(request.url).origin);
-    return getContainer(env.PARTY_ARENA, "party-arena").fetch(
-      new Request(request, { headers }),
-    );
+    const url = new URL(request.url);
+    if (url.pathname === "/socket.io/" || qrRoute.test(url.pathname)) {
+      return env.ROOMS.getByName("party-arena-realtime").fetch(request);
+    }
+    if (url.pathname === "/" || url.pathname === "/join") {
+      url.pathname = url.pathname === "/" ? "/index.html" : "/controller.html";
+      return env.ASSETS.fetch(new Request(url, request));
+    }
+    return env.ASSETS.fetch(request);
   },
 };

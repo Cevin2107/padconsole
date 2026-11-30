@@ -13,9 +13,9 @@ Từ thư mục này, dùng `npm run build`, `npm start`, `npm test` và `npm ru
 
 ### Deploy lên Cloudflare
 
-Party Arena dùng Workers và Cloudflare Containers để chạy server Node.js. Cần gói Workers Paid. Tạo Worker `party-arena` từ nhánh `main`, để thư mục gốc mặc định, để trống lệnh build và đặt lệnh deploy là `npm run deploy`. Dockerfile cài thư viện và build giao diện.
+Party Arena dùng Workers Static Assets và Durable Objects SQLite trên gói Workers Free. Kết nối Worker `padconsole` với nhánh `main`, để thư mục gốc mặc định, để trống lệnh build và đặt lệnh deploy là `npm run deploy`. Lệnh deploy tự build giao diện. Bản này giữ lớp Durable Object `Room` và migration `v1` để cập nhật Worker hiện có.
 
-Để deploy từ máy, khởi động Docker, chạy `npm ci`, `npx wrangler login` rồi `npm run deploy`. Mở URL Worker để tạo phòng và quét mã QR bằng điện thoại. Mọi kết nối được chuyển tới cùng một container vì phòng chơi lưu trong bộ nhớ. Phòng kết thúc nếu container khởi động lại hoặc dừng.
+Để deploy từ máy, chạy `npm ci`, `npx wrangler login` rồi `npm run deploy`. Mở URL Worker để tạo phòng và quét mã QR bằng điện thoại. Bộ mô phỏng realtime lưu trận đang chơi trong bộ nhớ của Durable Object. Nếu đối tượng được khởi động lại, người chơi tạo phòng mới.
 
 [Luật chơi](GAME_DESIGN.md) · [Giấy phép](ASSET_LICENSES.md) · [Nghiệm thu](IMPLEMENTATION_STATUS.md)
 

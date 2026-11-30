@@ -1,20 +1,21 @@
 {
-  "name": "party-arena",
+  "name": "padconsole",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-11-30",
-  "containers": [
-    {
-      "class_name": "PartyArenaContainer",
-      "image": "./Dockerfile",
-      "max_instances": 1
-    }
-  ],
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "npm run build" },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": ["/", "/join", "/qr/*", "/socket.io/*"]
+  },
   "durable_objects": {
     "bindings": [
-      { "name": "PARTY_ARENA", "class_name": "PartyArenaContainer" }
+      { "name": "ROOMS", "class_name": "Room" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["PartyArenaContainer"] }
+    { "tag": "v1", "new_sqlite_classes": ["Room"] }
   ]
 }

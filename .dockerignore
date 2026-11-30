@@ -1,8 +1,0 @@
-.git
-.wrangler
-.dev.vars*
-.env*
-node_modules
-dist
-test-results
-playwright-report

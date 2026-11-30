@@ -22,11 +22,11 @@
     "react-dom": "^19.1.0",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
+    "socket.io-parser": "^4.2.7",
     "tsx": "^4",
     "zod": "^4.1.0"
   },
   "devDependencies": {
-    "@cloudflare/containers": "^0.3.7",
     "@playwright/test": "^1.56.0",
     "@types/express": "^5",
     "@types/node": "^24",

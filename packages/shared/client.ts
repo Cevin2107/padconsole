@@ -1,7 +1,7 @@
 import { io } from "socket.io-client";
 import { useEffect, useState } from "react";
 import type { RoomView } from "./model";
-export const socket = io({ autoConnect: false, reconnection: true });
+export const socket = io({ autoConnect: false, reconnection: true, transports: ["websocket"] });
 export function useRoom(role: "host" | "player") {
   const key = "arena:" + role;
   const [room, setRoom] = useState<RoomView>(),
