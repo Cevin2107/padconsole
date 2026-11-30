@@ -11,9 +11,11 @@ Lần đầu cần Internet để chạy `npm ci`. Sau khi build thành công, m
 
 Từ thư mục này, dùng `npm run build`, `npm start`, `npm test` và `npm run qa`. Bộ Playwright dùng Chrome đã cài trên máy. Có thể đặt `ARENA_IP` và `PORT` khi khởi động thủ công.
 
-### Deploy lên Render
+### Deploy lên Cloudflare
 
-Tạo Web Service dùng Node từ nhánh `main` và để trống **Root Directory**. Dùng `npm ci --include=dev && npm run build` làm lệnh build và `npm start` làm lệnh khởi chạy. Mã QR dùng URL công khai do Render cấp.
+Party Arena dùng Workers và Cloudflare Containers để chạy server Node.js. Cần gói Workers Paid. Tạo Worker `party-arena` từ nhánh `main`, để thư mục gốc mặc định, để trống lệnh build và đặt lệnh deploy là `npm run deploy`. Dockerfile cài thư viện và build giao diện.
+
+Để deploy từ máy, khởi động Docker, chạy `npm ci`, `npx wrangler login` rồi `npm run deploy`. Mở URL Worker để tạo phòng và quét mã QR bằng điện thoại. Mọi kết nối được chuyển tới cùng một container vì phòng chơi lưu trong bộ nhớ. Phòng kết thúc nếu container khởi động lại hoặc dừng.
 
 [Luật chơi](GAME_DESIGN.md) · [Giấy phép](ASSET_LICENSES.md) · [Nghiệm thu](IMPLEMENTATION_STATUS.md)
 

@@ -27,14 +27,19 @@ const ips = Object.values(networkInterfaces())
   .filter((a) => a?.family === "IPv4" && !a.internal)
   .map((a) => a!.address);
 const origin =
-  process.env.RENDER_EXTERNAL_URL ||
-  ("http://" +
-    (process.env.ARENA_IP ||
-      ips.find((ip) => ip.startsWith("192.168.")) ||
-      ips[0] ||
-      "127.0.0.1") +
-    ":" +
-    port);
+  "http://" +
+  (process.env.ARENA_IP ||
+    ips.find((ip) => ip.startsWith("192.168.")) ||
+    ips[0] ||
+    "127.0.0.1") +
+  ":" +
+  port;
+const publicOriginHeader = "x-party-arena-public-origin";
+function joinUrl(code: string, forwardedOrigin?: string | string[]) {
+  const base = process.env.PARTY_ARENA_BEHIND_WORKER === "1" &&
+    typeof forwardedOrigin === "string" ? forwardedOrigin : origin;
+  return `${base}/join?code=${code}`;
+}
 app.get("/join", (req, res) => res.sendFile(resolve("dist/controller.html")));
 app.get("/qr/:code", async (req, res) => {
   if (!rooms.has(req.params.code)) {
@@ -42,7 +47,7 @@ app.get("/qr/:code", async (req, res) => {
     return;
   }
   res.type("png").send(
-    await QRCode.toBuffer(origin + "/join?code=" + req.params.code, {
+    await QRCode.toBuffer(joinUrl(req.params.code, req.get(publicOriginHeader)), {
       width: 300,
     }),
   );
@@ -268,7 +273,7 @@ io.on("connection", (s) => {
           countdown: 0,
           view: {
             code,
-            url: origin + "/join?code=" + code,
+            url: joinUrl(code, s.handshake.headers[publicOriginHeader]),
             game: "sumo",
             phase: "LOBBY",
             map: maps[0],
