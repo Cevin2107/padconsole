@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { LandscapeController } from "./landscape";
 import { createRoot } from "react-dom/client";
 import { useRoom, socket } from "../../packages/shared/client";
 import { games } from "../../packages/shared/registry";
@@ -11,6 +12,12 @@ import {
   territoryMarks,
 } from "../../games/color-rush/config";
 import { effect, unlock } from "../../packages/shared/audio";
+import {
+  sumoColors,
+  sumoMarks,
+  sumoRules,
+} from "../../games/sumo-battle/config";
+import { Wrestler } from "../../games/sumo-battle/ui";
 let inputSequence = 0;
 function Pad({
   action,
@@ -18,12 +25,14 @@ function Pad({
   item,
   layout,
   territory,
+  sumo,
 }: {
   action: string;
   cool: number;
   item: string;
   layout?: "dpad" | "steer";
   territory?: boolean;
+  sumo?: boolean;
 }) {
   const input = useRef<Input>(neutral()),
     stick = useRef(-1),
@@ -39,9 +48,9 @@ function Pad({
   };
   const lastCool = useRef(0);
   useEffect(() => {
-    if (territory && lastCool.current > 0 && cool <= 0) effect(570);
+    if ((territory || sumo) && lastCool.current > 0 && cool <= 0) effect(570);
     lastCool.current = cool;
-  }, [cool, territory]);
+  }, [cool, territory, sumo]);
   function reset() {
     fingers.current.clear();
     input.current = neutral();
@@ -160,10 +169,19 @@ function Pad({
         <button
           className="dash"
           style={
-            territory
+            territory || sumo
               ? ({
                   "--dash-progress":
-                    Math.max(0, 1 - cool / colorRules.dashCooldown) * 100 + "%",
+                    Math.max(
+                      0,
+                      1 -
+                        cool /
+                          (sumo
+                            ? sumoRules.dashCooldown
+                            : colorRules.dashCooldown),
+                    ) *
+                      100 +
+                    "%",
                 } as React.CSSProperties)
               : undefined
           }
@@ -172,7 +190,7 @@ function Pad({
             button.current = e.pointerId;
             e.currentTarget.setPointerCapture(e.pointerId);
             input.current.action = true;
-            if (territory) unlock();
+            if (territory || sumo) unlock();
             send();
             if (cool <= 0) navigator.vibrate?.(20);
           }}
@@ -201,6 +219,7 @@ function App() {
       score?: number;
       total?: number;
       remaining?: number;
+      impact?: number;
     }>({ alive: true, cool: 0, item: "" });
   useEffect(() => {
     socket.on("hud", setHud);
@@ -208,6 +227,13 @@ function App() {
       socket.off("hud", setHud);
     };
   }, []);
+  const lastImpact = useRef(-1);
+  useEffect(() => {
+    const hit = hud.impact ?? -1;
+    if (r?.game === "sumo" && hit >= 0 && hit !== lastImpact.current)
+      navigator.vibrate?.(32);
+    lastImpact.current = hit;
+  }, [hud.impact, r?.game]);
   if (!r)
     return (
       <main className="phone join-phone">
@@ -275,21 +301,27 @@ function App() {
   if (!me) return <main>Đang nhận ghế…</main>;
   const playing = r.phase === "PLAYING" && !r.paused && online && hud.alive;
   const territory = r.game === "color";
+  const sumo = r.game === "sumo";
   const ready = ["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(r.phase);
   return (
     <main
       className={"phone " + (playing ? "active-phone" : "waiting-phone")}
       style={
         {
-          "--seat-color": territory ? territoryColors[id] : colors[id],
+          "--seat-color": territory
+            ? territoryColors[id]
+            : sumo
+              ? sumoColors[id]
+              : colors[id],
         } as React.CSSProperties
       }
     >
       <header className="topbar">
         <div className="phone-player">
-          <Avatar id={id} />
+          {sumo ? <Wrestler id={id} /> : <Avatar id={id} />}
           <b>
             {territory && territoryMarks[id] + " "}
+            {sumo && sumoMarks[id] + " "}
             {me.name}
           </b>
         </div>
@@ -298,8 +330,16 @@ function App() {
         </Connection>
       </header>
       {playing ? (
-        <>
+        <LandscapeController>
           <div className="playing-caption">{games[r.game].title}</div>
+          {sumo && (
+            <div className="paint-pad-stats">
+              <b>{hud.score ?? 0} điểm</b>
+              <span>
+                Hiệp {r.round}/{r.rounds}
+              </span>
+            </div>
+          )}
           {territory && (
             <div className="paint-pad-stats">
               <b>{hud.score ?? 0} điểm</b>
@@ -319,8 +359,9 @@ function App() {
             cool={hud.cool}
             item={hud.item}
             territory={territory}
+            sumo={sumo}
           />
-        </>
+        </LandscapeController>
       ) : (
         <section className="brief phone-state">
           <div className="avatar-disc">

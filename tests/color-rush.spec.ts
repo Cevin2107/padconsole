@@ -30,6 +30,9 @@ test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
     await page.getByLabel("Thời gian Color Rush").selectOption("30");
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu" }).click();
+    await phones[0]
+      .getByRole("button", { name: "Chạm để bật toàn màn hình" })
+      .tap();
     await expect(phones[0].getByLabel("Joystick")).toBeVisible({
       timeout: 12000,
     });
@@ -47,7 +50,9 @@ test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
       .toBeGreaterThan(10);
     await page.screenshot({ path: info.outputPath("golden-temple.png") });
     await page.getByRole("button", { name: "Tạm dừng", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Tiếp tục", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Tiếp tục", exact: true }),
+    ).toBeVisible();
     await page.waitForTimeout(600);
     const pausedScore = await score.innerText();
     await page.reload();

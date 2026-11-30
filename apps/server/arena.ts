@@ -14,6 +14,7 @@ import { newWorld, tick } from "../../packages/shared/physics";
 
 import { rules as colorRules } from "../../games/color-rush/config";
 import { useSpawn, ranks } from "../../games/color-rush";
+import { sumoRules } from "../../games/sumo-battle/config";
 
 interface ArenaSocket {
   id: string;
@@ -60,7 +61,8 @@ export function createArena(
   }
   function tileUpdate(r: Room, full = false) {
     const grid = r.world?.territory;
-    if (!grid || !r.hostSocket || (!full && r.tileSent === grid.revision)) return;
+    if (!grid || !r.hostSocket || (!full && r.tileSent === grid.revision))
+      return;
     const tiles = full
       ? grid.tiles
       : grid.tiles.filter((t) => t.revision > (r.tileSent ?? 0));
@@ -102,6 +104,7 @@ export function createArena(
   }
   function lobby(r: Room) {
     r.world = undefined;
+    r.view.sumoResult = undefined;
     Object.assign(r.view, {
       phase: "LOBBY",
       paused: false,
@@ -112,7 +115,9 @@ export function createArena(
       points: {},
       roundScore: {},
     });
-    r.members = r.members.filter((m) => m.online || Date.now() - m.away < 30000);
+    r.members = r.members.filter(
+      (m) => m.online || Date.now() - m.away < 30000,
+    );
     for (const m of r.members) m.ready = false;
   }
   function fresh(r: Room) {
@@ -129,7 +134,11 @@ export function createArena(
       tileUpdate(r, true);
     }
     v.phase = "COUNTDOWN";
-    v.count = r.world.territory ? colorRules.countdown : 3;
+    v.count = r.world.territory
+      ? colorRules.countdown
+      : v.game === "sumo"
+        ? sumoRules.countdown
+        : 3;
     r.countdown = v.count;
     v.paused = false;
     for (const m of r.members) {
@@ -143,7 +152,21 @@ export function createArena(
     const eligible = w.players.filter((p) => !w.territory?.stats[p.id].dnf);
     const ranking = award(eligible.map((p) => games[v.game].rank(p, w)));
     const values = w.players.map((p) => games[v.game].rank(p, w)),
-      points = w.players.map((p) => ranking[eligible.indexOf(p)] ?? 0);
+      points = w.players.map((p) =>
+        v.game === "sumo"
+          ? Number(p.alive)
+          : (ranking[eligible.indexOf(p)] ?? 0),
+      );
+    if (v.game === "sumo") {
+      v.sumoResult ??= {};
+      for (const p of w.players) {
+        const prior = v.sumoResult[p.id] ?? { knockouts: 0, survived: 0 };
+        v.sumoResult[p.id] = {
+          knockouts: prior.knockouts + p.ko,
+          survived: prior.survived + (p.alive ? w.t : p.outAt),
+        };
+      }
+    }
     v.roundScore = {};
     w.players.forEach((p, i) => {
       v.roundScore[p.id] = points[i];
@@ -214,7 +237,12 @@ export function createArena(
       x: z.number().min(-1).max(1),
       y: z.number().min(-1).max(1),
       action: z.boolean(),
-      seq: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
+      seq: z
+        .number()
+        .int()
+        .nonnegative()
+        .max(Number.MAX_SAFE_INTEGER)
+        .optional(),
       sample: z
         .number()
         .int()
@@ -275,7 +303,9 @@ export function createArena(
         r.hostSocket = s.id;
       } else {
         if (!r) return problem(s, "Không tìm thấy phòng.");
-        member = h.token ? r.members.find((m) => m.token === h.token) : undefined;
+        member = h.token
+          ? r.members.find((m) => m.token === h.token)
+          : undefined;
         if (
           h.token &&
           (!member || (!member.online && Date.now() - member.away >= 30000))
@@ -404,6 +434,7 @@ export function createArena(
             match: {},
             points: {},
             roundScore: {},
+            sumoResult: undefined,
             round: 1,
             leg: 0,
           });
@@ -447,6 +478,7 @@ export function createArena(
             v.round = 1;
             v.game = v.queue[v.leg];
             v.match = {};
+            v.sumoResult = undefined;
             v.phase = "TUTORIAL";
             r.world = undefined;
           }
@@ -461,6 +493,7 @@ export function createArena(
             match: {},
             points: {},
             roundScore: {},
+            sumoResult: undefined,
           });
           r.world = undefined;
           break;
@@ -478,7 +511,7 @@ export function createArena(
         member.input = neutral();
         member.held = false;
         const body = room.world?.players.find((p) => p.id === member?.id);
-        if (body && room.world?.territory) {
+        if (body && (room.world?.territory || room.view.game === "sumo")) {
           body.online = false;
           body.vx = body.vy = body.dash = 0;
         }
@@ -599,6 +632,9 @@ export function createArena(
                         ? "Tăng tốc"
                         : "",
                   t: r.world.t,
+                  ...(v.game === "sumo"
+                    ? { score: v.match[p.id] ?? 0, impact: p.hit }
+                    : {}),
                   ...(r.world.territory
                     ? {
                         owned: r.world.territory.stats[p.id].owned,
@@ -631,6 +667,10 @@ export function createArena(
               };
               v.phase = "TIME_UP";
               r.endAt = Date.now() + colorRules.endHold * 1000;
+              announce(r);
+            } else if (v.game === "sumo") {
+              v.phase = "TIME_UP";
+              r.endAt = Date.now() + sumoRules.revealSeconds * 1000;
               announce(r);
             } else endRound(r);
           }

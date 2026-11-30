@@ -17,5 +17,5 @@ Party Arena dùng Workers Static Assets và Durable Objects SQLite trên gói Wo
 
 Để deploy từ máy, chạy `npm ci`, `npx wrangler login` rồi `npm run deploy`. Mở URL Worker để tạo phòng và quét mã QR bằng điện thoại. Bộ mô phỏng realtime lưu trận đang chơi trong bộ nhớ của Durable Object. Nếu đối tượng được khởi động lại, người chơi tạo phòng mới.
 
-[Luật chơi](GAME_DESIGN.md) · [Giấy phép](ASSET_LICENSES.md) · [Nghiệm thu](IMPLEMENTATION_STATUS.md)
+[Luật chơi](GAME_DESIGN.md) · [Giấy phép](ASSET_LICENSES.md) · [Nghiệm thu](IMPLEMENTATION_STATUS.md) · [Kiểm thử Sumo](TEST_REPORT.md)
 

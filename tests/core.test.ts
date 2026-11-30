@@ -2,6 +2,9 @@ import { describe, it, expect } from "vitest";
 import { games } from "../packages/shared/registry";
 import { maps, award, dist, neutral } from "../packages/shared/model";
 import { newWorld, tick } from "../packages/shared/physics";
+import { islandRadius, shrinkingWarning } from "../games/sumo-battle";
+import { sumoRules } from "../games/sumo-battle/config";
+import { contacts } from "../games/sumo-battle/physics";
 const seats = (n: number) =>
   Array.from({ length: n }, (_, id) => ({
     id,
@@ -48,34 +51,40 @@ describe("sumo", () => {
     expect(w.players[1].ko).toBe(1);
     expect(w.players[0].outAt).toBe(w.players[1].outAt);
   });
-  it("shrinks after warning, supplies timed boosts and expires at 90s", () => {
+  it("shrinks in two phases, removes advanced items and scores survivors at 90s", () => {
     const w = make();
     w.t = 19;
     games.sumo.update(w, 0);
-    expect(w.r).toBe(410);
-    expect(w.items.length).toBe(1);
-    const p = w.players[0];
-    w.items = [{ x: p.x, y: p.y, kind: "speed" }];
-    tick(w, games.sumo, new Map());
-    expect(p.boost).toBe(4);
+    expect(w.r).toBe(400);
+    expect(w.items).toEqual([]);
+    expect(shrinkingWarning(27)).toBe(true);
+    expect(islandRadius(30)).toBe(400);
+    expect(islandRadius(60)).toBe(310);
+    for (const p of w.players) {
+      p.x *= 0.3;
+      p.y *= 0.3;
+    }
     w.t = 89.99;
     tick(w, games.sumo, new Map());
     expect(w.r).toBe(110);
     expect(w.done).toBe(true);
-  });
-  it("shield absorbs strong collision and ice retains velocity", () => {
-    const w = make();
-    Object.assign(w.players[0], {
-      x: 0,
-      y: 0,
-      vx: 650,
-      fx: 1,
-      fy: 0,
-      dash: 0.18,
-    });
-    Object.assign(w.players[1], { x: 55, y: 0, shield: true });
+    expect(w.players.map((p) => p.score)).toEqual([1, 1]);
     tick(w, games.sumo, new Map());
-    expect(w.players[1].shield).toBe(false);
+    expect(w.t).toBe(90);
+  });
+  it("head-on dashes rebound symmetrically and ice retains velocity", () => {
+    function impact(dash: number, swap: boolean) {
+      const w = make(),
+        [a, b] = w.players;
+      Object.assign(a, { x: -25, y: 0, vx: 410, vy: 0, dash });
+      Object.assign(b, { x: 25, y: 0, vx: -410, vy: 0, dash });
+      contacts(swap ? [b, a] : [a, b], 1);
+      expect(Math.hypot(a.vx, a.vy)).toBeLessThanOrEqual(sumoRules.maxSpeed);
+      expect(a.vx).toBeCloseTo(-b.vx);
+      return b.vx;
+    }
+    expect(impact(0.1, false)).toBeGreaterThan(impact(0, false));
+    expect(impact(0.1, false)).toBeCloseTo(impact(0.1, true));
     const ice = make(),
       land = make();
     ice.map = maps[1];
@@ -84,6 +93,74 @@ describe("sumo", () => {
       tick(v, games.sumo, new Map([[0, neutral()]]));
     }
     expect(ice.players[0].vx).toBeGreaterThan(land.players[0].vx);
+  });
+  it("normalizes eight directions and decelerates after releasing input", () => {
+    for (let i = 0; i < 8; i++) {
+      const w = make(),
+        p = w.players[0],
+        a = (i * Math.PI) / 4;
+      p.x = p.y = 0;
+      const input = new Map([
+        [0, { x: Math.cos(a), y: Math.sin(a), action: false }],
+      ]);
+      for (let t = 0; t < 15; t++) tick(w, games.sumo, input);
+      expect(Math.hypot(p.vx, p.vy)).toBeCloseTo(230);
+      tick(w, games.sumo, new Map());
+      expect(Math.hypot(p.vx, p.vy)).toBeGreaterThan(0);
+      for (let t = 0; t < 24; t++) tick(w, games.sumo, new Map());
+      expect(Math.hypot(p.vx, p.vy)).toBeCloseTo(0);
+    }
+  });
+  it("uses the whole body for the edge and cancels dash on disconnect", () => {
+    const w = make(),
+      p = w.players[0];
+    Object.assign(p, { x: 426, y: 0, fx: 1, fy: 0 });
+    tick(w, games.sumo, new Map());
+    expect(p.alive).toBe(true);
+    tick(w, games.sumo, new Map([[0, { x: 1, y: 0, action: true }]]));
+    expect(p.alive).toBe(false);
+    expect(w.players.map((p) => p.score)).toEqual([0, 1]);
+    const next = make(),
+      a = next.players[0];
+    tick(next, games.sumo, new Map([[0, { x: -1, y: 0, action: true }]]));
+    const x = a.x;
+    a.online = false;
+    tick(next, games.sumo, new Map());
+    expect([a.x, a.vx, a.dash]).toEqual([x, 0, 0]);
+  });
+  it("completes 20 simulated rounds with bots and 50/100 ms input queues", () => {
+    for (let trial = 0; trial < 20; trial++) {
+      const n = 2 + 2 * (trial % 5),
+        delay = trial % 2 ? 6 : 3,
+        w = make(n);
+      const queue = new Map<
+        number,
+        Map<number, { x: number; y: number; action: boolean }>
+      >();
+      for (let i = 0; i < 5500 && !w.done; i++) {
+        const moves = new Map(
+          w.players.map((p, j) => {
+            const angle = Math.atan2(-p.y, -p.x) + Math.sin(i / 47 + j) * 1.25;
+            return [
+              p.id,
+              {
+                x: Math.cos(angle),
+                y: Math.sin(angle),
+                action: i % 181 === j * 5,
+              },
+            ] as const;
+          }),
+        );
+        queue.set(i + delay, moves);
+        tick(w, games.sumo, queue.get(i) ?? new Map());
+        queue.delete(i);
+      }
+      expect(w.done).toBe(true);
+      expect(
+        w.players.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
+      ).toBe(true);
+      expect(w.players.every((p) => p.score === Number(p.alive))).toBe(true);
+    }
   });
 });
 it("awards mean rank for ties", () => {

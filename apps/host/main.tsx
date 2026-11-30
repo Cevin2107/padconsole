@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import Phaser from "phaser";
 import { ArenaScene } from "./scene";
+import { SumoHud, SumoResults, SumoTutorial } from "../../games/sumo-battle/ui";
 import { TempleScene } from "../../games/color-rush/temple-scene";
 import { TerritoryHud, TerritoryResults } from "../../games/color-rush/ui";
 import { rules as colorRules } from "../../games/color-rush/config";
@@ -53,19 +54,20 @@ function Board({ r }: { r: RoomView }) {
     );
   const [tv, setTv] = useState<World>();
   const color = r.game === "color";
+  const sumo = r.game === "sumo";
   useEffect(() => {
     const scene = color
       ? new TempleScene(() => socket.emit("syncTiles"))
       : new ArenaScene(r.game);
     const game = new Phaser.Game({
-      type: Phaser.AUTO,
+      type: sumo ? Phaser.CANVAS : Phaser.AUTO,
       width: 1920,
       height: 1080,
       parent: parent.current!,
       scene,
       scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
       audio: { noAudio: true },
-      fps: { target: 60, limit: 60 },
+      fps: sumo ? { target: 60 } : { target: 60, limit: 60 },
     });
     function update(w: World) {
       scene.snapshot(w);
@@ -73,6 +75,14 @@ function Board({ r }: { r: RoomView }) {
         setTv((old) =>
           old?.territory?.revision === w.territory?.revision &&
           old?.roundKey === w.roundKey
+            ? old
+            : w,
+        );
+      if (sumo)
+        setTv((old) =>
+          old?.done === w.done &&
+          old?.players.length === w.players.length &&
+          w.players.every((p, i) => p.alive === old.players[i].alive)
             ? old
             : w,
         );
@@ -92,14 +102,14 @@ function Board({ r }: { r: RoomView }) {
       game.destroy(true);
     };
   }, [r.round, r.leg, r.game]);
-  const urgent = color && time <= 10;
+  const urgent = (color || sumo) && time <= 10;
   useEffect(() => {
-    if (!r.paused && r.phase === "PLAYING") return music(urgent);
-  }, [r.paused, r.phase, urgent]);
+    if (!r.paused && r.phase === "PLAYING") return music(urgent, sumo);
+  }, [r.paused, r.phase, urgent, sumo]);
   useEffect(() => {
-    if (color && r.phase === "PLAYING" && (time === 10 || time <= 5))
+    if ((color || sumo) && r.phase === "PLAYING" && (time === 10 || time <= 5))
       effect(time <= 3 ? 740 : 520);
-  }, [time, color, r.phase]);
+  }, [time, color, sumo, r.phase]);
   const [go, setGo] = useState(false);
   useEffect(() => {
     if (r.phase === "PLAYING") {
@@ -112,7 +122,14 @@ function Board({ r }: { r: RoomView }) {
   return (
     <div className="stage">
       <div ref={parent} className="canvas" />
-      {color ? (
+      {sumo ? (
+        <SumoHud
+          room={r}
+          world={tv}
+          seconds={time}
+          pause={() => cmd(r.paused ? "resume" : "pause")}
+        />
+      ) : color ? (
         <TerritoryHud
           room={r}
           world={tv}
@@ -136,7 +153,9 @@ function Board({ r }: { r: RoomView }) {
           {r.paused
             ? "Tạm dừng"
             : r.phase === "TIME_UP"
-              ? "HẾT GIỜ"
+              ? sumo && time > 0
+                ? "HẾT HIỆP"
+                : "HẾT GIỜ"
               : r.count || "GO!"}
         </div>
       )}
@@ -309,7 +328,9 @@ function Selection({ r }: { r: RoomView }) {
                   onChange={(e) => setMap(e.target.value as MapName)}
                 >
                   {maps.map((m) => (
-                    <option key={m}>{m}</option>
+                    <option key={m} value={m}>
+                      {m === maps[0] ? "Đảo Cát" : m}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -527,6 +548,7 @@ function App() {
           <img src={"/art/" + game.icon + ".svg"} alt="" />
           <h1>{game.title}</h1>
           <p>{game.description}</p>
+          {r.game === "sumo" && <SumoTutorial />}
           {r.game === "color" && (
             <div className="paint-tutorial">
               <span>Chạy để tô màu!</span>
@@ -536,7 +558,7 @@ function App() {
           )}
           <p>
             {r.game === "sumo"
-              ? "Đảo thu nhỏ sau 20 giây. Khiên chặn một cú đẩy mạnh. Tia sét tăng tốc và đá tăng khối lượng."
+              ? "Đảo bắt đầu thu hẹp sau 30 giây và thu nhanh hơn sau 60 giây. Mỗi người còn trên đảo khi hết hiệp nhận 1 điểm."
               : r.game === "crown"
                 ? "Mỗi giây giữ vương miện được tính vào thành tích."
                 : r.game === "treasure"
@@ -580,7 +602,9 @@ function App() {
           <p>
             Chặng {r.leg + 1}/{r.queue.length} · {game.title}
           </p>
-          {r.game === "color" && r.territoryResult ? (
+          {r.game === "sumo" && r.sumoResult ? (
+            <SumoResults room={r} />
+          ) : r.game === "color" && r.territoryResult ? (
             <TerritoryResults room={r} />
           ) : (
             [...r.seats]

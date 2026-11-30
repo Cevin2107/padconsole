@@ -1023,3 +1023,238 @@ details {
 .paint-standing span {
   font-size: clamp(0.69rem, 1.35vw, 1rem);
 }
+.sumo-avatar {
+  display: inline-block;
+  flex: none;
+  width: 54px;
+  aspect-ratio: 1;
+  background: url(/art/sumo/rikishi.png) 0 var(--sumo-row) / 600% 1000%
+    no-repeat;
+}
+.sumo-hud {
+  position: absolute;
+  inset: 2.5% 2.4%;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-content: start;
+}
+.sumo-clock {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  background: #143444;
+  border: 2px solid #efce95;
+  border-radius: 12px;
+  padding: 4px 14px;
+  color: #fff1ce;
+  min-width: clamp(83px, 12vw, 193px);
+  box-shadow: 0 3px #1826359c;
+}
+.sumo-clock small {
+  font-size: clamp(8px, 1.05vw, 15px);
+  font-weight: 850;
+  letter-spacing: 0.1em;
+}
+.sumo-clock > span {
+  font-size: clamp(22px, 4.3vw, 68px);
+  line-height: 1.03;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.sumo-clock > span[data-urgent="true"] {
+  color: #ffb86d;
+}
+.sumo-clock button {
+  pointer-events: auto;
+  min-height: 23px;
+  padding: 2px 6px;
+  font-size: clamp(8px, 0.9vw, 14px);
+  margin-top: 3px;
+}
+.sumo-flags {
+  display: grid;
+  gap: clamp(5px, 1.2vh, 13px);
+  position: absolute;
+  top: 18%;
+  width: min(23%, 320px);
+}
+.sumo-flags.left {
+  left: 0;
+}
+.sumo-flags.right {
+  right: 0;
+}
+.sumo-flag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(115deg, #fff0c9, #e8c69a);
+  color: #352731;
+  min-height: clamp(25px, 7vh, 69px);
+  box-shadow: 0 3px #1a3641a8;
+  border: 2px solid #c99f67;
+  border-left: 5px solid var(--flag);
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+.sumo-flag[data-out="true"] {
+  filter: grayscale(1);
+  opacity: 0.68;
+}
+.sumo-flag .sumo-avatar,
+.phone-player .sumo-avatar {
+  width: clamp(20px, 3.6vw, 55px);
+}
+.sumo-flag div {
+  min-width: 0;
+  flex: 1;
+}
+.sumo-flag b,
+.sumo-flag small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(8px, 1.2vw, 19px);
+}
+.sumo-flag small {
+  font-size: clamp(6px, 0.88vw, 14px);
+  color: #684945;
+}
+.sumo-flag strong {
+  font-size: clamp(15px, 2vw, 30px);
+  font-weight: 900;
+}
+.sumo-podium {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.sumo-podium div {
+  display: grid;
+  justify-items: center;
+  background: #49332f;
+  border: 1px solid #cd9b65;
+  border-radius: 13px;
+  padding: 8px 14px;
+}
+.sumo-podium .sumo-avatar {
+  width: 90px;
+  animation: sumo-hop 0.75s ease-in-out infinite alternate;
+}
+@keyframes sumo-hop {
+  to {
+    transform: translateY(-7px) rotate(-7deg);
+  }
+}
+.sumo-tutorial {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 3vw, 26px);
+  flex-wrap: wrap;
+  margin: 12px auto;
+}
+.sumo-tutorial p {
+  text-align: left;
+  margin: 3px 0;
+}
+.sumo-demo {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: 234px;
+  height: 102px;
+  border: 2px solid #7fa9a0;
+  border-radius: 17px;
+  background: radial-gradient(ellipse, #d7aa77 0 61%, #246476 62%);
+}
+.sumo-demo div {
+  position: absolute;
+  left: 28px;
+  animation: sumo-demo-dash 6s infinite;
+}
+.sumo-demo div + div {
+  left: 122px;
+  animation-name: sumo-demo-splash;
+}
+@keyframes sumo-demo-dash {
+  0%,
+  18%,
+  100% {
+    transform: translateX(0);
+  }
+  32%,
+  86% {
+    transform: translateX(53px);
+  }
+}
+@keyframes sumo-demo-splash {
+  0%,
+  32%,
+  100% {
+    transform: translate(0);
+    opacity: 1;
+  }
+  57%,
+  86% {
+    transform: translate(61px, 13px) rotate(40deg);
+    opacity: 0.42;
+  }
+}
+.controller-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 20px;
+  background: radial-gradient(ellipse at 50% 25%, #251b37, #100e19 70%);
+  overscroll-behavior: contain;
+}
+.controller-gate-content {
+  text-align: center;
+  width: min(100%, 420px);
+}
+.gate-phone {
+  position: relative;
+  width: 72px;
+  height: 39px;
+  border: 3px solid #ffbd7a;
+  border-radius: 10px;
+  margin: 0 auto 20px;
+  background: #ffbd7a15;
+}
+.gate-phone::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 11px;
+  width: 3px;
+  height: 11px;
+  border-radius: 4px;
+  background: #ffbd7a;
+}
+.controller-gate h1 {
+  font-size: clamp(26px, 5vw, 38px);
+  margin: 0 0 10px;
+}
+.controller-gate p {
+  margin: 0 auto 14px;
+}
+.rotate-help {
+  text-align: left;
+  border: 1px solid #4a3f57;
+  background: #211a2b;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.rotate-help p {
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+}

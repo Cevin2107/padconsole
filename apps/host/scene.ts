@@ -6,6 +6,8 @@ import {
   type GameId,
 } from "../../packages/shared/model";
 import { effect, prefs } from "../../packages/shared/audio";
+import { shrinkingWarning } from "../../games/sumo-battle";
+import { sumoColors, sumoMarks } from "../../games/sumo-battle/config";
 type Artwork = {
   id: GameId;
   theme: string;
@@ -33,6 +35,9 @@ export class ArenaScene extends Phaser.Scene {
   private benchmark = new URLSearchParams(location.search).has("benchmark");
   private caption!: Phaser.GameObjects.Text;
   private style: Artwork | undefined;
+  private island?: Phaser.GameObjects.Image;
+  private surface?: Phaser.GameObjects.Graphics;
+  private lastStepSound = 0;
   constructor(readonly mode: GameId) {
     super("arena-" + mode);
   }
@@ -42,6 +47,14 @@ export class ArenaScene extends Phaser.Scene {
     this.arrival = performance.now();
   }
   preload() {
+    if (this.mode === "sumo") {
+      this.load.image("sumo-water", "/art/sumo/water.webp");
+      this.load.image("sumo-sand", "/art/sumo/sand.webp");
+      this.load.spritesheet("rikishi", "/art/sumo/rikishi.png", {
+        frameWidth: 144,
+        frameHeight: 144,
+      });
+    }
     this.load.spritesheet("wrestlers", "/art/wrestlers.png", {
       frameWidth: 128,
       frameHeight: 128,
@@ -79,6 +92,12 @@ export class ArenaScene extends Phaser.Scene {
       .setDepth(5)
       .setOrigin(0.5);
     if (this.mode === "color") return;
+    if (this.mode === "sumo") {
+      this.add.image(960, 540, "sumo-water").setDepth(-5);
+      this.island = this.add.image(960, 540, "sumo-sand").setDepth(-4);
+      this.surface = this.add.graphics().setDepth(-3);
+      return;
+    }
     for (let i = 0; i < 28; i++) {
       const x = (i * 317) % 1920,
         y = (i * 193) % 1080;
@@ -124,6 +143,34 @@ export class ArenaScene extends Phaser.Scene {
       });
     }
   }
+  private splash(x: number, y: number) {
+    effect(104);
+    const ring = this.add
+      .ellipse(x, y, 39, 22)
+      .setStrokeStyle(4, 0xc8f6ec, 0.86)
+      .setDepth(4);
+    this.tweens.add({
+      targets: ring,
+      scaleX: 3.4,
+      scaleY: 3,
+      alpha: 0,
+      duration: 480,
+      onComplete: () => ring.destroy(),
+    });
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4,
+        drop = this.add.ellipse(x, y, 8, 14, 0xbbe7e3).setDepth(4);
+      this.tweens.add({
+        targets: drop,
+        x: x + Math.cos(a) * 64,
+        y: y + Math.sin(a) * 43 - 16,
+        alpha: 0,
+        scale: 0.25,
+        duration: 420,
+        onComplete: () => drop.destroy(),
+      });
+    }
+  }
   update() {
     const w = this.world;
     if (!w || !this.ready) return;
@@ -148,7 +195,19 @@ export class ArenaScene extends Phaser.Scene {
     const X = 960,
       Y = 540,
       R = w.r;
-    if (this.mode !== "color") {
+    if (this.island && this.surface) {
+      this.island
+        .setDisplaySize(R * 2, R * 2)
+        .setTint(ice ? 0xbcefff : fire ? 0xffa075 : 0xffffff);
+      this.surface.clear();
+      this.surface
+        .lineStyle(2, 0xc1f1dd, 0.27)
+        .strokeCircle(X, Y, R + 9 + 4 * Math.sin(w.t * 2.4));
+      if (shrinkingWarning(w.t))
+        this.surface
+          .lineStyle(5, 0xffe9a5, 0.64 + 0.23 * Math.sin(w.t * 9))
+          .strokeCircle(X, Y, R - 9);
+    } else if (this.mode !== "color") {
       g.fillStyle(0x183849, 0.32).fillEllipse(
         X + 9,
         Y + 42,
@@ -179,20 +238,6 @@ export class ArenaScene extends Phaser.Scene {
         g.lineStyle(2, ice ? 0xe5ffff : 0x354f43, 0.23)
           .lineBetween(x - 6, y + 2, x, y - 4)
           .lineBetween(x, y - 4, x + 5, y - 1);
-      }
-      if (w.t >= 17 && w.t < 20 && this.mode === "sumo")
-        g.lineStyle(8, 0xffe487, 0.8).strokeCircle(X, Y, R);
-      if (fire && w.hazard.at - w.t < 2.5 && this.mode === "sumo") {
-        g.fillStyle(0xff643e, 0.42).fillCircle(
-          X + w.hazard.x,
-          Y + w.hazard.y,
-          90,
-        );
-        g.lineStyle(4, 0xffe6a1).strokeCircle(
-          X + w.hazard.x,
-          Y + w.hazard.y,
-          90,
-        );
       }
     }
     const overlay = this.style?.draw(g, w);
@@ -276,7 +321,27 @@ export class ArenaScene extends Phaser.Scene {
       const old = this.prev?.players.find((v) => v.id === p.id) ?? p,
         x = X + Phaser.Math.Linear(old.x, p.x, blend),
         y = Y + Phaser.Math.Linear(old.y, p.y, blend);
-      const fall = p.alive ? 1 : Math.max(0, 1 - (w.t - p.outAt) * 2.5),
+      if (
+        this.mode === "sumo" &&
+        !p.alive &&
+        obj.face.getData("fallen") !== p.outAt
+      ) {
+        obj.face.setData("fallen", p.outAt).setData("fallTime", this.time.now);
+        this.splash(x, y);
+      }
+      if (p.alive && obj.face.getData("fallen") !== undefined)
+        obj.face.setData("fallen", undefined);
+      const fall = p.alive
+          ? 1
+          : this.mode === "sumo"
+            ? Math.max(
+                0,
+                1 -
+                  (this.time.now -
+                    (obj.face.getData("fallTime") ?? this.time.now)) /
+                    450,
+              )
+            : Math.max(0, 1 - (w.t - p.outAt) * 2.5),
         speed = Math.hypot(p.vx, p.vy);
       const bounce =
         Math.sin(w.t * (speed > 30 ? 14 : 3) + p.id) * (speed > 30 ? 3 : 1);
@@ -292,7 +357,60 @@ export class ArenaScene extends Phaser.Scene {
             ? Math.sin(w.t * 9) * Math.min(speed / 120, 4)
             : 150 * (1 - fall),
         );
-      if (this.mode !== "racing" && this.mode !== "tank") {
+      if (this.mode === "sumo") {
+        const won = w.done && p.alive,
+          bump = w.t - p.hit < 0.11;
+        const frame = !p.alive
+          ? 5
+          : p.dash
+            ? 4
+            : speed > 42
+              ? 2 + (Math.floor(w.t * (speed > 150 ? 12 : 7)) % 2)
+              : won
+                ? Math.floor(this.time.now / 120) % 2
+                : Math.floor(w.t * 3) % 2;
+        const angle = (Math.atan2(p.fy, p.fx) * 180) / Math.PI + 90;
+        obj.face
+          .setTexture("rikishi", p.id * 6 + frame)
+          .setDepth(520 + y * 0.1)
+          .setAngle(angle + (p.alive ? 0 : 90 * (1 - fall)))
+          .setAlpha(p.online ? 1 : 0.62)
+          .setScale(
+            0.61 * fall * (p.dash ? 0.9 : bump ? 1.13 : 1),
+            0.61 * fall * (p.dash ? 1.25 : bump ? 0.88 : 1),
+          );
+        obj.face.y += won ? Math.sin(this.time.now / 60) * 6 : 0;
+        obj.shadow
+          .setDisplaySize(61 * fall, 24 * fall)
+          .setPosition(x + 8, y + 19);
+        obj.label
+          .setDepth(800)
+          .setPosition(x, y - 59)
+          .setOrigin(0.5, 0);
+        if (p.dash && !obj.face.getData("dashing")) effect(215);
+        obj.face.setData("dashing", !!p.dash);
+        if (
+          p.alive &&
+          speed > 65 &&
+          w.t - (obj.face.getData("foot") ?? -1) > 0.14
+        ) {
+          obj.face.setData("foot", w.t);
+          if (w.t - this.lastStepSound > 0.22) {
+            effect(130 + (Math.floor(w.t * 11) % 4) * 12);
+            this.lastStepSound = w.t;
+          }
+          const print = this.add
+            .ellipse(x - p.fx * 16, y - p.fy * 16, 10, 6, 0x835836, 0.3)
+            .setDepth(-1);
+          this.tweens.add({
+            targets: print,
+            alpha: 0,
+            scale: 1.45,
+            duration: 490,
+            onComplete: () => print.destroy(),
+          });
+        }
+      } else if (this.mode !== "racing" && this.mode !== "tank") {
         const pose = !p.alive
           ? 5
           : p.dash > 0
@@ -303,24 +421,24 @@ export class ArenaScene extends Phaser.Scene {
         obj.face.setTexture("wrestlers", p.id * 6 + pose);
       }
       obj.label
-        .setPosition(x, y + 32)
+        .setPosition(x, this.mode === "sumo" ? y - 59 : y + 32)
         .setText(
           p.id +
             1 +
             " " +
             p.name +
             (this.mode === "sumo"
-              ? p.ko
-                ? " · " + p.ko + " KO"
-                : ""
+              ? " · " + sumoMarks[p.id]
               : " · " + Math.floor(p.score)),
         )
         .setVisible(p.alive);
-      g.lineStyle(4, parseInt(colors[p.id].slice(1), 16)).strokeCircle(
-        x,
-        y,
-        31 * fall,
-      );
+      g.lineStyle(
+        4,
+        parseInt(
+          (this.mode === "sumo" ? sumoColors[p.id] : colors[p.id]).slice(1),
+          16,
+        ),
+      ).strokeCircle(x, y, 31 * fall);
       if (p.shield) g.lineStyle(3, 0x8fedff).strokeCircle(x, y, 38);
       if (p.dash)
         g.lineStyle(11, 0xfff0ae, 0.55).lineBetween(

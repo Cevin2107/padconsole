@@ -46,12 +46,17 @@ function note(
 export function effect(f = 310) {
   note(f, 0.16, prefs.sfx, "triangle");
 }
-export function music(urgent = false) {
+export function music(urgent = false, island = false) {
   let i = 0;
-  const sequence = [
-    196, 294, 392, 330, 220, 330, 440, 392, 174.6, 261.6, 349, 294, 196, 247,
-    294, 392,
-  ];
+  const sequence = island
+    ? [
+        220, 261.63, 293.66, 329.63, 392, 329.63, 293.66, 261.63, 196, 220,
+        293.66, 329.63, 392, 329.63, 261.63, 220,
+      ]
+    : [
+        196, 294, 392, 330, 220, 330, 440, 392, 174.6, 261.6, 349, 294, 196,
+        247, 294, 392,
+      ];
   const timer = setInterval(
     () =>
       note(

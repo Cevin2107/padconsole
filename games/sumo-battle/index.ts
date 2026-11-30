@@ -1,59 +1,57 @@
-import {
-  random,
-  scatter,
-  dist,
-  type Module,
-  type Item,
-} from "../../packages/shared/model";
+import { type Module } from "../../packages/shared/model";
+import { sumoRules as rules } from "./config";
+import { contacts, move } from "./physics";
+
+export function islandRadius(t: number) {
+  return Math.max(
+    rules.minRadius,
+    rules.radius -
+      Math.max(0, Math.min(rules.fastShrink, t) - rules.earlyShrink) *
+        rules.slowShrinkRate -
+      Math.max(0, t - rules.fastShrink) * rules.fastShrinkRate,
+  );
+}
+export function shrinkingWarning(t: number) {
+  return [rules.earlyShrink, rules.fastShrink].some(
+    (at) => t >= at - rules.warningSeconds && t < at,
+  );
+}
 export const sumo: Module = {
   id: "sumo",
   title: "Sumo Battle",
   description:
-    "Lao vào đối thủ và hất họ khỏi đảo. Người trụ lại cuối cùng thắng.",
+    "Lao vào đối thủ và hất họ khỏi đảo. Mỗi người trụ lại nhận một điểm.",
   action: "DASH",
   icon: "1f43b",
   min: 2,
   max: 10,
-  seconds: 90,
+  seconds: rules.seconds,
+  playerCollision: false,
   init(w) {
-    w.nextItem = 10 + 5 * random(w);
+    w.r = rules.radius;
+    for (const p of w.players) {
+      p.x = p.fx * -rules.spawnRadius;
+      p.y = p.fy * -rules.spawnRadius;
+    }
   },
+  move,
   update(w) {
-    w.r = Math.max(110, 410 - Math.max(0, w.t - 20) * 5);
-    if (w.t >= w.nextItem) {
-      const kinds: Item["kind"][] = ["shield", "speed", "heavy"];
-      w.items.push({ ...scatter(w), kind: kinds[Math.floor(random(w) * 3)] });
-      w.nextItem = w.t + 10 + random(w) * 5;
+    w.r = islandRadius(w.t);
+    const live = w.players.filter((p) => p.alive);
+    contacts(live, w.t);
+    for (const p of live) {
+      if (Math.hypot(p.x, p.y) <= w.r + rules.playerRadius) continue;
+      p.alive = false;
+      p.outAt = w.t;
+      const author = w.players.find((other) => other.id === p.hitter);
+      if (author && w.t - p.lastHit <= rules.creditSeconds) author.ko++;
     }
-    if (w.map === "Miệng núi lửa" && w.t >= w.hazard.at) {
-      for (const p of w.players.filter(
-        (p) => p.alive && dist(p, w.hazard) < 90,
-      )) {
-        const a = Math.atan2(p.y - w.hazard.y, p.x - w.hazard.x);
-        p.vx += 480 * Math.cos(a);
-        p.vy += 480 * Math.sin(a);
-        p.hit = w.t;
-      }
-      w.hazard = { ...scatter(w), at: w.t + 8 };
+    if (w.t + 1e-8 >= rules.seconds) {
+      w.t = rules.seconds;
+      w.done = true;
     }
-    for (const p of w.players.filter((p) => p.alive)) {
-      w.items = w.items.filter((item) => {
-        if (dist(p, item) > 44) return true;
-        if (item.kind === "shield") p.shield = true;
-        if (item.kind === "speed") p.boost = 4;
-        if (item.kind === "heavy") p.heavy = 5;
-        return false;
-      });
-      if (Math.hypot(p.x, p.y) > w.r + 28) {
-        p.alive = false;
-        p.outAt = w.t;
-        const k = w.players.find((v) => v.id === p.hitter);
-        if (k && w.t - p.lastHit <= 3) k.ko++;
-      }
-    }
-    w.done = w.players.filter((p) => p.alive).length <= 1;
+    if (w.players.filter((p) => p.alive).length <= 1) w.done = true;
+    if (w.done) for (const p of w.players) p.score = Number(p.alive);
   },
-  rank(p, w) {
-    return p.alive ? 1000000 + p.ko : w.t >= w.limit ? p.ko : p.outAt;
-  },
+  rank: (p) => p.score,
 };

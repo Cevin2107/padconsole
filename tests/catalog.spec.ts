@@ -2,8 +2,10 @@ import { test, expect } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import { games } from "../packages/shared/registry";
 import type { RoomView, GameId, World } from "../packages/shared/model";
-test("all twelve games from admission to result on live server", async () => {
-  const endpoint = "http://127.0.0.1:4310";
+test("all twelve games from admission to result on live server", async ({
+  baseURL,
+}) => {
+  const endpoint = baseURL!;
   async function run(id: GameId) {
     const sockets: Socket[] = [];
     function connect() {
@@ -65,15 +67,13 @@ test("all twelve games from admission to result on live server", async () => {
       });
       const timer = setInterval(
         () =>
-          sockets
-            .slice(1)
-            .forEach((s, j) =>
-              s.emit("input", {
-                x: j ? 1 : -1,
-                y: 0.1,
-                action: Math.random() < 0.2,
-              }),
-            ),
+          sockets.slice(1).forEach((s, j) =>
+            s.emit("input", {
+              x: j ? 1 : -1,
+              y: 0.1,
+              action: Math.random() < 0.2,
+            }),
+          ),
         85,
       );
       try {

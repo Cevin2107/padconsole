@@ -2,7 +2,7 @@
 
 | Game | Mục tiêu | Tay cầm |
 | --- | --- | --- |
-| Sumo Battle | Hất đối thủ khỏi đảo. Hết giờ, ưu tiên người còn sống rồi số knockout. | Joystick, DASH |
+| Sumo Battle | Hất đối thủ khỏi đảo. Mỗi người còn trụ khi hiệp kết thúc nhận một điểm. | Joystick, DASH |
 | Bom bong bóng | Lấy điểm bằng cách chạm đối thủ với sóng nổ. | Joystick, đặt bom |
 | Sàn dung nham | Chạy tới vùng an toàn trước mỗi đợt dung nham. Có hai mạng. | Joystick, lướt |
 | Xe tăng sơn | Bắn trúng đối thủ bằng sơn. | Joystick, bắn |
@@ -15,7 +15,13 @@
 | Bóng né thủy triều | Nhặt bóng và ném. Bóng bật biên một lần. | Joystick, ném |
 | Vịnh ngọc | Nhặt nhiều ngọc nhất. | Joystick, lướt |
 
-Sumo mặc định ba hiệp, tối đa 90 giây mỗi hiệp. Dash kéo dài 180 ms và hồi sau 2,5 giây. Đảo thu nhỏ sau giây 20. Sông băng trơn hơn. Miệng núi lửa báo vị trí phun trào trước khi đẩy người chơi. Khiên chặn một cú đẩy mạnh. Tia sét tăng tốc 30% trong bốn giây. Đá tăng khối lượng trong năm giây.
+### Sumo Battle · Island Knockout
+
+Chơi 2–10 người, mặc định ba hiệp, tối đa 90 giây mỗi hiệp. Giữ joystick để lấy đà rồi nhấn DASH để lao 200 ms theo hướng đang giữ hoặc hướng nhìn gần nhất. Dash hồi sau 2,5 giây. Đà lao vẫn còn sau khi dash kết thúc, nên cần giữ khoảng cách với mép đảo.
+
+Đảo bắt đầu thu nhỏ ở giây 30 và tăng tốc ở giây 60. Vòng sáng báo trước mỗi mốc. Võ sĩ rơi khi toàn bộ thân đã qua biên. Người rơi tiếp tục xem TV và trở lại ở hiệp sau.
+
+Người trụ cuối cùng nhận 1 điểm. Nếu đồng hồ về 0, mỗi người còn trụ nhận 1 điểm. Nếu tất cả rơi cùng tick, hiệp kết thúc không có người nhận điểm. Cộng điểm các hiệp để xếp hạng và chia hạng khi bằng điểm. Knockout và thời gian trụ hiển thị riêng. Đảo Cát là sân Classic mặc định. Sông băng có ma sát thấp hơn. Các sân và vật phẩm nâng cao nằm trong phần mở rộng.
 
 ## Color Rush
 

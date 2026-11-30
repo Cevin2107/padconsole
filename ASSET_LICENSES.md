@@ -5,6 +5,7 @@
 - `public/art/hero-*.webp` dùng cùng hình nhân vật theo CC BY 4.0. Ảnh trong `public/covers/` chụp từ game Party Arena trong Chrome, có chứa các hình nhân vật và đạo cụ Twemoji đã ghi công ở trên.
 - Sân, HUD, hiệu ứng và âm thanh được tạo trong dự án bằng Phaser và Web Audio.
 - Đền Vàng của Color Rush được vẽ bằng hình học và phép chiếu trong dự án. Các ảnh tham chiếu không được đưa vào bản game.
+- Hình Đảo Cát, thuyền, mặt nước và spritesheet võ sĩ tại `public/art/sumo/` do dự án tạo bằng `scripts/make-sumo-art.ts`. Nhạc và âm thanh của Sumo được tổng hợp cục bộ bằng Web Audio. Ảnh tham chiếu không được đóng gói vào game.
 
 Bản giấy phép đi kèm tại `public/art/LICENSE-GRAPHICS.txt`.
 

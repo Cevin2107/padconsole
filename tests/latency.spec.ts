@@ -9,6 +9,7 @@ test("measure ten-seat input to interpolated host render on loopback", async ({
   page,
   baseURL,
 }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.addInitScript(() => {
     const result: { delay: number[]; frame: number[]; interval: number[] } = {
       delay: [],

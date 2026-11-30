@@ -130,6 +130,7 @@ export type Phase =
   | "ROUND_RESULT"
   | "FINAL_RESULT";
 export interface RoomView {
+  sumoResult?: Record<number, { knockouts: number; survived: number }>;
   colorSeconds?: number;
   territoryResult?: TerritoryResult;
   code: string;

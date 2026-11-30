@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import type { RoomView } from "../packages/shared/model";
 
-test("three legs carry points forward and reuse seats", async () => {
+test("three legs carry points forward and reuse seats", async ({ baseURL }) => {
   const sockets: Socket[] = [];
   function connect(role: "host" | "player", fields: object) {
-    const s = io("http://127.0.0.1:4310", {
+    const s = io(baseURL!, {
       forceNew: true,
       autoConnect: false,
     });
