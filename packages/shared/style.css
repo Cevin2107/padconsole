@@ -1258,3 +1258,14 @@ details {
   margin: 4px 0 0;
   font-size: 0.9rem;
 }
+.roster-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.chip > button {
+  margin-left: auto;
+  min-width: 32px;
+  padding-inline: 5px;
+}

@@ -10,6 +10,7 @@ import type { TileUpdate } from "../../games/color-rush/types";
 import { useRoom, socket } from "../../packages/shared/client";
 import {
   maps,
+  supportsBots,
   colors,
   type RoomView,
   type World,
@@ -210,6 +211,8 @@ function Settings() {
   );
 }
 function Selection({ r }: { r: RoomView }) {
+  const hasBots = r.seats.some((p) => p.bot);
+  const available = hasBots ? ids.filter(supportsBots) : ids;
   const [queue, setQueue] = useState<GameId[]>(["sumo"]),
     [map, setMap] = useState<MapName>(r.map),
     [rounds, setRounds] = useState(3);
@@ -220,24 +223,27 @@ function Selection({ r }: { r: RoomView }) {
   const roundOptions = hasColor ? colorRules.rounds : [1, 2, 3];
   const selectedRounds = roundOptions.some((n) => n === rounds) ? rounds : 3;
   const randomize = (size: number) => {
-    const bag = [...ids];
+    const bag = [...available];
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [bag[i], bag[j]] = [bag[j], bag[i]];
     }
-    setQueue(bag.slice(0, size));
+    setQueue(Array.from({ length: size }, (_, i) => bag[i % bag.length]));
   };
   return (
     <div className="catalog-page">
       <div className="page-intro">
         <h1>Chọn game</h1>
         <p>
-          {ids.length} mini game · {r.seats.length} người trong phòng
+          {hasBots
+            ? "Phòng có bot · Chọn Sumo Battle hoặc Color Rush"
+            : ids.length + " mini game"}{" "}
+          · {r.seats.length} người trong phòng
         </p>
       </div>
       <div className="catalog-layout">
         <div className="cards">
-          {ids.map((id) => (
+          {available.map((id) => (
             <button
               className={"game " + (queue[0] === id ? "selected" : "")}
               key={id}
@@ -308,7 +314,7 @@ function Selection({ r }: { r: RoomView }) {
                         )
                       }
                     >
-                      {ids.map((id) => (
+                      {available.map((id) => (
                         <option key={id} value={id}>
                           {games[id].title}
                         </option>
@@ -465,11 +471,23 @@ function Roster({ r }: { r: RoomView }) {
               : "Đang chờ người chơi quét QR"}
           </p>
         </div>
-        {r.phase === "LOBBY" && (
-          <button className="primary" onClick={() => cmd("select")}>
-            Chọn game
-          </button>
-        )}
+        <div className="roster-actions">
+          {(r.phase === "LOBBY" ||
+            (r.phase === "TUTORIAL" && r.queue.every(supportsBots))) && (
+            <button
+              className="secondary"
+              disabled={r.seats.length >= 10}
+              onClick={() => cmd("addBot")}
+            >
+              + Thêm bot
+            </button>
+          )}
+          {r.phase === "LOBBY" && (
+            <button className="primary" onClick={() => cmd("select")}>
+              Chọn game
+            </button>
+          )}
+        </div>
       </div>
       <div className="roster-grid">
         {r.seats.map((p) => (
@@ -480,13 +498,24 @@ function Roster({ r }: { r: RoomView }) {
                 {p.id + 1} · {p.name}
               </b>
               <small data-ready={p.ready && p.online}>
-                {!p.online
-                  ? "Mất kết nối"
-                  : p.ready
-                    ? "Sẵn sàng"
-                    : "Đang chuẩn bị"}
+                {p.bot
+                  ? "Bot · Sẵn sàng"
+                  : !p.online
+                    ? "Mất kết nối"
+                    : p.ready
+                      ? "Sẵn sàng"
+                      : "Đang chuẩn bị"}
               </small>
             </div>
+            {p.bot && (
+              <button
+                className="secondary compact"
+                aria-label={"Bỏ " + p.name}
+                onClick={() => cmd("removeBot", p.id)}
+              >
+                ×
+              </button>
+            )}
           </div>
         ))}
         {r.phase === "LOBBY" &&

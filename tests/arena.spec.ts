@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 test("two browser controllers, eight LAN clients, pause, reconnect, spectator and rematch", async ({
   browser,
@@ -12,7 +12,7 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
   await page.screenshot({ path: info.outputPath("sumo-lobby.png") });
   const url = new URL(await page.locator("code").innerText());
   const code = url.searchParams.get("code")!;
-  const phones = [];
+  const phones: Page[] = [];
   const bots: Socket[] = [];
   try {
     for (let i = 0; i < 2; i++) {

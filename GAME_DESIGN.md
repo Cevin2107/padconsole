@@ -1,5 +1,7 @@
 # Luật chơi Party Arena
 
+Ở sảnh, chủ phòng có thể bấm **Thêm bot** mỗi lần để thêm một ghế tự sẵn sàng. Bot chơi được Sumo Battle và Color Rush. Có thể bỏ bot trước khi bắt đầu hiệp.
+
 | Game | Mục tiêu | Tay cầm |
 | --- | --- | --- |
 | Sumo Battle | Hất đối thủ khỏi đảo. Mỗi người còn trụ khi hiệp kết thúc nhận một điểm. | Joystick, DASH |

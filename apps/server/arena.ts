@@ -4,6 +4,7 @@ import { games } from "../../packages/shared/registry";
 import {
   maps,
   neutral,
+  supportsBots,
   award,
   type RoomView,
   type Input,
@@ -15,6 +16,7 @@ import { newWorld, tick } from "../../packages/shared/physics";
 import { rules as colorRules } from "../../games/color-rush/config";
 import { useSpawn, ranks } from "../../games/color-rush";
 import { sumoRules } from "../../games/sumo-battle/config";
+import { botInput, createBrain, type Brain } from "./bots";
 
 interface ArenaSocket {
   id: string;
@@ -38,6 +40,7 @@ export function createArena(
   joinUrl: (code: string, socket: ArenaSocket) => string,
 ) {
   interface Member extends Seat {
+    brain?: Brain;
     token: string;
     socket: string;
     away: number;
@@ -94,11 +97,12 @@ export function createArena(
   }
   const rooms = new Map<string, Room>();
   function announce(r: Room) {
-    r.view.seats = r.members.map(({ id, name, ready, online }) => ({
+    r.view.seats = r.members.map(({ id, name, ready, online, bot }) => ({
       id,
       name,
       ready,
       online,
+      bot,
     }));
     io.to(r.view.code).emit("room", r.view);
   }
@@ -118,7 +122,7 @@ export function createArena(
     r.members = r.members.filter(
       (m) => m.online || Date.now() - m.away < 30000,
     );
-    for (const m of r.members) m.ready = false;
+    for (const m of r.members) m.ready = !!m.bot;
   }
   function fresh(r: Room) {
     const v = r.view;
@@ -144,6 +148,11 @@ export function createArena(
     for (const m of r.members) {
       m.input = neutral();
       m.held = false;
+      if (m.brain) {
+        m.brain.thinkAt = 0;
+        m.brain.target = undefined;
+        m.brain.aim = neutral();
+      }
     }
   }
   function endRound(r: Room) {
@@ -416,10 +425,51 @@ export function createArena(
           "next",
           "lobby",
           "rematch",
+          "addBot",
+          "removeBot",
         ])
         .safeParse(raw);
       if (!cmd.success) return;
       switch (cmd.data) {
+        case "addBot": {
+          if (!["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(v.phase))
+            return;
+          if (v.phase === "TUTORIAL" && !v.queue.every(supportsBots))
+            return problem(s, "Bot hiện chơi được Sumo Battle và Color Rush.");
+          if (r.members.length >= 10)
+            return problem(s, "Phòng đã đủ 10 người.");
+          let id = 0;
+          while (r.members.some((m) => m.id === id)) id++;
+          let name = "Bot " + (id + 1);
+          while (
+            r.members.some((m) => m.name.toLowerCase() === name.toLowerCase())
+          )
+            name += "•";
+          r.members.push({
+            id,
+            name,
+            bot: true,
+            brain: createBrain(randomInt(0x7fffffff)),
+            online: true,
+            ready: true,
+            token: randomUUID(),
+            socket: "",
+            away: 0,
+            input: neutral(),
+            seen: 0,
+            edges: [],
+            held: false,
+          });
+          break;
+        }
+        case "removeBot":
+          if (
+            !["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(v.phase) ||
+            !Number.isInteger(payload)
+          )
+            return;
+          r.members = r.members.filter((m) => !(m.bot && m.id === payload));
+          break;
         case "select":
           if (v.phase !== "LOBBY") return;
           v.phase = "GAME_SELECTION";
@@ -428,6 +478,11 @@ export function createArena(
           if (v.phase !== "GAME_SELECTION") return;
           const c = config.safeParse(payload);
           if (!c.success) return problem(s, "Cấu hình không hợp lệ.");
+          if (r.members.some((m) => m.bot) && !c.data.queue.every(supportsBots))
+            return problem(
+              s,
+              "Chọn Sumo Battle hoặc Color Rush cho mọi chặng, hoặc bỏ bot trước khi chọn game khác.",
+            );
           Object.assign(v, c.data, {
             game: c.data.queue[0],
             phase: "TUTORIAL",
@@ -539,7 +594,7 @@ export function createArena(
         if (step % 60 === 0) {
           if (
             !r.hostSocket &&
-            !r.members.some((m) => m.online) &&
+            !r.members.some((m) => m.online && !m.bot) &&
             Date.now() - r.idle > 30000
           ) {
             rooms.delete(code);
@@ -607,10 +662,20 @@ export function createArena(
         } else if (v.phase === "PLAYING" && r.world) {
           for (const p of r.world.players)
             p.online = r.members.some((m) => m.id === p.id && m.online);
+          const world = r.world;
           const inputs = new Map(
             r.members.map((m) => [
               m.id,
-              m.online && now - m.seen < 500 ? m.input : neutral(),
+              m.brain
+                ? botInput(
+                    v.game,
+                    world,
+                    world.players.find((p) => p.id === m.id)!,
+                    m.brain,
+                  )
+                : m.online && now - m.seen < 500
+                  ? m.input
+                  : neutral(),
             ]),
           );
           tick(r.world, games[v.game], inputs);
@@ -620,7 +685,7 @@ export function createArena(
             const current = r.world.territory ? ranks(r.world) : undefined;
             for (const p of r.world.players) {
               const m = r.members.find((m) => m.id === p.id);
-              if (m?.online)
+              if (m?.online && !m.bot)
                 io.to(m.socket).volatile.emit("hud", {
                   cool: p.cool,
                   alive: p.alive,
