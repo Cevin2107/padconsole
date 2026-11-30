@@ -24,3 +24,9 @@ export const games = {
   zombie,
   dodge,
 };
+
+export const playableGameIds = [
+  "sumo",
+  "color",
+] as const satisfies readonly (keyof typeof games)[];
+export type PlayableGameId = (typeof playableGameIds)[number];

@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
-import { games } from "../packages/shared/registry";
+import { playableGameIds } from "../packages/shared/registry";
 import type { RoomView, GameId, World } from "../packages/shared/model";
-test("all twelve games from admission to result on live server", async ({
+test("both listed mini games from admission to result on live server", async ({
   baseURL,
 }) => {
   const endpoint = baseURL!;
@@ -54,10 +54,18 @@ test("all twelve games from admission to result on live server", async ({
       }
       await ready;
       host.emit("command", "select");
+      const rejected = wait<string>(host, "problem");
+      host.emit("command", "configure", {
+        queue: ["crown"],
+        map: "Miệng núi lửa",
+        rounds: 1,
+      });
+      expect(await rejected).toBe("Cấu hình không hợp lệ.");
       host.emit("command", "configure", {
         queue: [id],
         map: "Miệng núi lửa",
         rounds: 1,
+        ...(id === "color" && { colorSeconds: 30 }),
       });
       host.emit("command", "start");
       await wait<RoomView>(host, "room", (r) => r.phase === "PLAYING");
@@ -91,5 +99,5 @@ test("all twelve games from admission to result on live server", async ({
       sockets.forEach((s) => s.disconnect());
     }
   }
-  await Promise.all((Object.keys(games) as GameId[]).map(run));
+  await Promise.all(playableGameIds.map(run));
 });

@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { games } from "../../packages/shared/registry";
+import { games, playableGameIds } from "../../packages/shared/registry";
 import {
   maps,
   animals,
@@ -207,9 +207,7 @@ export function createArena(
         : "ROUND_RESULT";
     announce(r);
   }
-  const gameId = z.enum(
-    Object.keys(games) as [keyof typeof games, ...(keyof typeof games)[]],
-  );
+  const gameId = z.enum(playableGameIds);
   const config = z
     .object({
       queue: z
@@ -482,11 +480,6 @@ export function createArena(
           if (v.phase !== "GAME_SELECTION") return;
           const c = config.safeParse(payload);
           if (!c.success) return problem(s, "Cấu hình không hợp lệ.");
-          if (r.members.some((m) => m.bot) && !c.data.queue.every(supportsBots))
-            return problem(
-              s,
-              "Chọn Sumo Battle hoặc Color Rush cho mọi chặng, hoặc bỏ bot trước khi chọn game khác.",
-            );
           Object.assign(v, c.data, {
             game: c.data.queue[0],
             phase: "TUTORIAL",

@@ -15,34 +15,20 @@ import {
   colors,
   type RoomView,
   type World,
-  type GameId,
   type MapName,
 } from "../../packages/shared/model";
-import { games } from "../../packages/shared/registry";
+import {
+  games,
+  playableGameIds,
+  type PlayableGameId,
+} from "../../packages/shared/registry";
 import { unlock, effect, music, prefs } from "../../packages/shared/audio";
 import { Avatar, Brand, Connection, ModeSwitch } from "../../packages/shared/chrome";
 import "../../packages/shared/entry.css";
 import "../../packages/shared/style.css";
-const ids: GameId[] = [
-  "sumo",
-  "color",
-  ...(Object.keys(games) as GameId[]).filter(
-    (id) => id !== "sumo" && id !== "color",
-  ),
-];
-const hues: Record<GameId, string> = {
+const hues: Record<PlayableGameId, string> = {
   sumo: "145",
-  bomb: "21",
-  lava: "5",
-  tank: "67",
-  football: "160",
-  racing: "199",
-  snake: "116",
   color: "293",
-  crown: "39",
-  zombie: "268",
-  dodge: "221",
-  treasure: "182",
 };
 const cmd = (name: string, value?: unknown) => {
   socket.emit("command", name, value);
@@ -214,11 +200,9 @@ function Settings() {
 }
 function Selection({ r }: { r: RoomView }) {
   const hasBots = r.seats.some((p) => p.bot);
-  const available = hasBots ? ids.filter(supportsBots) : ids;
-  const [draftQueue, setQueue] = useState<GameId[]>(["sumo"]),
+  const [queue, setQueue] = useState<PlayableGameId[]>(["sumo"]),
     [map, setMap] = useState<MapName>(r.map),
     [rounds, setRounds] = useState(3);
-  const queue = draftQueue.map((id) => (available.includes(id) ? id : "sumo"));
   const [colorSeconds, setColorSeconds] = useState<number>(
     colorRules.defaultDuration,
   );
@@ -226,7 +210,7 @@ function Selection({ r }: { r: RoomView }) {
   const roundOptions = hasColor ? colorRules.rounds : [1, 2, 3];
   const selectedRounds = roundOptions.some((n) => n === rounds) ? rounds : 3;
   const randomize = (size: number) => {
-    const bag = [...available];
+    const bag = [...playableGameIds];
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [bag[i], bag[j]] = [bag[j], bag[i]];
@@ -240,14 +224,14 @@ function Selection({ r }: { r: RoomView }) {
         <p>
           {hasBots
             ? "Phòng có bot · Chọn Sumo Battle hoặc Color Rush"
-            : ids.length + " mini game"}{" "}
+            : playableGameIds.length + " mini game"}{" "}
           · {r.seats.length} người trong phòng
         </p>
       </div>
       <Roster r={r} />
       <div className="catalog-layout">
         <div className="cards">
-          {available.map((id) => (
+          {playableGameIds.map((id) => (
             <button
               className={"game " + (queue[0] === id ? "selected" : "")}
               key={id}
@@ -313,12 +297,12 @@ function Selection({ r }: { r: RoomView }) {
                       onChange={(e) =>
                         setQueue(
                           queue.map((x, j) =>
-                            j === i ? (e.target.value as GameId) : x,
+                            j === i ? (e.target.value as PlayableGameId) : x,
                           ),
                         )
                       }
                     >
-                      {available.map((id) => (
+                      {playableGameIds.map((id) => (
                         <option key={id} value={id}>
                           {games[id].title}
                         </option>

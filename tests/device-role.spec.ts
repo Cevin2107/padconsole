@@ -45,6 +45,18 @@ test("suggests a role and lets either device switch, validate a code and choose 
       "style",
       /--avatar-row: 11\./,
     );
+    await page.getByRole("button", { name: "Chọn game" }).click();
+    const miniGames = page.locator(".catalog-layout .game strong");
+    await expect(miniGames).toHaveText(["Sumo Battle", "Color Rush"]);
+    await page.getByRole("button", { name: "Thêm bot" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: /Đã thêm Bot/ }),
+    ).toBeVisible();
+    await expect(miniGames).toHaveText(["Sumo Battle", "Color Rush"]);
+    await phone.getByRole("button", { name: "Sẵn sàng", exact: true }).click();
+    await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
+    await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
+    await expect(page.locator("canvas")).toBeVisible();
   } finally {
     await phone.close();
   }
