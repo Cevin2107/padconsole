@@ -27,13 +27,14 @@ const ips = Object.values(networkInterfaces())
   .filter((a) => a?.family === "IPv4" && !a.internal)
   .map((a) => a!.address);
 const origin =
-  "http://" +
-  (process.env.ARENA_IP ||
-    ips.find((ip) => ip.startsWith("192.168.")) ||
-    ips[0] ||
-    "127.0.0.1") +
-  ":" +
-  port;
+  process.env.RENDER_EXTERNAL_URL ||
+  ("http://" +
+    (process.env.ARENA_IP ||
+      ips.find((ip) => ip.startsWith("192.168.")) ||
+      ips[0] ||
+      "127.0.0.1") +
+    ":" +
+    port);
 app.get("/join", (req, res) => res.sendFile(resolve("dist/controller.html")));
 app.get("/qr/:code", async (req, res) => {
   if (!rooms.has(req.params.code)) {
