@@ -20,6 +20,8 @@ import {
   sumoRules,
 } from "../../games/sumo-battle/config";
 import { Wrestler } from "../../games/sumo-battle/ui";
+import { CardPhone } from "../../packages/cards/ui";
+import { cardCatalog } from "../../packages/cards/catalog";
 let inputSequence = 0;
 function Pad({
   action,
@@ -222,7 +224,7 @@ function Pad({
   );
 }
 function App() {
-  const { room: r, id, online, ms, hint, error } = useRoom("player");
+  const { room: r, id, online, ms, hint, error, hand } = useRoom("player");
   const [hud, setHud] = useState<{
     alive: boolean;
     cool: number;
@@ -250,6 +252,8 @@ function App() {
   if (!r) return <JoinRoom hint={hint} online={online} error={error} />;
   const me = r.seats.find((p) => p.id === id);
   if (!me) return <main>Đang nhận ghế…</main>;
+  if (r.cardSettings && ["COUNTDOWN", "PLAYING", "ROUND_RESULT", "FINAL_RESULT"].includes(r.phase))
+    return <CardPhone room={r} hand={hand} id={id} online={online} />;
   const playing = r.phase === "PLAYING" && !r.paused && online && hud.alive;
   const territory = r.game === "color";
   const sumo = r.game === "sumo";
@@ -274,9 +278,9 @@ function App() {
           ) : (
             <Avatar id={me.avatar ?? id} />
           )}
-          <b>
-            {territory && territoryMarks[id] + " "}
-            {sumo && sumoMarks[id] + " "}
+          <b title={me.name}>
+            {playing && territory && territoryMarks[id] + " "}
+            {playing && sumo && sumoMarks[id] + " "}
             {me.name}
           </b>
         </div>
@@ -345,12 +349,14 @@ function App() {
                         : r.phase === "TIME_UP"
                           ? "Hết giờ"
                           : r.phase === "TUTORIAL"
-                            ? games[r.game].title
-                            : "Đã vào phòng"}
+                            ? r.cardSettings ? cardCatalog[r.cardSettings.game].title : games[r.game].title
+                            : r.phase === "GAME_SELECTION"
+                              ? "Chủ phòng đang chọn game"
+                              : "Đã vào phòng"}
             </h1>
             <p>
               {r.phase === "TUTORIAL"
-                ? games[r.game].description
+                ? r.cardSettings ? cardCatalog[r.cardSettings.game].hint : games[r.game].description
                 : "Ghế " + (id + 1) + " · Phòng " + r.code}
             </p>
             {ready && online && (

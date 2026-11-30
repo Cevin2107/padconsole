@@ -61,9 +61,9 @@ export function SumoHud({
             .padStart(2, "0")}
           :{(seconds % 60).toString().padStart(2, "0")}
         </span>
-        {room.phase !== "TIME_UP" && (
+        {room.phase !== "TIME_UP" && !room.paused && (
           <button className="compact secondary" onClick={pause}>
-            {room.paused ? "Tiếp tục" : "Tạm dừng"}
+            Tạm dừng
           </button>
         )}
       </div>

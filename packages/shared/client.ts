@@ -1,10 +1,12 @@
 import { io } from "socket.io-client";
 import { useEffect, useState } from "react";
 import type { RoomView } from "./model";
+import type { PrivateCards } from "../cards/protocol";
 export const socket = io({ autoConnect: false, reconnection: true, transports: ["websocket"] });
 export function useRoom(role: "host" | "player") {
   const key = "arena:" + role;
   const [room, setRoom] = useState<RoomView>(),
+    [hand, setHand] = useState<PrivateCards>(),
     [id, setId] = useState(-1),
     [error, setError] = useState(""),
     [online, setOnline] = useState(false),
@@ -39,6 +41,7 @@ export function useRoom(role: "host" | "player") {
     }
     function off() {
       setOnline(false);
+      setHand(undefined);
     }
     function ping() {
       if (socket.connected) {
@@ -51,6 +54,7 @@ export function useRoom(role: "host" | "player") {
     socket
       .on("connect", login)
       .on("room", setRoom)
+      .on("cardHand", setHand)
       .on("seat", seat)
       .on("problem", issue)
       .on("disconnect", off);
@@ -61,11 +65,12 @@ export function useRoom(role: "host" | "player") {
       socket
         .off("connect", login)
         .off("room", setRoom)
+        .off("cardHand", setHand)
         .off("seat", seat)
         .off("problem", issue)
         .off("disconnect", off);
       socket.disconnect();
     };
   }, [role, key, hint]);
-  return { room, id, error, online, ms, hint };
+  return { room, id, error, online, ms, hint, hand };
 }

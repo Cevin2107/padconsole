@@ -45,6 +45,9 @@
   z-index: 1;
   cursor: text;
 }
+.join-phone .room-code input {
+  margin: 0;
+}
 .room-code-cell {
   display: grid;
   place-items: center;

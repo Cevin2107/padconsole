@@ -41,9 +41,9 @@ export function TerritoryHud({
         <strong data-urgent={seconds <= 10}>
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
         </strong>
-        {room.phase !== "TIME_UP" && (
+        {room.phase !== "TIME_UP" && !room.paused && (
           <button className="compact secondary" onClick={pause}>
-            {room.paused ? "Tiếp tục" : "Tạm dừng"}
+            Tạm dừng
           </button>
         )}
       </div>

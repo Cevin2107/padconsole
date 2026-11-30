@@ -1,4 +1,5 @@
 import type { Territory, TerritoryResult } from "../../games/color-rush/types";
+import type { CardSettings, PublicCards } from "../cards/protocol";
 export const animals = [
   "1f43b",
   "1f42f",
@@ -134,6 +135,8 @@ export type Phase =
   | "ROUND_RESULT"
   | "FINAL_RESULT";
 export interface RoomView {
+  cardSettings?: CardSettings;
+  cards?: PublicCards;
   sumoResult?: Record<number, { knockouts: number; survived: number }>;
   colorSeconds?: number;
   territoryResult?: TerritoryResult;

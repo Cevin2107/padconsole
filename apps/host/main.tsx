@@ -4,6 +4,8 @@ import Phaser from "phaser";
 import { ArenaScene } from "./scene";
 import { SumoHud, SumoResults, SumoTutorial } from "../../games/sumo-battle/ui";
 import { sumoMaps } from "../../games/sumo-battle/config";
+import { CardSetup, CardTable } from "../../packages/cards/ui";
+import { cardCatalog } from "../../packages/cards/catalog";
 import { TempleScene } from "../../games/color-rush/temple-scene";
 import { TerritoryHud, TerritoryResults } from "../../games/color-rush/ui";
 import { rules as colorRules } from "../../games/color-rush/config";
@@ -116,14 +118,14 @@ function Board({ r }: { r: RoomView }) {
           room={r}
           world={tv}
           seconds={time}
-          pause={() => cmd(r.paused ? "resume" : "pause")}
+          pause={() => cmd("pause")}
         />
       ) : color ? (
         <TerritoryHud
           room={r}
           world={tv}
           seconds={r.phase === "TIME_UP" ? 0 : time}
-          pause={() => cmd(r.paused ? "resume" : "pause")}
+          pause={() => cmd("pause")}
         />
       ) : (
         <div className="hud">
@@ -132,26 +134,36 @@ function Board({ r }: { r: RoomView }) {
             {r.game === "color" ? "Sàn disco" : r.map} · Hiệp {r.round}/
             {r.rounds} · {time}s
           </span>
-          <button onClick={() => cmd(r.paused ? "resume" : "pause")}>
-            {r.paused ? "Tiếp tục" : "Tạm dừng"}
-          </button>
+          {!r.paused && (
+            <button onClick={() => cmd("pause")}>Tạm dừng</button>
+          )}
         </div>
       )}
-      {(r.paused || r.phase === "COUNTDOWN" || r.phase === "TIME_UP" || go) && (
+      {!r.paused && (r.phase === "COUNTDOWN" || r.phase === "TIME_UP" || go) && (
         <div className="count" key={r.count}>
-          {r.paused
-            ? "Tạm dừng"
-            : r.phase === "TIME_UP"
-              ? sumo && time > 0
-                ? "HẾT HIỆP"
-                : "HẾT GIỜ"
-              : r.count || "GO!"}
+          {r.phase === "TIME_UP"
+            ? sumo && time > 0
+              ? "HẾT HIỆP"
+              : "HẾT GIỜ"
+            : r.count || "GO!"}
         </div>
       )}
       {r.paused && (
-        <div className="pause">
-          <button onClick={() => cmd("restart")}>Chơi lại hiệp</button>
-          <button onClick={() => cmd("lobby")}>Về sảnh</button>
+        <div className="pause-overlay">
+          <section className="pause-panel" aria-labelledby="pause-title">
+            <h2 id="pause-title">Tạm dừng</h2>
+            <button className="primary wide" onClick={() => cmd("resume")}>
+              Tiếp tục
+            </button>
+            <div className="pause-actions">
+              <button className="secondary" onClick={() => cmd("restart")}>
+                Chơi lại hiệp
+              </button>
+              <button className="secondary" onClick={() => cmd("lobby")}>
+                Về sảnh
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </div>
@@ -200,6 +212,7 @@ function Settings() {
 }
 function Selection({ r }: { r: RoomView }) {
   const hasBots = r.seats.some((p) => p.bot);
+  const [showCards, setShowCards] = useState(false);
   const [queue, setQueue] = useState<PlayableGameId[]>(["sumo"]),
     [map, setMap] = useState<MapName>(r.map),
     [rounds, setRounds] = useState(3);
@@ -228,9 +241,28 @@ function Selection({ r }: { r: RoomView }) {
           · {r.seats.length} người trong phòng
         </p>
       </div>
-      <Roster r={r} />
-      <div className="catalog-layout">
-        <div className="cards">
+      <div className="catalog-categories" role="group" aria-label="Loại game">
+        <button
+          type="button"
+          aria-pressed={!showCards}
+          onClick={() => setShowCards(false)}
+        >
+          Mini game
+        </button>
+        <button
+          type="button"
+          aria-pressed={showCards}
+          onClick={() => setShowCards(true)}
+        >
+          Tú lơ khơ
+        </button>
+      </div>
+      <div className="catalog-layout" data-card-games={showCards}>
+        <Roster r={r} />
+        <div className="catalog-card-games" hidden={!showCards}>
+          <CardSetup room={r} />
+        </div>
+        <div className="cards" hidden={showCards}>
           {playableGameIds.map((id) => (
             <button
               className={"game " + (queue[0] === id ? "selected" : "")}
@@ -259,7 +291,7 @@ function Selection({ r }: { r: RoomView }) {
             </button>
           ))}
         </div>
-        <section className="match-settings">
+        <section className="match-settings" hidden={showCards}>
           <div
             className="match-preview"
             style={{ "--hue": hues[queue[0]] } as CSSProperties}
@@ -270,19 +302,32 @@ function Selection({ r }: { r: RoomView }) {
               <p>{games[queue[0]].description}</p>
             </div>
           </div>
-          <label>
-            Thể thức
-            <select
-              value={queue.length}
-              onChange={(e) => randomize(+e.target.value)}
-            >
-              {[1, 3, 5, 10].map((n) => (
-                <option key={n} value={n}>
-                  {n === 1 ? "Trận đơn" : "Giải đấu · " + n + " game"}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="setup-options">
+            <label>
+              Thể thức
+              <select
+                value={queue.length}
+                onChange={(e) => randomize(+e.target.value)}
+              >
+                {[1, 3, 5, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "Trận đơn" : "Giải đấu · " + n + " game"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Số hiệp mỗi trận
+              <select
+                value={selectedRounds}
+                onChange={(e) => setRounds(+e.target.value)}
+              >
+                {roundOptions.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </label>
+          </div>
           {queue.length > 1 && (
             <>
               <button onClick={() => randomize(queue.length)}>
@@ -313,12 +358,13 @@ function Selection({ r }: { r: RoomView }) {
               </div>
             </>
           )}
-          <div className="line setup-options">
-            {queue.includes("sumo") && (
+          {queue.includes("sumo") && (
+            <div className="map-setting">
               <label>
                 Bản đồ
                 <select
                   value={map}
+                  aria-describedby="sumo-map-hint"
                   onChange={(e) => setMap(e.target.value as MapName)}
                 >
                   {maps.map((m) => (
@@ -327,34 +373,12 @@ function Selection({ r }: { r: RoomView }) {
                     </option>
                   ))}
                 </select>
-                <small>{sumoMaps[map].hint}</small>
               </label>
-            )}
-            <label>
-              Số hiệp mỗi trận
-              <select
-                value={selectedRounds}
-                onChange={(e) => setRounds(+e.target.value)}
-              >
-                {roundOptions.map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <button
-            className="primary wide"
-            onClick={() =>
-              cmd("configure", {
-                queue,
-                map,
-                rounds: selectedRounds,
-                ...(hasColor ? { colorSeconds } : {}),
-              })
-            }
-          >
-            Xem hướng dẫn
-          </button>
+              <p id="sumo-map-hint" aria-live="polite">
+                {sumoMaps[map].hint}
+              </p>
+            </div>
+          )}
           {hasColor && (
             <label>
               Thời gian Color Rush
@@ -370,6 +394,19 @@ function Selection({ r }: { r: RoomView }) {
               </select>
             </label>
           )}
+          <button
+            className="primary wide"
+            onClick={() =>
+              cmd("configure", {
+                queue,
+                map,
+                rounds: selectedRounds,
+                ...(hasColor ? { colorSeconds } : {}),
+              })
+            }
+          >
+            Xem hướng dẫn
+          </button>
         </section>
       </div>
     </div>
@@ -571,6 +608,9 @@ function Roster({ r }: { r: RoomView }) {
 }
 function App() {
   const { room: r, error, online } = useRoom("host");
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [r?.phase]);
   if (!r)
     return (
       <main>
@@ -579,6 +619,8 @@ function App() {
         <p>{error || "Đang mở phòng…"}</p>
       </main>
     );
+  if (r.cardSettings && (r.phase === "COUNTDOWN" || r.phase === "PLAYING" || r.phase.endsWith("RESULT")))
+    return <CardTable room={r} />;
   if (["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
     return <Board r={r} />;
   const game = games[r.game],
@@ -615,7 +657,16 @@ function App() {
       </header>
       {r.phase === "LOBBY" && <Lobby room={r} />}
       {r.phase === "GAME_SELECTION" && <Selection r={r} />}
-      {r.phase === "TUTORIAL" && (
+      {r.phase === "TUTORIAL" && r.cardSettings && (
+        <section className="brief">
+          <h1>{cardCatalog[r.cardSettings.game].title}</h1>
+          <p>{cardCatalog[r.cardSettings.game].hint}</p>
+          <p>{r.rounds} ván · {r.cardSettings.timer ? r.cardSettings.timer + " giây mỗi lượt" : "Không giới hạn thời gian"} · Bài riêng trên điện thoại</p>
+          <p>{r.seats.filter((seat) => seat.ready && seat.online).length}/{r.seats.length} người sẵn sàng</p>
+          <button className="primary" disabled={r.seats.length < 2 || r.seats.some((seat) => !seat.ready || !seat.online)} onClick={() => cmd("start")}>Bắt đầu</button>
+        </section>
+      )}
+      {r.phase === "TUTORIAL" && !r.cardSettings && (
         <section className="brief">
           <img src={"/art/" + game.icon + ".svg"} alt="" />
           <h1>{game.title}</h1>

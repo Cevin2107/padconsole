@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "start": "tsx apps/server/main.ts",
-    "test": "vitest run tests/core.test.ts tests/modules.test.ts tests/color-rush.test.ts tests/bots.test.ts",
+    "test": "vitest run tests/core.test.ts tests/modules.test.ts tests/color-rush.test.ts tests/bots.test.ts tests/cards.test.ts",
     "qa": "playwright test",
     "deploy": "wrangler deploy"
   },

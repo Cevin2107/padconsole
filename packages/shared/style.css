@@ -317,11 +317,11 @@ details {
   background: #fff;
   box-shadow: 0 12px 34px #0005;
 }
-.room-code {
+.connect-card .room-code {
   display: flex;
   gap: 6px;
 }
-.room-code span {
+.connect-card .room-code > span {
   display: grid;
   place-items: center;
   width: 39px;
@@ -430,7 +430,10 @@ details {
   margin-right: 8px;
 }
 .page-intro {
-  margin: 28px 0 18px;
+  margin: 18px 0;
+}
+.page-intro h1 {
+  font-size: clamp(36px, 4vw, 56px);
 }
 .page-intro p {
   margin-top: 8px;
@@ -438,12 +441,58 @@ details {
 .catalog-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 0.49fr);
-  gap: 20px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "roster settings" "games settings";
+  gap: 14px 20px;
   align-items: start;
 }
+.catalog-layout[data-card-games="true"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "roster" "card-games";
+}
+.catalog-card-games {
+  grid-area: card-games;
+}
+.catalog-layout > [hidden] {
+  display: none;
+}
+.catalog-categories {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 14px;
+  width: fit-content;
+  padding: 4px;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.catalog-categories button {
+  min-height: 36px;
+  padding: 5px 14px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.catalog-categories button[aria-pressed="true"] {
+  background: var(--raised);
+  border-color: var(--stroke);
+  color: var(--text);
+}
+.catalog-page .roster {
+  grid-area: roster;
+  margin: 0;
+  padding: 14px 16px;
+}
+.catalog-page .roster-title {
+  margin-bottom: 8px;
+}
+.catalog-page .roster-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+}
 .cards {
+  grid-area: games;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 .game {
@@ -518,6 +567,7 @@ details {
   width: 30px;
 }
 .match-settings {
+  grid-area: settings;
   padding: 16px;
   display: grid;
   gap: 12px;
@@ -555,8 +605,25 @@ details {
   flex-wrap: wrap;
   gap: 10px;
 }
+.map-setting {
+  display: grid;
+  gap: 8px;
+}
+.map-setting p {
+  padding: 8px 11px;
+  border-inline-start: 2px solid var(--accent);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--raised);
+  font-size: 0.85rem;
+}
+.setup-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
 .setup-options > label {
-  flex: 1 1 125px;
+  flex: 1 1 140px;
 }
 .brief {
   text-align: center;
@@ -635,7 +702,6 @@ details {
   display: flex;
   align-items: center;
   gap: 6px;
-  overflow-wrap: anywhere;
   min-width: 0;
 }
 .phone-player .arena-avatar {
@@ -643,6 +709,12 @@ details {
 }
 .phone-player b {
   color: var(--seat-color, var(--text));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.waiting-phone .phone-player b {
+  color: var(--text);
 }
 .phone-state {
   margin-top: 8px;
@@ -652,6 +724,9 @@ details {
   display: block;
   margin-top: 9px;
   color: var(--muted);
+}
+.phone-state button {
+  max-width: 280px;
 }
 .error {
   color: #ffb6a1;
@@ -813,13 +888,31 @@ details {
   pointer-events: none;
   animation: pop 0.3s ease-out;
 }
-.pause {
+.pause-overlay {
   position: absolute;
-  bottom: 10%;
-  width: 100%;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #0e0d1666;
+}
+.pause-panel {
+  display: grid;
+  gap: 12px;
+  width: min(340px, 100%);
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 16px 48px #0006;
+}
+.pause-panel h2 {
+  margin-bottom: 4px;
+}
+.pause-actions {
   display: flex;
-  justify-content: center;
-  gap: 10px;
+  gap: 8px;
+}
+.pause-actions > button {
+  flex: 1;
 }
 @keyframes pop {
   from {
@@ -827,15 +920,28 @@ details {
   }
 }
 @media (max-width: 850px) {
+  .roster-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
   .catalog-layout {
     grid-template-columns: 1fr;
+    grid-template-areas: "roster" "games" "settings";
   }
   .match-settings {
     position: static;
-    grid-row: 1;
   }
-  .roster-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .catalog-layout .cards {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(68%, 240px);
+    padding: 3px 3px 9px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .catalog-layout .game {
+    scroll-snap-align: start;
   }
 }
 @media (max-width: 640px) {
@@ -854,9 +960,6 @@ details {
   .hero-bear {
     width: 49% !important;
   }
-  .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .topbar {
     margin-bottom: 12px;
   }
@@ -864,10 +967,40 @@ details {
     font-size: 0.73rem;
   }
 }
+@media (max-width: 430px) {
+  .waiting-phone .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "player player" "connection mode";
+    gap: 4px 10px;
+    padding: 5px 0 8px;
+  }
+  .waiting-phone .phone-player {
+    grid-area: player;
+  }
+  .waiting-phone .connection {
+    grid-area: connection;
+    justify-self: start;
+    padding: 3px 8px;
+  }
+  .waiting-phone .mode-switch {
+    grid-area: mode;
+  }
+}
 @media (orientation: landscape) and (max-height: 470px) {
+  .waiting-phone .topbar,
   .active-phone .topbar {
     min-height: 46px;
     margin-bottom: 5px;
+  }
+  .waiting-phone .phone-state {
+    padding-block: 16px;
+  }
+  .waiting-phone .phone-state .avatar-disc {
+    display: none;
+  }
+  .waiting-phone .phone-state h1 {
+    font-size: clamp(26px, 5vw, 34px);
   }
   .active-phone .pad {
     min-height: 70svh;

@@ -18,6 +18,9 @@ import { rules as colorRules } from "../../games/color-rush/config";
 import { useSpawn, ranks } from "../../games/color-rush";
 import { sumoRules } from "../../games/sumo-battle/config";
 import { botInput, createBrain, type Brain } from "./bots";
+import { cardCatalog } from "../../packages/cards/catalog";
+import { cardActionSchema, cardSettingsSchema } from "../../packages/cards/protocol";
+import { acceptCardMove, expireCardTurn, nextCards, privateCards, publicCards, type CardMatch } from "./cards";
 
 interface ArenaSocket {
   id: string;
@@ -56,6 +59,8 @@ export function createArena(
     hostSocket: string;
     members: Member[];
     world?: World;
+    cards?: CardMatch;
+    dealAt?: number;
     countdown: number;
     idle: number;
     tileSent?: number;
@@ -110,6 +115,9 @@ export function createArena(
   }
   function lobby(r: Room) {
     r.world = undefined;
+    r.cards = undefined;
+    r.view.cards = undefined;
+    r.view.cardSettings = undefined;
     r.view.sumoResult = undefined;
     Object.assign(r.view, {
       phase: "LOBBY",
@@ -125,6 +133,37 @@ export function createArena(
       (m) => m.online || Date.now() - m.away < 30000,
     );
     for (const m of r.members) m.ready = !!m.bot;
+  }
+  function updateCards(r: Room) {
+    if (!r.cards) return;
+    const table = publicCards(r.cards);
+    r.view.cards = table;
+    if (table.done) {
+      const earlyFinish = r.cards.mode.type === "poker" &&
+        r.cards.mode.state.players.filter((p) => p.stack > 0).length < 2;
+      r.view.phase = r.view.round >= r.view.rounds || earlyFinish ? "FINAL_RESULT" : "ROUND_RESULT";
+      for (const p of table.players) {
+        const bonus = (table.results ?? []).filter((entry) => entry.id === p.id).reduce((sum, entry) => sum + entry.points, 0);
+        const place = p.place === undefined ? 0 : table.players.length - p.place;
+        const points = p.stack ?? (r.view.cardSettings?.countCards ? 0 : place) + bonus;
+        r.view.match[p.id] = p.stack === undefined ? (r.view.match[p.id] ?? 0) + points : points;
+      }
+    } else r.view.phase = "PLAYING";
+    announce(r);
+    for (const m of r.members) if (m.online && m.socket) sendHand(r, m);
+  }
+  function sendHand(r: Room, member: Member) {
+    if (!r.cards || !r.view.cards) return;
+    const hand = privateCards(r.cards, member.id);
+    if (hand) io.to(member.socket).emit("cardHand", hand);
+  }
+  function startCards(r: Room, next = false) {
+    const settings = r.view.cardSettings!;
+    r.cards = nextCards(settings, r.members.map((m) => m.id), next ? r.cards : undefined);
+    r.view.cards = undefined;
+    r.view.phase = "COUNTDOWN";
+    r.view.count = 2;
+    r.dealAt = Date.now() + 1400;
   }
   function fresh(r: Room) {
     const v = r.view;
@@ -363,6 +402,7 @@ export function createArena(
         id: member?.id ?? -1,
       });
       announce(r);
+      if (member) sendHand(r, member);
       if (!member && r.world?.territory) {
         tileUpdate(r, true);
         snapshot(r);
@@ -372,6 +412,17 @@ export function createArena(
       if (room?.hostSocket === s.id && room.world?.territory) {
         tileUpdate(room, true);
         snapshot(room);
+      }
+    });
+    s.on("cardAction", (raw) => {
+      if (!room?.cards || room.view.phase !== "PLAYING" || !member || member.socket !== s.id || !member.online) return;
+      const action = cardActionSchema.safeParse(raw);
+      if (!action.success) return s.emit("cardError", "Nước đi không hợp lệ.");
+      try {
+        acceptCardMove(room.cards, member.id, action.data);
+        updateCards(room);
+      } catch (error) {
+        s.emit("cardError", error instanceof Error ? error.message : "Nước đi không hợp lệ.");
       }
     });
     s.on("pingTime", (ack: unknown) => {
@@ -420,6 +471,7 @@ export function createArena(
         .enum([
           "select",
           "configure",
+          "cardConfigure",
           "start",
           "pause",
           "resume",
@@ -436,7 +488,7 @@ export function createArena(
         case "addBot": {
           if (!["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(v.phase))
             return;
-          if (v.phase === "TUTORIAL" && !v.queue.every(supportsBots))
+          if (v.phase === "TUTORIAL" && (v.cardSettings || !v.queue.every(supportsBots)))
             return problem(s, "Bot hiện chơi được Sumo Battle và Color Rush.");
           if (r.members.length >= 10)
             return problem(s, "Phòng đã đủ 10 người.");
@@ -492,6 +544,15 @@ export function createArena(
           });
           break;
         }
+        case "cardConfigure": {
+          if (v.phase !== "GAME_SELECTION") return;
+          const settings = cardSettingsSchema.safeParse(payload);
+          if (!settings.success) return problem(s, "Kiểm tra cấu hình bàn bài.");
+          if (r.members.some((m) => m.bot) || r.members.length > cardCatalog[settings.data.game].max)
+            return problem(s, "Bàn bài vượt số ghế hoặc đang có bot.");
+          Object.assign(v, { cardSettings: settings.data, rounds: settings.data.rounds, phase: "TUTORIAL", round: 1, match: {} });
+          break;
+        }
         case "start":
           if (v.phase !== "TUTORIAL") return;
           if (
@@ -499,13 +560,16 @@ export function createArena(
             !r.members.every((m) => m.online && m.ready)
           )
             return problem(s, "Cần 2–10 người online và tất cả đã sẵn sàng.");
-          fresh(r);
+          if (v.cardSettings) startCards(r);
+          else fresh(r);
           break;
         case "restart":
+          if (v.cardSettings) return;
           if (!["PLAYING", "COUNTDOWN"].includes(v.phase)) return;
           fresh(r);
           break;
         case "pause":
+          if (v.cardSettings) return;
           if (v.phase !== "PLAYING") return;
           v.paused = true;
           for (const m of r.members) {
@@ -522,6 +586,11 @@ export function createArena(
           break;
         case "next":
           if (v.phase !== "ROUND_RESULT") return;
+          if (v.cardSettings) {
+            v.round++;
+            startCards(r, true);
+            break;
+          }
           if (v.round < v.rounds) {
             v.round++;
             fresh(r);
@@ -537,6 +606,14 @@ export function createArena(
           break;
         case "rematch":
           if (v.phase !== "FINAL_RESULT") return;
+          if (v.cardSettings) {
+            v.phase = "TUTORIAL";
+            v.round = 1;
+            v.match = {};
+            v.cards = undefined;
+            r.cards = undefined;
+            break;
+          }
           Object.assign(v, {
             phase: "TUTORIAL",
             round: 1,
@@ -570,7 +647,7 @@ export function createArena(
       }
       if (room.hostSocket === s.id) {
         room.hostSocket = "";
-        if (room.view.phase === "PLAYING") room.view.paused = true;
+        if (room.view.phase === "PLAYING" && !room.view.cardSettings) room.view.paused = true;
       }
       room.idle = Date.now();
       announce(room);
@@ -621,6 +698,19 @@ export function createArena(
               }
             announce(r);
           }
+        }
+        if (v.cardSettings) {
+          if (r.cards && step % 6 === 0) {
+            if (v.phase === "COUNTDOWN" && Date.now() >= (r.dealAt ?? 0)) {
+              r.cards.deadline = v.cardSettings.timer ? Date.now() + v.cardSettings.timer * 1000 : 0;
+              updateCards(r);
+            } else if (v.phase === "PLAYING") {
+              const actor = r.members.find((m) => m.id === r.cards!.mode.state.actor);
+              if (expireCardTurn(r.cards, !!actor && !actor.online && Date.now() - actor.away >= 30000))
+                updateCards(r);
+            }
+          }
+          continue;
         }
         if (r.world?.territory && ["PLAYING", "COUNTDOWN"].includes(v.phase)) {
           if (r.members.filter((m) => m.online).length >= 2)
