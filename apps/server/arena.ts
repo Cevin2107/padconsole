@@ -20,7 +20,15 @@ import { sumoRules } from "../../games/sumo-battle/config";
 import { botInput, createBrain, type Brain } from "./bots";
 import { cardCatalog } from "../../packages/cards/catalog";
 import { cardActionSchema, cardSettingsSchema } from "../../packages/cards/protocol";
-import { acceptCardMove, expireCardTurn, nextCards, privateCards, publicCards, type CardMatch } from "./cards";
+import {
+  acceptCardMove,
+  expireCardTurn,
+  nextCards,
+  playCardBotTurn,
+  privateCards,
+  publicCards,
+  type CardMatch,
+} from "./cards";
 
 interface ArenaSocket {
   id: string;
@@ -60,6 +68,7 @@ export function createArena(
     members: Member[];
     world?: World;
     cards?: CardMatch;
+    botCardAt?: number;
     dealAt?: number;
     countdown: number;
     idle: number;
@@ -137,6 +146,7 @@ export function createArena(
   function updateCards(r: Room) {
     if (!r.cards) return;
     const table = publicCards(r.cards);
+    r.botCardAt = Date.now() + 750;
     r.view.cards = table;
     if (table.done) {
       const earlyFinish = r.cards.mode.type === "poker" &&
@@ -488,10 +498,11 @@ export function createArena(
         case "addBot": {
           if (!["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(v.phase))
             return;
-          if (v.phase === "TUTORIAL" && (v.cardSettings || !v.queue.every(supportsBots)))
+          if (v.phase === "TUTORIAL" && !v.cardSettings && !v.queue.every(supportsBots))
             return problem(s, "Bot hiện chơi được Sumo Battle và Color Rush.");
-          if (r.members.length >= 10)
-            return problem(s, "Phòng đã đủ 10 người.");
+          const maxSeats = v.cardSettings ? cardCatalog[v.cardSettings.game].max : 10;
+          if (r.members.length >= maxSeats)
+            return problem(s, `Phòng đã đủ ${maxSeats} người.`);
           let id = 0;
           while (r.members.some((m) => m.id === id)) id++;
           let name = "Bot " + (id + 1);
@@ -548,8 +559,8 @@ export function createArena(
           if (v.phase !== "GAME_SELECTION") return;
           const settings = cardSettingsSchema.safeParse(payload);
           if (!settings.success) return problem(s, "Kiểm tra cấu hình bàn bài.");
-          if (r.members.some((m) => m.bot) || r.members.length > cardCatalog[settings.data.game].max)
-            return problem(s, "Bàn bài vượt số ghế hoặc đang có bot.");
+          if (r.members.length > cardCatalog[settings.data.game].max)
+            return problem(s, "Bàn bài vượt số ghế.");
           Object.assign(v, { cardSettings: settings.data, rounds: settings.data.rounds, phase: "TUTORIAL", round: 1, match: {} });
           break;
         }
@@ -705,9 +716,14 @@ export function createArena(
               r.cards.deadline = v.cardSettings.timer ? Date.now() + v.cardSettings.timer * 1000 : 0;
               updateCards(r);
             } else if (v.phase === "PLAYING") {
-              const actor = r.members.find((m) => m.id === r.cards!.mode.state.actor);
-              if (expireCardTurn(r.cards, !!actor && !actor.online && Date.now() - actor.away >= 30000))
+              const actorId = r.cards.mode.state.actor;
+              const actor = r.members.find((member) => member.id === actorId);
+              if (actor?.bot) {
+                if (Date.now() >= (r.botCardAt ?? 0) && playCardBotTurn(r.cards))
+                  updateCards(r);
+              } else if (expireCardTurn(r.cards, !!actor && !actor.online && Date.now() - actor.away >= 30000)) {
                 updateCards(r);
+              }
             }
           }
           continue;

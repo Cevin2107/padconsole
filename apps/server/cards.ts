@@ -7,6 +7,7 @@ import {
 } from "../../packages/cards/poker-round";
 import { createClimb, playClimb } from "../../packages/cards/tien-len-round";
 import { createTan, playTan } from "../../packages/cards/tan";
+import { climbBotMove, pokerBotMove, tanBotMove } from "./card-bots";
 import type {
   CardAction,
   CardSettings,
@@ -175,6 +176,16 @@ export function acceptCardMove(
           : labels[move]) + text,
     },
   ];
+}
+
+export function playCardBotTurn(match: CardMatch) {
+  const { mode, round, revision } = match;
+  if (mode.state.done) return false;
+  const id = mode.state.actor;
+  const move = mode.type === "poker" ? pokerBotMove(mode.state, id)
+    : mode.type === "climb" ? climbBotMove(mode.state, id) : tanBotMove(mode.state, id);
+  acceptCardMove(match, id, { round, revision, actionId: `bot-${revision}`, ...move }, true);
+  return true;
 }
 
 export function expireCardTurn(match: CardMatch, absent = false) {

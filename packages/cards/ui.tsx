@@ -78,7 +78,7 @@ export function CardSetup({ room }: { room: RoomView }) {
   const poker = settings.game === "poker-holdem",
     tan = settings.game === "vietnamese-tan",
     north = settings.game === "tien-len-north";
-  const blocked = room.seats.some((p) => p.bot) || room.seats.length > game.max;
+  const blocked = room.seats.length > game.max;
   const toggle = (
     key: {
       [K in keyof CardSettings]: CardSettings[K] extends boolean ? K : never;
@@ -296,7 +296,7 @@ export function CardSetup({ room }: { room: RoomView }) {
       </div>
       {blocked && (
         <p role="status">
-          Cần bỏ bot hoặc giảm số người xuống tối đa {game.max}.
+          Bàn này có tối đa {game.max} ghế, tính cả người chơi và bot.
         </p>
       )}
       <button

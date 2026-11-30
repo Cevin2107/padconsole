@@ -23,7 +23,13 @@ import {
   privateCards,
   publicCards,
   nextCards,
+  playCardBotTurn,
 } from "../apps/server/cards";
+import {
+  climbBotMove,
+  pokerBotMove,
+  tanBotMove,
+} from "../apps/server/card-bots";
 import type { CardSettings } from "../packages/cards/protocol";
 
 const card = (rank: number, suit = 0) => (rank - 2) * 4 + suit;
@@ -61,6 +67,59 @@ const settings: CardSettings = {
   addOnTake: false,
 };
 describe("card engines", () => {
+  it("uses legal bot turns through a full deal in each card game", () => {
+    for (const game of [
+      "poker-holdem",
+      "tien-len-south",
+      "tien-len-north",
+      "vietnamese-tan",
+    ] as const) {
+      const match = nextCards(
+        { ...settings, game, multiple: true, addOnTake: true },
+        [0, 1],
+      )!;
+      while (!match.mode.state.done && match.revision < 600) {
+        expect(playCardBotTurn(match)).toBe(true);
+      }
+      expect(match.mode.state.done, game).toBe(true);
+      expect(match.revision).toBeGreaterThan(0);
+      expect(playCardBotTurn(match)).toBe(false);
+    }
+  });
+  it("chooses a strong poker raise, a legal opening combination and a low-cost Tấn defense", () => {
+    const poker = createPoker(deck(), [0, 1], { 0: 100, 1: 100 }, 0, 5, 10);
+    poker.hands[poker.actor] = [card(14), card(14, 1)];
+    expect(pokerBotMove(poker, poker.actor)).toMatchObject({
+      move: "raise",
+      amount: 20,
+    });
+
+    const climb = createClimb(deck(), [0, 1], {
+      ...settings,
+      variant: "south",
+    });
+    climb.hands[climb.actor] = [card(3), card(4), card(5), card(14)];
+    climb.opening = card(3);
+    expect(climbBotMove(climb, climb.actor)).toEqual({
+      move: "play",
+      cards: [card(3), card(4), card(5)],
+    });
+
+    const tan = createTan(deck(), [0, 1], 0, {
+      limit: 8,
+      multiple: true,
+      addOnTake: true,
+    });
+    tan.trump = card(4, 3);
+    tan.hands[0] = [card(6)];
+    tan.hands[1] = [card(8), card(7), card(3, 3)];
+    playTan(tan, 0, "attack", [card(6)]);
+    expect(tanBotMove(tan, 1)).toEqual({
+      move: "defend",
+      cards: [card(7)],
+      target: tan.slots[0].id,
+    });
+  });
   it("draws without duplicates or missing cards", () => {
     const pile = shuffledDeck();
     const hands = deal(pile, [0, 1, 2, 3, 4, 5], 8);

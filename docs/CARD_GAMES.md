@@ -1,6 +1,6 @@
 # Tú lơ khơ trên Party Arena
 
-Mở sảnh Party Arena trên TV hoặc laptop, cho người chơi quét QR, rồi chọn **Chọn game → Tú lơ khơ**. Đây là cùng phòng LAN với các mini game. Người chơi xem và điều khiển bài trên điện thoại ở cả hai hướng màn hình. Chủ phòng chọn luật trước khi bắt đầu. Bàn bài dành cho người chơi trực tiếp, nên cần bỏ bot trước khi mở bàn.
+Mở sảnh Party Arena trên TV hoặc laptop, cho người chơi quét QR, rồi chọn **Chọn game → Tú lơ khơ**. Đây là cùng phòng LAN với các mini game. Người chơi xem và điều khiển bài trên điện thoại ở cả hai hướng màn hình. Chủ phòng chọn luật trước khi bắt đầu. Có thể thêm bot để đủ bàn. Bot tự sẵn sàng và đánh theo bài của mình khi đến lượt. Mỗi bot chiếm một ghế.
 
 ## Poker Texas Hold’em · 2–10 người
 

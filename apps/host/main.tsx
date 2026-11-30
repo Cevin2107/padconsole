@@ -483,6 +483,7 @@ function Lobby({ room }: { room: RoomView }) {
   );
 }
 function Roster({ r }: { r: RoomView }) {
+  const maxSeats = r.cardSettings ? cardCatalog[r.cardSettings.game].max : 10;
   const ready = r.seats.filter((p) => p.ready && p.online).length;
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
@@ -536,7 +537,7 @@ function Roster({ r }: { r: RoomView }) {
       <div className="roster-title">
         <div>
           <h2>
-            Người chơi <span>{r.seats.length}/10</span>
+            Người chơi <span>{r.seats.length}/{maxSeats}</span>
           </h2>
           <p>
             {r.seats.length
@@ -546,10 +547,10 @@ function Roster({ r }: { r: RoomView }) {
         </div>
         <div className="roster-actions">
           {(["LOBBY", "GAME_SELECTION"].includes(r.phase) ||
-            (r.phase === "TUTORIAL" && r.queue.every(supportsBots))) && (
+            (r.phase === "TUTORIAL" && (r.cardSettings || r.queue.every(supportsBots)))) && (
             <button
               className="secondary"
-              disabled={adding || r.seats.length >= 10}
+              disabled={adding || r.seats.length >= maxSeats}
               onClick={addBot}
             >
               + Thêm bot
