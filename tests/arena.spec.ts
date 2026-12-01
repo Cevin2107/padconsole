@@ -23,11 +23,11 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
       });
       phones.push(phone);
       if (i === 1)
-        await phone.addInitScript(() =>
-          Object.defineProperty(document, "fullscreenEnabled", {
-            value: false,
-          }),
-        );
+        await phone.addInitScript(() => {
+          Object.defineProperty(document, "fullscreenEnabled", { value: false });
+          Object.defineProperty(document, "webkitFullscreenEnabled", { value: false });
+          Object.defineProperty(navigator, "userAgent", { value: "iPhone Safari" });
+        });
       await phone.goto("/join?code=" + code);
       await phone.getByLabel("Tên người chơi").fill("Tay " + i);
       await phone.getByRole("button", { name: "Vào phòng" }).click();
@@ -52,25 +52,35 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await expect(page.locator(".chip")).toHaveCount(10);
     await page.getByRole("button", { name: "Chọn game" }).click();
     await expect(
-      phones[1].getByRole("heading", { name: "Xoay ngang điện thoại" }),
+      phones[1].getByRole("dialog", { name: "Xoay ngang điện thoại" }),
     ).toBeVisible();
     await phones[1].setViewportSize({ width: 844, height: 390 });
     await expect(
       phones[1].getByText("Bạn có thể chơi ngay trong trình duyệt."),
     ).toBeVisible();
+    await phones[1].getByRole("button", { name: "Bật toàn màn hình", exact: true }).tap();
+    const fallback = phones[1].getByRole("dialog", { name: "Mở rộng tay cầm" });
+    await expect(fallback.getByText(/Thêm vào MH chính/)).toBeVisible();
+    await fallback.getByRole("button", { name: "Dùng hết vùng hiển thị" }).tap();
+    await expect(fallback).toBeHidden();
+    await expect(phones[1].locator(".controller-fullscreen")).toHaveAttribute("data-expanded", "true");
     const fullscreenPrompt = phones[0].getByRole("button", {
-      name: "Chạm để bật toàn màn hình",
+      name: "Mở tùy chọn toàn màn hình",
     });
     const exitFullscreen = phones[0].getByRole("button", {
       name: "Thoát toàn màn hình",
     });
     await fullscreenPrompt.tap();
+    await phones[0].getByRole("dialog", { name: "Mở rộng tay cầm" })
+      .getByRole("button", { name: "Chạm để bật toàn màn hình" }).tap();
     await expect(exitFullscreen).toBeVisible();
     await expect(fullscreenPrompt).toHaveCount(0);
     await exitFullscreen.tap();
     await phones[0]
       .getByRole("button", { name: "Bật toàn màn hình", exact: true })
       .tap();
+    await phones[0].getByRole("dialog", { name: "Mở rộng tay cầm" })
+      .getByRole("button", { name: "Chạm để bật toàn màn hình" }).tap();
     await expect(exitFullscreen).toBeVisible();
     await page.getByLabel("Số hiệp mỗi trận").selectOption("1");
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
@@ -106,6 +116,8 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await phones[0]
       .getByRole("button", { name: "Bật toàn màn hình", exact: true })
       .tap();
+    await phones[0].getByRole("dialog", { name: "Mở rộng tay cầm" })
+      .getByRole("button", { name: "Chạm để bật toàn màn hình" }).tap();
     await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 12000 });
     const pad = phones[0].locator(".stick"),
       ring = pad.locator(".stick-ring"),

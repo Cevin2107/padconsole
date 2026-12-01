@@ -319,3 +319,36 @@
       linear-gradient(95deg, var(--pad-panel), var(--pad-shadow));
   }
 }
+.controller-modal {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: #fff2e2;
+  background: #100e19ed;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.controller-modal:not([open]) { display: none; }
+.controller-modal .controller-gate-content {
+  padding: clamp(16px, 4vh, 32px);
+  border: 1px solid #624664;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at top, #382449, #211829 72%);
+  box-shadow: 0 16px 55px #090610aa;
+}
+.controller-modal-action, .controller-modal-dismiss { width: 100%; min-height: 48px; }
+.controller-modal-dismiss { margin-top: 8px; }
+.gate-phone[data-rotate="true"] { animation: controller-turn 2.4s ease-in-out infinite alternate; margin-top: 12px; }
+@keyframes controller-turn { from { transform: rotate(-70deg); } to { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .gate-phone[data-rotate="true"] { animation: none; }
+}
+@media (orientation: landscape) {
+  .active-phone:has(> [data-expanded="true"]),
+  #root:has(> [data-expanded="true"]) .zi-phone:has(.zi-touch) {
+    height: 100dvh;
+  }
+}

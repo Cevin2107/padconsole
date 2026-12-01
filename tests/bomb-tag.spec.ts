@@ -27,9 +27,13 @@ test("Bomb Tag with a phone and a bot reaches results and rematches", async ({
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
     await expect(page.locator(".tag-hud")).toBeVisible();
     const fullscreen = phone.getByRole("button", {
-      name: /Chạm để bật toàn màn hình/,
+      name: "Mở tùy chọn toàn màn hình",
     });
-    if (await fullscreen.isVisible()) await fullscreen.tap();
+    if (await fullscreen.isVisible()) {
+      await fullscreen.tap();
+      await phone.getByRole("dialog", { name: "Mở rộng tay cầm" })
+        .getByRole("button", { name: "Chạm để bật toàn màn hình" }).tap();
+    }
     await expect(phone.locator(".stick")).toBeVisible();
     await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();
     await expect(page.getByText("GO!", { exact: true })).toHaveCount(0);

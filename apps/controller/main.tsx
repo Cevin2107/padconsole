@@ -249,7 +249,7 @@ function App() {
   if (!me) return <main>Đang nhận ghế…</main>;
   if (r.phase === "FOOTBALL_TEAMS") return <main className="phone"><FootballTeamPad room={r} id={id} /></main>;
   if (r.phase === "FOOTBALL_MODE" || r.phase === "FOOTBALL_LINEUP") return <main className="phone waiting-phone"><section className="brief phone-state"><h1>{r.phase === "FOOTBALL_MODE" ? "Chủ phòng đang chọn chế độ" : "Đội hình đã sẵn sàng"}</h1><p>Animal Football · Phòng {r.code}</p></section></main>;
-  if (r.phase === "MAP_VOTE") return <main className="phone map-vote-phone"><MapVote room={r} player={id} online={online} /></main>;
+  if (r.phase === "MAP_VOTE") return <main className="phone map-vote-phone"><LandscapeController preparing playing={false}><MapVote room={r} player={id} online={online} /></LandscapeController></main>;
   if (r.cardSettings && ["COUNTDOWN", "PLAYING", "ROUND_RESULT", "FINAL_RESULT"].includes(r.phase))
     return <CardPhone room={r} hand={hand} id={id} online={online} />;
   if (r.game === "zombie" && ["COUNTDOWN","PLAYING","TIME_UP","ROUND_RESULT","FINAL_RESULT"].includes(r.phase))
