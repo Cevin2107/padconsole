@@ -7,5 +7,7 @@
 - Đền Vàng của Color Rush được vẽ bằng hình học và phép chiếu trong dự án. Các ảnh tham chiếu không được đưa vào bản game.
 - Hình Đảo Cát, thuyền, mặt nước và spritesheet võ sĩ tại `public/art/sumo/` do dự án tạo bằng `scripts/make-sumo-art.ts`. Nhạc và âm thanh của Sumo được tổng hợp cục bộ bằng Web Audio. Ảnh tham chiếu không được đóng gói vào game.
 
+- Sáu nền đấu trường và cụm nấm trong `public/zombie/` được tạo riêng cho Zombie Invasion. Ảnh tham chiếu không được đóng gói vào game.
+
 Bản giấy phép đi kèm tại `public/art/LICENSE-GRAPHICS.txt`.
 

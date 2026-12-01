@@ -1,9 +1,18 @@
+import { gameTutorial } from "../../packages/shared/game-tutorial";
 import React, { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import Phaser from "phaser";
+import { ZombieParty, ZombieResults } from "../../games/zombie-survival/ui";
 import { ArenaScene } from "./scene";
+import { BombTagScene } from "../../games/bomb-tag/scene";
+import { BombHud, BombResults } from "../../games/bomb-tag/ui";
+import { KartScene } from "../../games/animal-kart/scene";
+import { FootballScene } from "../../games/animal-football/scene";
+import { FootballParty, FootballResults, FootballSetupScreen, StadiumPreview } from "../../games/animal-football/ui";
+import { KartParty, KartResults, TrackPreview } from "../../games/animal-kart/ui";
+import { tracks } from "../../games/animal-kart/tracks";
 import { SumoHud, SumoResults, SumoTutorial } from "../../games/sumo-battle/ui";
-import { sumoMaps } from "../../games/sumo-battle/config";
+import { MapVote } from "../../packages/shared/map-vote";
 import { CardSetup, CardTable } from "../../packages/cards/ui";
 import { cardCatalog } from "../../packages/cards/catalog";
 import { TempleScene } from "../../games/color-rush/temple-scene";
@@ -12,12 +21,12 @@ import { rules as colorRules } from "../../games/color-rush/config";
 import type { TileUpdate } from "../../games/color-rush/types";
 import { useRoom, socket } from "../../packages/shared/client";
 import {
-  maps,
   supportsBots,
+  isPartyWaiting,
+  roomCapacity,
   colors,
   type RoomView,
   type World,
-  type MapName,
 } from "../../packages/shared/model";
 import {
   games,
@@ -36,6 +45,10 @@ import "../../packages/shared/style.css";
 const hues: Record<PlayableGameId, string> = {
   sumo: "145",
   color: "293",
+  "bomb-tag": "341",
+  "animal-kart": "174",
+  "animal-football": "121",
+  zombie: "270",
 };
 const cmd = (name: string, value?: unknown) => {
   socket.emit("command", name, value);
@@ -51,10 +64,13 @@ function Board({ r }: { r: RoomView }) {
   const [tv, setTv] = useState<World>();
   const color = r.game === "color";
   const sumo = r.game === "sumo";
+  const tag = r.game === "bomb-tag";
+  const kart = r.game === "animal-kart";
+  const football = r.game === "animal-football";
   useEffect(() => {
     const scene = color
       ? new TempleScene(() => socket.emit("syncTiles"))
-      : new ArenaScene(r.game);
+      : tag ? new BombTagScene() : kart ? new KartScene() : football ? new FootballScene() : new ArenaScene(r.game);
     const game = new Phaser.Game({
       type: sumo ? Phaser.CANVAS : Phaser.AUTO,
       width: 1920,
@@ -67,6 +83,7 @@ function Board({ r }: { r: RoomView }) {
     });
     function update(w: World) {
       scene.snapshot(w);
+      if (tag || kart || football) setTv(w);
       if (color)
         setTv((old) =>
           old?.territory?.revision === w.territory?.revision &&
@@ -82,7 +99,7 @@ function Board({ r }: { r: RoomView }) {
             ? old
             : w,
         );
-      setTime(Math.max(0, Math.ceil(w.limit - w.t)));
+      setTime(Math.max(0, Math.ceil(tag ? (w.holder < 0 ? 0 : (w.tag?.expires ?? 0) - w.t) : w.limit - w.t)));
     }
     function tiles(p: TileUpdate) {
       if (scene instanceof TempleScene) scene.tilePacket(p);
@@ -98,7 +115,7 @@ function Board({ r }: { r: RoomView }) {
       game.destroy(true);
     };
   }, [r.round, r.leg, r.game]);
-  const urgent = (color || sumo) && time <= 10;
+  const urgent = football ? !!tv?.football && (tv.football.overtime || tv.football.elapsed >= 150) : kart ? !!tv?.kart?.finalLap : (color || sumo || tag) && time <= 10;
   useEffect(() => {
     if (!r.paused && r.phase === "PLAYING") return music(urgent, sumo);
   }, [r.paused, r.phase, urgent, sumo]);
@@ -106,6 +123,9 @@ function Board({ r }: { r: RoomView }) {
     if ((color || sumo) && r.phase === "PLAYING" && (time === 10 || time <= 5))
       effect(time <= 3 ? 740 : 520);
   }, [time, color, sumo, r.phase]);
+  useEffect(() => {
+    if (tag && time > 0 && time <= 5 && r.phase === "PLAYING" && !r.paused) effect(580 + (5 - time) * 95);
+  }, [tag, time, r.phase, r.paused]);
   const [go, setGo] = useState(false);
   useEffect(() => {
     if (r.phase === "PLAYING") {
@@ -118,7 +138,7 @@ function Board({ r }: { r: RoomView }) {
   return (
     <div className="stage">
       <div ref={parent} className="canvas" />
-      {sumo ? (
+      {football ? <FootballParty room={r} world={tv} pause={() => cmd("pause")} /> : kart ? <KartParty room={r} world={tv} pause={() => cmd("pause")} /> : tag ? <BombHud room={r} world={tv} pause={() => cmd("pause")} /> : sumo ? (
         <SumoHud
           room={r}
           world={tv}
@@ -146,7 +166,7 @@ function Board({ r }: { r: RoomView }) {
         (r.phase === "COUNTDOWN" || r.phase === "TIME_UP" || go) && (
           <div className="count" key={r.count}>
             {r.phase === "TIME_UP"
-              ? sumo && time > 0
+              ? tag ? "KẾT THÚC" : sumo && time > 0
                 ? "HẾT HIỆP"
                 : "HẾT GIỜ"
               : r.count || "GO!"}
@@ -218,14 +238,14 @@ function Selection({ r }: { r: RoomView }) {
   const hasBots = r.seats.some((p) => p.bot);
   const [cardGame, setCardGame] = useState<keyof typeof cardCatalog>();
   const [queue, setQueue] = useState<PlayableGameId[]>(["sumo"]),
-    [map, setMap] = useState<MapName>(r.map),
     [rounds, setRounds] = useState(3);
   const [colorSeconds, setColorSeconds] = useState<number>(
     colorRules.defaultDuration,
   );
   const hasColor = queue.includes("color");
-  const roundOptions = hasColor ? colorRules.rounds : [1, 2, 3];
-  const selectedRounds = roundOptions.some((n) => n === rounds) ? rounds : 3;
+  const singleTag = queue.length === 1 && (queue[0] === "bomb-tag" || queue[0] === "animal-kart" || queue[0] === "animal-football" || queue[0] === "zombie");
+  const roundOptions = singleTag ? [1] : hasColor ? colorRules.rounds : [1, 2, 3];
+  const selectedRounds = singleTag ? 1 : roundOptions.some((n) => n === rounds) ? rounds : 3;
   const randomize = (size: number) => {
     const bag = [...playableGameIds];
     for (let i = bag.length - 1; i > 0; i--) {
@@ -240,7 +260,7 @@ function Selection({ r }: { r: RoomView }) {
         <h1>Chọn game</h1>
         <p>
           {hasBots
-            ? "Phòng có bot · Chọn Sumo Battle hoặc Color Rush"
+            ? "Phòng có bot"
             : playableGameIds.length + " mini game"}{" "}
           · {r.seats.length} người trong phòng
         </p>
@@ -281,15 +301,15 @@ function Selection({ r }: { r: RoomView }) {
                 setQueue([id, ...queue.slice(1)]);
               }}
             >
-              <span className="game-art">
-                <img
+              <span className={"game-art " + (id === "bomb-tag" ? "tag-cover" : "")}>
+                {id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
                   className="game-cover"
                   src={"/covers/" + id + ".webp"}
                   alt=""
                   width={540}
                   height={304}
                   loading="lazy"
-                />
+                />}
                 <span className="game-emblem">
                   <img src={"/art/" + games[id].icon + ".svg"} alt="" />
                 </span>
@@ -371,27 +391,6 @@ function Selection({ r }: { r: RoomView }) {
                 </div>
               </>
             )}
-            {queue.includes("sumo") && (
-              <div className="map-setting">
-                <label>
-                  Bản đồ
-                  <select
-                    value={map}
-                    aria-describedby="sumo-map-hint"
-                    onChange={(e) => setMap(e.target.value as MapName)}
-                  >
-                    {maps.map((m) => (
-                      <option key={m} value={m}>
-                        {sumoMaps[m].title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p id="sumo-map-hint" aria-live="polite">
-                  {sumoMaps[map].hint}
-                </p>
-              </div>
-            )}
             {hasColor && (
               <label>
                 Thời gian Color Rush
@@ -412,7 +411,6 @@ function Selection({ r }: { r: RoomView }) {
               onClick={() =>
                 cmd("configure", {
                   queue,
-                  map,
                   rounds: selectedRounds,
                   ...(hasColor ? { colorSeconds } : {}),
                 })
@@ -426,7 +424,7 @@ function Selection({ r }: { r: RoomView }) {
     </div>
   );
 }
-function Lobby({ room }: { room: RoomView }) {
+function Invite({ room }: { room: RoomView }) {
   const [copy, setCopy] = useState(false);
   async function copyLink() {
     try {
@@ -451,24 +449,6 @@ function Lobby({ room }: { room: RoomView }) {
     }
   }
   return (
-    <div className="lobby-grid">
-      <section className="hero">
-        <div className="hero-scene" aria-hidden="true">
-          <div className="hero-orbit" />
-          <Avatar id={2} className="hero-panda" />
-          <Avatar id={0} className="hero-bear" />
-          <Avatar id={1} className="hero-tiger" />
-          <span className="hero-star">✦</span>
-        </div>
-        <div className="hero-copy">
-          <h1>
-            Đấu trường
-            <br />
-            tại gia<span>.</span>
-          </h1>
-          <p>TV là sân chơi, điện thoại là tay cầm.</p>
-        </div>
-      </section>
       <section className="connect-card">
         <div>
           <h2>Kết nối điện thoại</h2>
@@ -493,11 +473,44 @@ function Lobby({ room }: { room: RoomView }) {
           </button>
         </div>
       </section>
+  );
+}
+function InviteMenu({ room, floating = false }: { room: RoomView; floating?: boolean }) {
+  return (
+    <details className={floating ? "host-invite host-invite-floating" : "host-invite"}>
+      <summary>{floating ? `Mã phòng ${room.code} · Mời` : "Mời người chơi"}</summary>
+      <Invite room={room} />
+    </details>
+  );
+}
+function Lobby({ room }: { room: RoomView }) {
+  return (
+    <div className="lobby-grid">
+      <section className="hero">
+        <div className="hero-scene" aria-hidden="true">
+          <div className="hero-orbit" />
+          <Avatar id={2} className="hero-panda" />
+          <Avatar id={0} className="hero-bear" />
+          <Avatar id={1} className="hero-tiger" />
+          <span className="hero-star">✦</span>
+        </div>
+        <div className="hero-copy">
+          <h1>
+            Đấu trường
+            <br />
+            tại gia<span>.</span>
+          </h1>
+          <p>TV là sân chơi, điện thoại là tay cầm.</p>
+        </div>
+      </section>
+      <Invite room={room} />
     </div>
   );
 }
 function Roster({ r }: { r: RoomView }) {
-  const maxSeats = r.cardSettings ? cardCatalog[r.cardSettings.game].max : 10;
+  const maxSeats = r.cardSettings ? cardCatalog[r.cardSettings.game].max :
+    r.phase === "LOBBY" || r.phase === "GAME_SELECTION" ? roomCapacity :
+    Math.min(...r.queue.map((id) => games[id].max));
   const ready = r.seats.filter((p) => p.ready && p.online).length;
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
@@ -599,12 +612,18 @@ function Roster({ r }: { r: RoomView }) {
                       ? "Sẵn sàng"
                       : "Đang chuẩn bị"}
               </small>
+              {!p.bot && p.online && (
+                <small className="party-ping">
+                  Ping {p.ping === undefined ? "—" : p.ping + " ms"}
+                </small>
+              )}
             </div>
-            {p.bot && (
+            {isPartyWaiting(r.phase) && (
               <button
                 className="secondary compact"
-                aria-label={"Bỏ " + p.name}
-                onClick={() => cmd("removeBot", p.id)}
+                aria-label={p.bot ? "Bỏ " + p.name : "Mời " + p.name + " ra khỏi phòng"}
+                title={p.bot ? "Bỏ bot" : "Mời người chơi ra khỏi phòng"}
+                onClick={() => cmd(p.bot ? "removeBot" : "kickPlayer", p.id)}
               >
                 ×
               </button>
@@ -619,6 +638,31 @@ function Roster({ r }: { r: RoomView }) {
           ))}
       </div>
     </section>
+  );
+}
+function FullscreenButton() {
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const update = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+  const supported = document.fullscreenEnabled;
+  return (
+    <button
+      type="button"
+      className="secondary compact host-fullscreen"
+      disabled={!supported && !fullscreen}
+      title={supported ? undefined : "Trình duyệt không hỗ trợ toàn màn hình"}
+      onClick={() => {
+        void (document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen()
+        ).catch(() => {});
+      }}
+    >
+      {fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+    </button>
   );
 }
 function App() {
@@ -643,11 +687,16 @@ function App() {
       r.phase === "PLAYING" ||
       r.phase.endsWith("RESULT"))
   )
-    return <CardTable room={r} />;
+    return <><InviteMenu room={r} floating /><CardTable room={r} /></>;
+  if (r.game === "zombie" && ["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
+    return <ZombieParty room={r} command={cmd} />;
+  if (r.game === "zombie" && r.zombieResult && r.phase.endsWith("RESULT"))
+    return <ZombieResults room={r} command={cmd} />;
   if (["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
-    return <Board r={r} />;
+    return <><InviteMenu room={r} floating /><Board r={r} /></>;
   const game = games[r.game],
     result = r.phase.endsWith("RESULT");
+  const tutorial = gameTutorial(r);
   return (
     <main className="host">
       <header className="topbar">
@@ -655,31 +704,20 @@ function App() {
         <div className="top-actions">
           <ModeSwitch role="host" />
           <Connection online={online}>
-            {online ? "LAN · " + r.code : "Mất kết nối"}
+            {"Mã phòng " + r.code + (online ? "" : " · Mất kết nối")}
           </Connection>
+          {r.phase !== "LOBBY" && <InviteMenu key={r.phase} room={r} />}
           {r.phase !== "LOBBY" && (
             <button className="secondary compact" onClick={() => cmd("lobby")}>
               Về sảnh
-            </button>
-          )}
-          {document.fullscreenEnabled && (
-            <button
-              className="secondary compact"
-              onClick={() => {
-                void (
-                  document.fullscreenElement
-                    ? document.exitFullscreen()
-                    : document.documentElement.requestFullscreen()
-                ).catch(() => {});
-              }}
-            >
-              Toàn màn hình
             </button>
           )}
         </div>
       </header>
       {r.phase === "LOBBY" && <Lobby room={r} />}
       {r.phase === "GAME_SELECTION" && <Selection r={r} />}
+      {r.phase === "MAP_VOTE" && <MapVote room={r} />}
+      {r.football && ["FOOTBALL_TEAMS","FOOTBALL_MODE","FOOTBALL_LINEUP"].includes(r.phase) && <FootballSetupScreen room={r} command={cmd} />}
       {r.phase === "TUTORIAL" && r.cardSettings && (
         <section className="brief">
           <h1>{cardCatalog[r.cardSettings.game].title}</h1>
@@ -711,36 +749,13 @@ function App() {
         <section className="brief">
           <img src={"/art/" + game.icon + ".svg"} alt="" />
           <h1>{game.title}</h1>
-          <p>{game.description}</p>
-          {r.game === "sumo" && <SumoTutorial map={r.map} />}
-          {r.game === "color" && (
-            <div className="paint-tutorial">
-              <span>Chạy để tô màu!</span>
-              <span>Cướp ô màu của đối thủ!</span>
-              <span>Ai có nhiều ô nhất sẽ thắng!</span>
-            </div>
-          )}
-          <p>
-            {r.game === "sumo"
-              ? "Đảo bắt đầu thu hẹp sau 30 giây và thu nhanh hơn sau 60 giây. Mỗi người còn trên đảo khi hết hiệp nhận 1 điểm."
-              : r.game === "crown"
-                ? "Mỗi giây giữ vương miện được tính vào thành tích."
-                : r.game === "treasure"
-                  ? "Mỗi viên ngọc ghi một điểm và xuất hiện lại ở vị trí mới."
-                  : ""}
-          </p>
-          <p>
-            {game.pad === "steer"
-              ? "Mũi tên đánh lái · Giữ ga để chạy, giữ phanh để chậm lại"
-              : game.pad === "dpad"
-                ? "Dùng phím hướng trên điện thoại"
-                : "Joystick để di chuyển"}{" "}
-            {game.action && "· " + game.action + " "}·{" "}
-            {r.game === "color"
-              ? (r.colorSeconds ?? colorRules.defaultDuration)
-              : game.seconds}
-            s/hiệp
-          </p>
+          {tutorial ? <>
+            <p>{tutorial.goal}</p>
+            <ul className="game-control-guide">{tutorial.controls.map(control => <li key={control}>{control}</li>)}</ul>
+            {tutorial.setup && <p>{tutorial.setup}</p>}
+            {tutorial.format && <p>{tutorial.format}</p>}
+          </> : <p>{game.description}</p>}
+          {r.game === "sumo" && <SumoTutorial />}
           <p className="ready-hint">
             {r.seats.filter((p) => p.ready && p.online).length}/{r.seats.length}{" "}
             người sẵn sàng{r.seats.length < 2 && " · Cần ít nhất 2 người"}
@@ -766,7 +781,7 @@ function App() {
           <p>
             Chặng {r.leg + 1}/{r.queue.length} · {game.title}
           </p>
-          {r.game === "sumo" && r.sumoResult ? (
+          {r.game === "animal-football" && r.footballResult ? <FootballResults room={r} command={cmd} /> : r.game === "animal-kart" && r.kartResult ? <KartResults room={r} command={cmd} /> : r.game === "bomb-tag" && r.tagResult ? <BombResults room={r} /> : r.game === "sumo" && r.sumoResult ? (
             <SumoResults room={r} />
           ) : r.game === "color" && r.territoryResult ? (
             <TerritoryResults room={r} />
@@ -788,11 +803,11 @@ function App() {
                 </div>
               ))
           )}
-          <button
+          {!((r.game === "animal-kart" || r.game === "animal-football") && r.phase === "FINAL_RESULT" && r.queue.length === 1) && <button
             onClick={() => cmd(r.phase === "FINAL_RESULT" ? "rematch" : "next")}
           >
             {r.phase === "FINAL_RESULT" ? "Tái đấu" : "Tiếp theo"}
-          </button>
+          </button>}
         </section>
       )}
       {!result && r.phase !== "GAME_SELECTION" && <Roster r={r} />}
@@ -807,5 +822,7 @@ const explicitHost =
 if (!explicitHost && matchMedia("(orientation: portrait)").matches) {
   location.replace("/join");
 } else {
-  createRoot(document.getElementById("root")!).render(<App />);
+  createRoot(document.getElementById("root")!).render(
+    <><App /><FullscreenButton /></>,
+  );
 }

@@ -400,6 +400,10 @@ details {
 .chip small[data-ready="true"] {
   color: var(--green);
 }
+.chip .party-ping {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .empty-seat {
   border-style: dashed;
   color: var(--muted);
@@ -727,6 +731,14 @@ details {
 }
 .phone-state button {
   max-width: 280px;
+}
+.phone-state .leave-party {
+  display: block;
+  margin: 10px auto 0;
+}
+.room-exit-notice {
+  margin: 12px 0;
+  text-align: center;
 }
 .error {
   color: #ffb6a1;
@@ -1393,11 +1405,14 @@ details {
 .controller-prompt h2 {
   font-size: 1.15rem;
 }
+.host-fullscreen,
 .controller-fullscreen {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 51;
+}
+.controller-fullscreen {
   display: grid;
   place-items: center;
   width: 44px;
@@ -1471,4 +1486,20 @@ details {
   margin-left: auto;
   min-width: 32px;
   padding-inline: 5px;
+}
+.game-control-guide {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.game-control-guide li {
+  padding: 5px 9px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: var(--raised);
+  font-size: .85rem;
 }

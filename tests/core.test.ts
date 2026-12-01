@@ -192,7 +192,8 @@ it("awards mean rank for ties", () => {
 it.each([2, 10])("supports %i players in every module", (n) => {
   for (const g of Object.values(games)) {
     const w = newWorld(seats(n), maps[2], 1, g);
-    for (let i = 0; i < 5500 && !w.done; i++) tick(w, g, new Map());
+    for (let i = 0; i < Math.max(5500, (g.seconds + 1) * 60) && !w.done; i++)
+      tick(w, g, new Map());
     expect(w.done).toBe(true);
     expect(w.players.every((p) => Number.isFinite(g.rank(p, w)))).toBe(true);
   }

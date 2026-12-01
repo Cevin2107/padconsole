@@ -6,6 +6,8 @@ import {
   animals,
   neutral,
   supportsBots,
+  roomCapacity,
+  isPartyWaiting,
   award,
   type RoomView,
   type Input,
@@ -18,6 +20,11 @@ import { rules as colorRules } from "../../games/color-rush/config";
 import { useSpawn, ranks } from "../../games/color-rush";
 import { sumoRules } from "../../games/sumo-battle/config";
 import { botInput, createBrain, type Brain } from "./bots";
+import { zombieAdvance, zombieChoice } from "../../games/zombie-survival";
+import { setupKart } from "../../games/animal-kart";
+import { balancedTeams, footballHud, setupFootball } from "../../games/animal-football";
+import { stadiums, type FootballMode } from "../../games/animal-football/config";
+import { chooseTrack, votingTracks } from "../../games/animal-kart/tracks";
 import { cardCatalog } from "../../packages/cards/catalog";
 import { cardActionSchema, cardSettingsSchema } from "../../packages/cards/protocol";
 import {
@@ -35,6 +42,7 @@ interface ArenaSocket {
   on(event: string, handler: (...args: unknown[]) => void): unknown;
   emit(event: string, payload: unknown): unknown;
   join(room: string): unknown;
+  leave(room: string): unknown;
 }
 
 interface Emitter {
@@ -47,11 +55,17 @@ interface ArenaTransport {
   on(event: "connection", handler: (socket: ArenaSocket) => void): unknown;
 }
 
+const configuredCapacity = (view: RoomView) => view.cardSettings
+  ? cardCatalog[view.cardSettings.game].max
+  : Math.min(...view.queue.map((id) => games[id].max));
+
 export function createArena(
   io: ArenaTransport,
   joinUrl: (code: string, socket: ArenaSocket) => string,
 ) {
   interface Member extends Seat {
+    detach?: (message?: string) => void;
+    pingAt?: number;
     brain?: Brain;
     token: string;
     socket: string;
@@ -62,6 +76,7 @@ export function createArena(
     held: boolean;
   }
   interface Room {
+    pingChanged?: boolean;
     view: RoomView;
     host: string;
     hostSocket: string;
@@ -76,6 +91,7 @@ export function createArena(
     roundKey?: number;
     endAt?: number;
     shortSince?: number;
+    lineupAt?: number;
   }
   function tileUpdate(r: Room, full = false) {
     const grid = r.world?.territory;
@@ -93,10 +109,20 @@ export function createArena(
     });
     r.tileSent = grid.revision;
   }
-  function snapshot(r: Room) {
+  function snapshot(r: Room, reliable = false) {
     const world = r.world!;
+    const recipient = io.to(r.hostSocket);
+    const channel = reliable ? recipient : recipient.volatile;
+    const f = world.football;
+    if (f?.replay) {
+      const i = Math.min(f.replay.length - 1, Math.floor((world.t - f.replayAt) / 3 * f.replay.length));
+      channel.emit("world", {
+        ...world, football: { ...f, replay: i >= 0 ? [f.replay[i]] : undefined },
+      });
+      return;
+    }
     if (!world.territory) {
-      io.to(r.hostSocket).volatile.emit("world", world);
+      channel.emit("world", world);
       return;
     }
     tileUpdate(
@@ -105,24 +131,37 @@ export function createArena(
         Math.floor((world.t - 1 / 30) / colorRules.keyframeSeconds) &&
         world.t > 0,
     );
-    io.to(r.hostSocket).volatile.emit("world", {
+    channel.emit("world", {
       ...world,
       territory: { ...world.territory, tiles: [] },
     });
   }
   const rooms = new Map<string, Room>();
   function announce(r: Room) {
-    r.view.seats = r.members.map(({ id, name, ready, online, bot, avatar }) => ({
+    r.pingChanged = false;
+    r.view.seats = r.members.map(({ id, name, ready, online, bot, avatar, ping }) => ({
       id,
       name,
       ready,
       online,
       bot,
       avatar,
+      ping: online ? ping : undefined,
     }));
     io.to(r.view.code).emit("room", r.view);
   }
+  function removePlayer(r: Room, player: Member, message: string) {
+    r.members = r.members.filter((m) => m !== player);
+    player.detach?.(message);
+    announce(r);
+  }
   function lobby(r: Room) {
+    r.view.football = undefined;
+    r.view.footballResult = undefined;
+    r.view.mapVote = undefined;
+    r.view.kartMap = undefined;
+    r.view.kartResult = undefined;
+    r.view.zombieResult = undefined;
     r.world = undefined;
     r.cards = undefined;
     r.view.cards = undefined;
@@ -177,11 +216,22 @@ export function createArena(
   }
   function fresh(r: Room) {
     const v = r.view;
+    v.tagResult = undefined;
+    v.zombieResult = undefined;
     r.world = newWorld(v.seats, v.map, randomInt(0x7fffffff), games[v.game]);
+    if (r.world.football && v.football) {
+      setupFootball(r.world, v.football);
+      v.footballResult = undefined;
+    }
+    if (r.world.kart) {
+      setupKart(r.world, v.kartMap ?? chooseTrack({}, v.seats.length, Math.random));
+      v.kartMap = r.world.kart.map;
+      v.kartResult = undefined;
+    }
     v.territoryResult = undefined;
+    r.world.roundKey = v.roundKey = r.roundKey = (r.roundKey ?? 0) + 1;
     if (r.world.territory) {
       r.world.limit = v.colorSeconds ?? colorRules.defaultDuration;
-      r.world.roundKey = r.roundKey = (r.roundKey ?? 0) + 1;
       r.shortSince = undefined;
       useSpawn(r.world, v.round);
       for (const m of r.members)
@@ -206,9 +256,58 @@ export function createArena(
       }
     }
   }
+  function resetControls(r: Room) {
+    for (const member of r.members) {
+      member.input = neutral();
+      member.held = false;
+      member.seen = -Infinity;
+    }
+    if (r.world?.football) for (const player of Object.values(r.world.football.players)) {
+      player.held = false;
+      player.charge = 0;
+    }
+  }
+  function startVote(r: Room) {
+    r.world = undefined;
+    const options = r.view.game === "animal-football" ? [...stadiums.map((s)=>s.id), "random"] : r.view.game === "sumo" ? [...maps] : votingTracks(r.members.length)
+      .filter((track) => track.max >= r.members.length).map((track) => track.id);
+    r.view.mapVote = { until: Date.now() + (r.view.game === "animal-football" ? 15000 : 10000), options, votes: {} };
+    r.view.phase = "MAP_VOTE";
+  }
+  function revealVote(r: Room, ballot: NonNullable<RoomView["mapVote"]>) {
+    const totals = new Map(ballot.options.map((id) => [id, 0]));
+    for (const vote of Object.values(ballot.votes)) totals.set(vote, (totals.get(vote) ?? 0) + 1);
+    const highest = Math.max(...totals.values());
+    const winners = ballot.options.filter((id) => totals.get(id) === highest);
+    ballot.winner = winners[randomInt(winners.length)];
+    if (r.view.game === "animal-football" && ballot.winner === "random") ballot.winner = stadiums[randomInt(stadiums.length)].id;
+    ballot.until = Date.now() + 1200;
+    if (r.view.game === "sumo") r.view.map = maps.find((map) => map === ballot.winner)!;
+    else if (r.view.game === "animal-football") r.view.football!.stadium = ballot.winner;
+    else r.view.kartMap = ballot.winner;
+    announce(r);
+  }
   function endRound(r: Room) {
     const w = r.world!,
       v = r.view;
+    if(w.football) v.footballResult={score:w.football.score,players:w.football.players,elapsed:w.football.elapsed};
+    if (w.zombie) {
+      const z = w.zombie;
+      const awards: [string, (p: World["players"][number]) => number][] = [
+        ["Zombie Slayer", p => p.score], ["Guardian Angel", p => z.party[p.id].saves],
+        ["Team Doctor", p => Math.round(z.party[p.id].healed)], ["Heavy Hitter", p => Math.round(z.party[p.id].damage)],
+        ["Survivor", p => -p.ko], ["MVP", p => Math.round(p.score * 10 + z.party[p.id].saves * 60 + z.party[p.id].healed / 3 + z.party[p.id].damage / 10)],
+      ];
+      v.zombieResult = { outcome: z.outcome ?? "defeat", map: z.map, wave: z.wave, kills: z.kills, awards: awards.map(([title, metric]) => {
+        const best = w.players.reduce((a,b) => metric(a) >= metric(b) ? a : b);
+        return { title, id: best.id, value: title === "Survivor" ? -metric(best) : metric(best) };
+      }) };
+    }
+    if (w.kart) v.kartResult = { at: w.t, cars: Object.values(w.kart.cars).sort((a,b)=>a.rank-b.rank) };
+    if (w.tag) {
+      const order = [...w.players].sort((a, b) => Number(b.alive) - Number(a.alive) || b.outAt - a.outAt).map((p) => p.id);
+      v.tagResult = { winner: order[0], order, passes: w.tag.passes };
+    }
     const eligible = w.players.filter((p) => !w.territory?.stats[p.id].dnf);
     const ranking = award(eligible.map((p) => games[v.game].rank(p, w)));
     const values = w.players.map((p) => games[v.game].rank(p, w)),
@@ -264,7 +363,7 @@ export function createArena(
         .min(1)
         .max(10)
         .refine((v) => [1, 3, 5, 10].includes(v.length)),
-      map: z.enum(maps),
+      map: z.enum(maps).optional(),
       rounds: z.number().int().min(1).max(5),
       colorSeconds: z
         .number()
@@ -296,6 +395,12 @@ export function createArena(
       x: z.number().min(-1).max(1),
       y: z.number().min(-1).max(1),
       action: z.boolean(),
+      shoot: z.boolean().optional(),
+      cancelShot: z.boolean().optional(),
+      sprint: z.boolean().optional(),
+      gas: z.boolean().optional(),
+      brake: z.boolean().optional(),
+      drift: z.boolean().optional(),
       seq: z
         .number()
         .int()
@@ -371,11 +476,12 @@ export function createArena(
         )
           return problem(s, "Ghế đã hết hạn. Hãy vào lại phòng.");
         if (!member) {
+          const maxSeats = r.view.phase === "TUTORIAL" ? configuredCapacity(r.view) : roomCapacity;
           if (
-            !["LOBBY", "GAME_SELECTION"].includes(r.view.phase) ||
-            r.members.length >= 10
+            !["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(r.view.phase) ||
+            r.members.length >= maxSeats
           )
-            return problem(s, "Phòng đang chơi hoặc đã đủ 10 người.");
+            return problem(s, "Phòng đang chơi hoặc đã đủ 12 người.");
           if (
             r.members.some((m) => m.name.toLowerCase() === h.name.toLowerCase())
           )
@@ -398,11 +504,20 @@ export function createArena(
           };
           r.members.push(member);
         }
+        member.detach?.();
         member.socket = s.id;
         member.online = true;
         member.away = 0;
         member.input = neutral();
         member.held = false;
+        member.ping = member.pingAt = undefined;
+        const code = r.view.code;
+        member.detach = (message) => {
+          s.leave(code);
+          room = member = undefined;
+          sequence = -1;
+          if (message) s.emit("roomLeft", message);
+        };
       }
       room = r;
       s.join(r.view.code);
@@ -438,23 +553,79 @@ export function createArena(
     s.on("pingTime", (ack: unknown) => {
       if (typeof ack === "function") ack();
     });
+    s.on("reportPing", (ping) => {
+      if (!room || member?.socket !== s.id || typeof ping !== "number" ||
+          !Number.isInteger(ping) || ping < 0 || ping > 2000) return;
+      const now = Date.now();
+      if (now - (member.pingAt ?? 0) < 1000) return;
+      member.pingAt = now;
+      if (member.ping === ping) return;
+      member.ping = ping;
+      room.pingChanged = true;
+    });
+    s.on("leaveRoom", () => {
+      if (!room || member?.socket !== s.id || !isPartyWaiting(room.view.phase)) return;
+      removePlayer(room, member, "Bạn đã rời phòng.");
+    });
     s.on("ready", (v) => {
       if (
         room &&
         member?.socket === s.id &&
         typeof v === "boolean" &&
-        ["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(room.view.phase)
+        ["LOBBY", "GAME_SELECTION", "TUTORIAL", "FOOTBALL_TEAMS"].includes(room.view.phase)
       ) {
         member.ready = v;
         announce(room);
       }
+    });
+    s.on("footballTeam", (team) => {
+      if (!room || !member || !member.online || member.socket !== s.id || room.view.phase !== "FOOTBALL_TEAMS" || (team !== 0 && team !== 1)) return;
+      room.view.football!.teams[member.id] = team;
+      member.ready = false;
+      announce(room);
+    });
+    s.on("mapVote", (raw) => {
+      if (!room || !member || member.socket !== s.id || !member.online || room.view.phase !== "MAP_VOTE") return;
+      const ballot = room.view.mapVote;
+      if (!ballot || ballot.winner || Date.now() >= ballot.until || typeof raw !== "string" ||
+          !ballot.options.includes(raw)) return;
+      if (ballot.votes[member.id] === raw) return;
+      ballot.votes[member.id] = raw;
+      announce(room);
+    });
+    s.on("zombieChoice", (raw) => {
+      if (!room?.world?.zombie || room.view.phase !== "PLAYING" || room.view.paused || !member?.online || member.socket !== s.id) return;
+      const packet = z.object({ stage: z.string().max(12), choice: z.number().int().min(0).max(13) }).safeParse(raw);
+      if (packet.success && packet.data.stage === room.world.zombie.stage) zombieChoice(room.world, member.id, packet.data.choice);
+    });
+    s.on("zombieAdvance", (value) => {
+      if (!room?.world?.zombie || room.hostSocket !== s.id || room.view.phase !== "PLAYING" || room.view.paused) return;
+      if (value !== undefined && value !== null && typeof value !== "number") return;
+      zombieAdvance(room.world, typeof value === "number" ? value : undefined);
+    });
+    s.on("zombieReplay", (changeMap) => {
+      const r = room;
+      if (!r?.world?.zombie || r.hostSocket !== s.id || r.view.phase !== "FINAL_RESULT" || r.view.queue.length !== 1 || typeof changeMap !== "boolean") return;
+      if (r.members.filter(member => member.online).length < 2) return problem(s, "Cần ít nhất 2 người online để tái đấu.");
+      const previous = r.world.zombie;
+      Object.assign(r.view, { round: 1, leg: 0, match: {}, points: {}, roundScore: {} });
+      fresh(r);
+      const next = r.world.zombie!;
+      if (!changeMap) {
+        next.map = previous.map;
+        next.difficulty = previous.difficulty;
+        next.stage = "weapons";
+        next.until = 15;
+        for (const id of Object.keys(next.party).map(Number)) next.party[id].weapon = previous.party[id]?.weapon ?? 0;
+      }
+      announce(r);
     });
     s.on("input", (raw) => {
       if (
         !room ||
         !member ||
         member.socket !== s.id ||
-        room.view.phase !== "PLAYING" ||
+        (room.view.phase !== "PLAYING" && !(room.view.phase === "COUNTDOWN" && room.world?.kart)) ||
         room.view.paused
       )
         return;
@@ -468,10 +639,21 @@ export function createArena(
         sequence = v.data.seq;
       }
       member.edges.push(now);
+      if (room.view.phase === "COUNTDOWN") {
+        const car = room.world!.kart!.cars[member.id];
+        if (room.world!.t === 0 && car && car.rocket === undefined && v.data.gas && !member.input.gas)
+          car.rocket = room.countdown <= 0.68 ? 1 : -1;
+        member.input = { ...v.data, action: false };
+        member.seen = now;
+        return;
+      }
       member.seen = now;
       const pressed = v.data.action && !member.held;
       member.held = v.data.action;
-      member.input = { ...v.data, action: member.input.action || pressed };
+      const footballer=room.world?.football?.players[member.id];
+      const quickShot=!!footballer&&!footballer.held&&!!member.input.shoot&&!v.data.shoot&&!v.data.cancelShot;
+      const cancelShot=!!footballer&&(member.input.cancelShot||v.data.cancelShot);
+      member.input = { ...v.data, action: member.input.action || pressed, cancelShot, quickShot: !cancelShot && (member.input.quickShot || quickShot) };
     });
     s.on("command", (raw, payload) => {
       const r = room;
@@ -491,16 +673,30 @@ export function createArena(
           "rematch",
           "addBot",
           "removeBot",
+          "kickPlayer",
+          "kartChangeMap",
+          "kartRematch",
+          "footballShuffle",
+          "footballAssign",
+          "footballVote",
+          "footballMode",
+          "footballReplay",
+          "footballPlay",
+          "finishMapVote",
         ])
         .safeParse(raw);
       if (!cmd.success) return;
       switch (cmd.data) {
+        case "finishMapVote":
+          if (v.phase !== "MAP_VOTE" || !v.mapVote || v.mapVote.winner) return;
+          revealVote(r, v.mapVote);
+          return;
         case "addBot": {
           if (!["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(v.phase))
             return;
           if (v.phase === "TUTORIAL" && !v.cardSettings && !v.queue.every(supportsBots))
-            return problem(s, "Bot hiện chơi được Sumo Battle và Color Rush.");
-          const maxSeats = v.cardSettings ? cardCatalog[v.cardSettings.game].max : 10;
+            return problem(s, "Game này chưa hỗ trợ bot.");
+          const maxSeats = v.phase === "TUTORIAL" ? configuredCapacity(v) : roomCapacity;
           if (r.members.length >= maxSeats)
             return problem(s, `Phòng đã đủ ${maxSeats} người.`);
           let id = 0;
@@ -535,6 +731,12 @@ export function createArena(
             return;
           r.members = r.members.filter((m) => !(m.bot && m.id === payload));
           break;
+        case "kickPlayer": {
+          if (!isPartyWaiting(v.phase)) return;
+          const player = r.members.find((m) => !m.bot && m.id === payload);
+          if (player) removePlayer(r, player, "Chủ phòng đã mời bạn ra khỏi phòng.");
+          return;
+        }
         case "select":
           if (v.phase !== "LOBBY") return;
           v.phase = "GAME_SELECTION";
@@ -543,6 +745,8 @@ export function createArena(
           if (v.phase !== "GAME_SELECTION") return;
           const c = config.safeParse(payload);
           if (!c.success) return problem(s, "Cấu hình không hợp lệ.");
+          if (c.data.queue.some((id) => r.members.length > games[id].max))
+            return problem(s, "Phòng vượt số ghế của một trò đã chọn.");
           Object.assign(v, c.data, {
             game: c.data.queue[0],
             phase: "TUTORIAL",
@@ -570,8 +774,56 @@ export function createArena(
             r.members.length < 2 ||
             !r.members.every((m) => m.online && m.ready)
           )
-            return problem(s, "Cần 2–10 người online và tất cả đã sẵn sàng.");
+            return problem(s, "Cần ít nhất 2 người online và tất cả đã sẵn sàng.");
           if (v.cardSettings) startCards(r);
+          else if (v.game === "animal-football") {
+            const randomized = r.members.map(m=>m.id).sort((a,b)=>a-b);
+            for(let i=randomized.length-1;i>0;i--){const j=randomInt(i+1);[randomized[i],randomized[j]]=[randomized[j],randomized[i]];}
+            v.football={teams:balancedTeams(randomized),mode:"classic",replay:true};
+            v.phase="FOOTBALL_TEAMS";
+          }
+          else if (v.game === "animal-kart" || v.game === "sumo") startVote(r);
+          else fresh(r);
+          break;
+        case "footballShuffle": {
+          if(v.phase!=="FOOTBALL_TEAMS" && !(v.phase==="FINAL_RESULT"&&v.game==="animal-football"&&v.queue.length===1))return;
+          const ids=r.members.map(m=>m.id);
+          for(let i=ids.length-1;i>0;i--){const j=randomInt(i+1);[ids[i],ids[j]]=[ids[j],ids[i]];}
+          v.football!.teams=balancedTeams(ids);
+          if(v.phase==="FINAL_RESULT"){Object.assign(v,{round:1,match:{},points:{},roundScore:{}});v.phase="FOOTBALL_TEAMS";}
+          break;
+        }
+        case "footballAssign":
+          if(v.phase!=="FOOTBALL_TEAMS"||typeof payload!=="number"||!r.members.some(m=>m.id===payload))return;
+          v.football!.teams[payload]=v.football!.teams[payload]===0?1:0;
+          break;
+        case "footballVote": {
+          if(v.phase==="FINAL_RESULT"&&v.game==="animal-football"&&v.queue.length===1){
+            Object.assign(v,{round:1,match:{},points:{},roundScore:{}});startVote(r);break;
+          }
+          if(v.phase!=="FOOTBALL_TEAMS")return;
+          if(r.members.some(m=>!m.ready||!m.online))return problem(s,"Chờ các cầu thủ xác nhận sẵn sàng.");
+          const blue=Object.values(v.football!.teams).filter(t=>t===0).length;
+          if(Math.abs(blue*2-r.members.length)>1)return problem(s,"Chia hai đội chênh nhau tối đa một người.");
+          startVote(r);break;
+        }
+        case "footballMode":
+          if(v.phase!=="FOOTBALL_MODE"||!["classic","five","golden","chaos"].includes(String(payload)))return;
+          v.football!.mode=payload as FootballMode;break;
+        case "footballReplay":
+          if(v.phase!=="FOOTBALL_MODE"||typeof payload!=="boolean")return;
+          v.football!.replay=payload;break;
+        case "footballPlay":
+          if(v.phase==="FOOTBALL_MODE"){v.phase="FOOTBALL_LINEUP";r.lineupAt=Date.now()+2300;}
+          else if(v.phase==="FINAL_RESULT"&&v.game==="animal-football"&&v.queue.length===1){
+            Object.assign(v,{round:1,match:{},points:{},roundScore:{}});fresh(r);
+          } else return;
+          break;
+        case "kartChangeMap":
+        case "kartRematch":
+          if (v.phase !== "FINAL_RESULT" || v.game !== "animal-kart" || v.queue.length !== 1) return;
+          Object.assign(v, { round: 1, leg: 0, match: {}, points: {}, roundScore: {} });
+          if (cmd.data === "kartChangeMap") startVote(r);
           else fresh(r);
           break;
         case "restart":
@@ -583,10 +835,8 @@ export function createArena(
           if (v.cardSettings) return;
           if (v.phase !== "PLAYING") return;
           v.paused = true;
-          for (const m of r.members) {
-            m.input = neutral();
-            m.held = false;
-          }
+          resetControls(r);
+          if (r.world) snapshot(r, true);
           break;
         case "resume":
           if (!v.paused) return;
@@ -646,6 +896,7 @@ export function createArena(
     s.on("disconnect", () => {
       if (!room) return;
       if (member?.socket === s.id) {
+        member.detach = undefined;
         member.online = false;
         member.away = Date.now();
         member.input = neutral();
@@ -658,7 +909,10 @@ export function createArena(
       }
       if (room.hostSocket === s.id) {
         room.hostSocket = "";
-        if (room.view.phase === "PLAYING" && !room.view.cardSettings) room.view.paused = true;
+        if (room.view.phase === "PLAYING" && !room.view.cardSettings) {
+          room.view.paused = true;
+          resetControls(room);
+        }
       }
       room.idle = Date.now();
       announce(room);
@@ -709,6 +963,7 @@ export function createArena(
               }
             announce(r);
           }
+          if (r.pingChanged && isPartyWaiting(v.phase)) announce(r);
         }
         if (v.cardSettings) {
           if (r.cards && step % 6 === 0) {
@@ -726,6 +981,23 @@ export function createArena(
               }
             }
           }
+          continue;
+        }
+        if (v.phase === "MAP_VOTE") {
+          const ballot = v.mapVote;
+          if (ballot && Date.now() >= ballot.until) {
+            if (!ballot.winner) revealVote(r, ballot);
+            else {
+              v.mapVote = undefined;
+              if(v.game==="animal-football") v.phase="FOOTBALL_MODE";
+              else fresh(r);
+              announce(r);
+            }
+          }
+          continue;
+        }
+        if(v.phase==="FOOTBALL_LINEUP"){
+          if(Date.now()>=(r.lineupAt??0)){fresh(r);announce(r);}
           continue;
         }
         if (r.world?.territory && ["PLAYING", "COUNTDOWN"].includes(v.phase)) {
@@ -778,11 +1050,15 @@ export function createArena(
                   )
                 : m.online && now - m.seen < 500
                   ? m.input
-                  : neutral(),
+                  : world.football ? { ...neutral(), cancelShot: true } : neutral(),
             ]),
           );
           tick(r.world, games[v.game], inputs);
-          for (const m of r.members) m.input.action = false;
+          for (const m of r.members) {
+            m.input.action = false;
+            m.input.quickShot = false;
+            m.input.cancelShot = false;
+          }
           if (step % 2 === 0 || r.world.done) {
             snapshot(r);
             const current = r.world.territory ? ranks(r.world) : undefined;
@@ -790,6 +1066,7 @@ export function createArena(
               const m = r.members.find((m) => m.id === p.id);
               if (m?.online && !m.bot)
                 io.to(m.socket).volatile.emit("hud", {
+                  roundKey: r.world.roundKey,
                   cool: p.cool,
                   alive: p.alive,
                   item: p.shield
@@ -800,6 +1077,22 @@ export function createArena(
                         ? "Tăng tốc"
                         : "",
                   t: r.world.t,
+                  ...(r.world.football ? {football:footballHud(r.world,p.id)} : {}),
+                  ...(r.world.zombie ? {
+                    zombie: {
+                      state: r.world.zombie.party[p.id], stage: r.world.zombie.stage,
+                      wave: r.world.zombie.wave, map: r.world.zombie.map, vote: r.world.zombie.votes[p.id],
+                      remaining: Math.max(0, Math.ceil(r.world.zombie.until - r.world.t)),
+                      nearby: r.world.players.some(ally => !ally.alive && r.world!.zombie!.party[ally.id].down > r.world!.t && Math.hypot(ally.x-p.x, ally.y-p.y) < 75),
+                    },
+                  } : {}),
+                  ...(r.world.kart ? {
+                    kart: { ...r.world.kart.cars[p.id], finalLap: r.world.kart.finalLap },
+                  } : {}),
+                  ...(r.world.tag ? {
+                    carrying: r.world.holder === p.id,
+                    remaining: r.world.holder < 0 ? 0 : Math.max(0, Math.ceil(r.world.tag.expires - r.world.t)),
+                  } : {}),
                   ...(v.game === "sumo"
                     ? { score: v.match[p.id] ?? 0, impact: p.hit }
                     : {}),
@@ -835,6 +1128,10 @@ export function createArena(
               };
               v.phase = "TIME_UP";
               r.endAt = Date.now() + colorRules.endHold * 1000;
+              announce(r);
+            } else if (r.world.tag) {
+              v.phase = "TIME_UP";
+              r.endAt = Date.now() + 1250;
               announce(r);
             } else if (v.game === "sumo") {
               v.phase = "TIME_UP";

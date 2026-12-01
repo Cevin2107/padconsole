@@ -51,6 +51,25 @@ function note(
 export function effect(f = 310) {
   note(f, 0.16, prefs.sfx, "triangle");
 }
+export function motorAudio() {
+  const audio = ctx;
+  if (!audio || audio.state !== "running") return;
+  const motor = audio.createOscillator(), volume = audio.createGain(), filter = audio.createBiquadFilter();
+  motor.type = "sawtooth";
+  motor.frequency.value = 38;
+  filter.type = "lowpass";
+  filter.frequency.value = 145;
+  volume.gain.value = 0;
+  motor.connect(filter); filter.connect(volume); volume.connect(audio.destination);
+  motor.start();
+  return {
+    set(speed: number) {
+      motor.frequency.setTargetAtTime(38 + speed * .14, audio.currentTime, .09);
+      volume.gain.setTargetAtTime(Math.min(1, speed / 120) * prefs.sfx * prefs.master * .035, audio.currentTime, .13);
+    },
+    stop() { motor.stop(); motor.disconnect(); filter.disconnect(); volume.disconnect(); },
+  };
+}
 export function music(urgent = false, island = false) {
   let i = 0;
   const sequence = island

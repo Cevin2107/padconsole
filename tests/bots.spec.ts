@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { roomCapacity } from "../packages/shared/model";
+import { games, playableGameIds } from "../packages/shared/registry";
 import { io } from "socket.io-client";
 
 test("host adds one bot per click, removes bots, and starts Color Rush", async ({
@@ -15,12 +17,12 @@ test("host adds one bot per click, removes bots, and starts Color Rush", async (
   });
   await page.goto("/");
   const add = page.getByRole("button", { name: "Thêm bot" });
-  for (let i = 1; i <= 10; i++) {
+  for (let i = 1; i <= roomCapacity; i++) {
     await add.click();
     await expect(page.locator(".chip")).toHaveCount(i);
   }
   await expect(add).toBeDisabled();
-  for (let i = 10; i > 1; i--)
+  for (let i = roomCapacity; i > 1; i--)
     await page
       .getByRole("button", { name: "Bỏ Bot " + i, exact: true })
       .click();
@@ -34,7 +36,10 @@ test("host adds one bot per click, removes bots, and starts Color Rush", async (
   await page.getByRole("button", { name: "Bỏ Bot 2", exact: true }).click();
   await expect(page.locator(".chip")).toHaveCount(1);
   await expect(page.getByRole("button", { name: /Sumo Battle/ })).toBeVisible();
-  await expect(page.locator(".game")).toHaveCount(2);
+  for (const id of playableGameIds)
+    await expect(
+      page.getByRole("button", { name: new RegExp(games[id].title) }),
+    ).toBeVisible();
   await page.getByRole("button", { name: /Color Rush/ }).click();
   await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
   await expect(page.getByRole("button", { name: "Bắt đầu" })).toBeDisabled();
@@ -78,6 +83,7 @@ test("Sumo supports one human with a bot and scores the surviving bot", async ({
     await page.getByLabel("Số hiệp mỗi trận").selectOption("1");
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu" }).click();
+    await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
     await expect(page.locator(".sumo-flag")).toHaveCount(2);
     const timer = setInterval(
       () => player.emit("input", { x: 1, y: 0, action: false }),

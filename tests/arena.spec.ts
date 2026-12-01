@@ -75,7 +75,8 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await page.getByLabel("Số hiệp mỗi trận").selectOption("1");
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu" }).click();
-    await expect(phones[1].locator(".stick")).toBeVisible();
+    await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
+    await expect(phones[1].locator(".stick")).toBeVisible({ timeout: 12000 });
     await phones[1].setViewportSize({ width: 390, height: 844 });
     await expect(
       phones[1].getByRole("heading", { name: "Xoay ngang điện thoại" }),
@@ -83,7 +84,7 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await expect
       .poll(() => phones[0].evaluate(() => Boolean(document.fullscreenElement)))
       .toBe(true);
-    await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 12000 });
+    await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 18000 });
     await expect(page.locator("canvas")).toBeVisible();
     await expect(page.locator(".sumo-flag")).toHaveCount(10);
     await expect(page.getByText("GO!", { exact: true })).toHaveCount(0);
@@ -94,6 +95,7 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await phones[0].getByRole("button", { name: /DASH/ }).tap();
     await expect(phones[0].locator(".dash small")).toHaveText(/^[0-9.]+ s$/);
     await page.getByRole("button", { name: "Tạm dừng" }).click();
+    await expect(page.getByRole("button", { name: "Tiếp tục" })).toBeVisible();
     const clock = await page.locator(".sumo-clock span").innerText();
     await page.waitForTimeout(1100);
     expect(await page.locator(".sumo-clock span").innerText()).toBe(clock);
@@ -103,7 +105,7 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await phones[0]
       .getByRole("button", { name: "Bật toàn màn hình", exact: true })
       .tap();
-    await expect(phones[0].locator(".stick")).toBeVisible();
+    await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 12000 });
     const pad = phones[0].locator(".stick"),
       ring = pad.locator(".stick-ring"),
       box = (await pad.boundingBox())!,

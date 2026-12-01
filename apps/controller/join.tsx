@@ -25,10 +25,12 @@ export function JoinRoom({
   hint,
   online,
   error,
+  exitNotice,
 }: {
   hint: string;
   online: boolean;
   error: string;
+  exitNotice: string;
 }) {
   const [code, setCode] = useState(() => normalizeCode(hint));
   const [name, setName] = useState(
@@ -196,6 +198,7 @@ export function JoinRoom({
           </>
         )}
       </form>
+      {exitNotice && <p role="status" className="room-exit-notice">{exitNotice}</p>}
       {error && (
         <p role="alert" className="error">
           {error}

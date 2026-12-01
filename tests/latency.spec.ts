@@ -60,6 +60,8 @@ test("measure ten-seat input to interpolated host render on loopback", async ({
       await page.getByRole("button", { name: /Color Rush/ }).click();
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu" }).click();
+    if (process.env.ARENA_BENCH_COLOR !== "1")
+      await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
     await page.waitForTimeout(4700);
     let i = 0;
     timer = setInterval(() => {

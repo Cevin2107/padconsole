@@ -1,9 +1,13 @@
+import { useControllerInput } from "../../packages/shared/controller-input";
+import { gameTutorial } from "../../packages/shared/game-tutorial";
 import React, { useEffect, useRef, useState } from "react";
+import { ZombiePhone } from "../../games/zombie-survival/ui";
+import type { ZombieHud } from "../../games/zombie-survival";
 import { LandscapeController } from "./landscape";
 import { createRoot } from "react-dom/client";
-import { useRoom, socket } from "../../packages/shared/client";
+import { useRoom, socket, nextInputSequence } from "../../packages/shared/client";
 import { games } from "../../packages/shared/registry";
-import { colors, neutral, type Input } from "../../packages/shared/model";
+import { colors, isPartyWaiting, neutral, type Input } from "../../packages/shared/model";
 import "../../packages/shared/style.css";
 import { Avatar, Connection, ModeSwitch } from "../../packages/shared/chrome";
 import "../../packages/shared/entry.css";
@@ -20,9 +24,15 @@ import {
   sumoRules,
 } from "../../games/sumo-battle/config";
 import { Wrestler } from "../../games/sumo-battle/ui";
+import { tagRules } from "../../games/bomb-tag";
+import { KartPad } from "../../games/animal-kart/ui";
+import { FootballPad, FootballTeamPad } from "../../games/animal-football/ui";
+import type { FootballHud } from "../../games/animal-football";
+import { MapVote } from "../../packages/shared/map-vote";
+import type { KartHud } from "../../games/animal-kart";
+import "../../games/bomb-tag/style.css";
 import { CardPhone } from "../../packages/cards/ui";
 import { cardCatalog } from "../../packages/cards/catalog";
-let inputSequence = 0;
 function Pad({
   action,
   cool,
@@ -30,6 +40,7 @@ function Pad({
   layout,
   territory,
   sumo,
+  tag,
 }: {
   action: string;
   cool: number;
@@ -37,6 +48,7 @@ function Pad({
   layout?: "dpad" | "steer";
   territory?: boolean;
   sumo?: boolean;
+  tag?: boolean;
 }) {
   const input = useRef<Input>(neutral()),
     stick = useRef<{ id: number; x: number; y: number } | null>(null),
@@ -47,7 +59,7 @@ function Pad({
     fingers = useRef(new Map<number, [number, number]>());
   const send = () => {
     if (socket.connected) {
-      socket.volatile.emit("input", { ...input.current, seq: ++inputSequence });
+      socket.volatile.emit("input", { ...input.current, seq: nextInputSequence() });
       last.current = performance.now();
     }
   };
@@ -64,19 +76,9 @@ function Pad({
     setOrigin(null);
     send();
   }
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (performance.now() - last.current >= 48) send();
-    }, 50);
-    window.addEventListener("blur", reset);
-    document.addEventListener("visibilitychange", reset);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("blur", reset);
-      document.removeEventListener("visibilitychange", reset);
-      reset();
-    };
-  }, []);
+  useControllerInput(() => {
+    if (performance.now() - last.current >= 48) send();
+  }, reset);
   function point(e: React.PointerEvent<HTMLDivElement>) {
     const start = stick.current;
     if (start?.id !== e.pointerId) return;
@@ -186,14 +188,14 @@ function Pad({
         <button
           className="dash"
           style={
-            territory || sumo
+            territory || sumo || tag
               ? ({
                   "--dash-progress":
                     Math.max(
                       0,
                       1 -
                         cool /
-                          (sumo
+                          (tag ? tagRules.cooldown : sumo
                             ? sumoRules.dashCooldown
                             : colorRules.dashCooldown),
                     ) *
@@ -203,7 +205,7 @@ function Pad({
               : undefined
           }
           onPointerDown={(e) => {
-            if (button.current !== -1) return;
+            if (button.current !== -1 || (tag && cool > 0.001)) return;
             button.current = e.pointerId;
             e.currentTarget.setPointerCapture(e.pointerId);
             input.current.action = true;
@@ -224,8 +226,9 @@ function Pad({
   );
 }
 function App() {
-  const { room: r, id, online, ms, hint, error, hand } = useRoom("player");
-  const [hud, setHud] = useState<{
+  const { room: r, id, online, ms, hint, error, exitNotice, hand } = useRoom("player");
+  const [packet, setHud] = useState<{
+    roundKey?: number;
     alive: boolean;
     cool: number;
     item: string;
@@ -235,6 +238,11 @@ function App() {
     total?: number;
     remaining?: number;
     impact?: number;
+    carrying?: boolean;
+    kart?: KartHud;
+    football?: FootballHud;
+    zombie?: ZombieHud;
+    t?: number;
   }>({ alive: true, cool: 0, item: "" });
   useEffect(() => {
     socket.on("hud", setHud);
@@ -242,25 +250,40 @@ function App() {
       socket.off("hud", setHud);
     };
   }, []);
+  const hud = packet.roundKey === r?.roundKey ? packet : { alive: true, cool: 0, item: "" };
   const lastImpact = useRef(-1);
+  useEffect(() => {
+    if (r?.game === "bomb-tag" && hud.carrying && r.phase === "PLAYING") navigator.vibrate?.(45);
+  }, [hud.carrying, r?.game, r?.phase]);
   useEffect(() => {
     const hit = hud.impact ?? -1;
     if (r?.game === "sumo" && hit >= 0 && hit !== lastImpact.current)
       navigator.vibrate?.(32);
     lastImpact.current = hit;
   }, [hud.impact, r?.game]);
-  if (!r) return <JoinRoom hint={hint} online={online} error={error} />;
+  if (!r) return <JoinRoom hint={hint} online={online} error={error} exitNotice={exitNotice} />;
   const me = r.seats.find((p) => p.id === id);
   if (!me) return <main>Đang nhận ghế…</main>;
+  if (r.phase === "FOOTBALL_TEAMS") return <main className="phone"><FootballTeamPad room={r} id={id} /></main>;
+  if (r.phase === "FOOTBALL_MODE" || r.phase === "FOOTBALL_LINEUP") return <main className="phone waiting-phone"><section className="brief phone-state"><h1>{r.phase === "FOOTBALL_MODE" ? "Chủ phòng đang chọn chế độ" : "Đội hình đã sẵn sàng"}</h1><p>Animal Football · Phòng {r.code}</p></section></main>;
+  if (r.phase === "MAP_VOTE") return <main className="phone map-vote-phone"><MapVote room={r} player={id} online={online} /></main>;
   if (r.cardSettings && ["COUNTDOWN", "PLAYING", "ROUND_RESULT", "FINAL_RESULT"].includes(r.phase))
     return <CardPhone room={r} hand={hand} id={id} online={online} />;
-  const playing = r.phase === "PLAYING" && !r.paused && online && hud.alive;
+  if (r.game === "zombie" && ["COUNTDOWN","PLAYING","TIME_UP","ROUND_RESULT","FINAL_RESULT"].includes(r.phase))
+    return <LandscapeController preparing={false} playing={online && !r.paused && r.phase === "PLAYING" && hud.zombie?.stage === "battle" && hud.zombie.state.hp > 0}><ZombiePhone room={r} me={me} hud={hud.zombie} time={hud.t ?? 0} cool={hud.cool} online={online} /></LandscapeController>;
+  const kart = r.game === "animal-kart";
+  const football = r.game === "animal-football";
+  const driving = kart && online && !r.paused && (r.phase === "COUNTDOWN" || r.phase === "PLAYING");
+  const playing = driving || (r.phase === "PLAYING" && !r.paused && online && hud.alive);
   const territory = r.game === "color";
   const sumo = r.game === "sumo";
-  const ready = ["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(r.phase);
+  const tag = r.game === "bomb-tag";
+  const ready = isPartyWaiting(r.phase);
+  const tutorial = gameTutorial(r);
   return (
     <main
       className={"phone " + (playing ? "active-phone" : "waiting-phone")}
+      data-tag-carrying={tag && playing && hud.carrying}
       style={
         {
           "--seat-color": territory
@@ -297,9 +320,13 @@ function App() {
         }
         playing={playing}
       >
-        {playing ? (
+        {football && playing ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : playing ? (
           <>
             <div className="playing-caption">{games[r.game].title}</div>
+            {tag && <div className="tag-pad-status" data-carrying={hud.carrying}>
+              {hud.carrying ? "BẠN ĐANG GIỮ BOM!" : hud.remaining ? "Né người đang giữ bom" : "Chuẩn bị vòng tiếp theo"}
+              {!!hud.remaining && " · " + hud.remaining + " giây"}
+            </div>}
             {sumo && (
               <div className="paint-pad-stats">
                 <b>{hud.score ?? 0} điểm</b>
@@ -328,6 +355,7 @@ function App() {
               item={hud.item}
               territory={territory}
               sumo={sumo}
+              tag={tag}
             />
           </>
         ) : (
@@ -336,7 +364,8 @@ function App() {
               <Avatar id={me.avatar ?? id} />
             </div>
             <h1>
-              {!online
+              {tag && r.tagResult?.winner === id && r.phase.endsWith("RESULT") ? "🎉 Bạn chiến thắng!" :
+              tag && r.phase === "PLAYING" && !hud.alive && online ? "Bạn đã bị loại · Xem tiếp trên TV" : !online
                 ? "Đang kết nối lại"
                 : r.paused
                   ? "Tạm dừng"
@@ -356,9 +385,10 @@ function App() {
             </h1>
             <p>
               {r.phase === "TUTORIAL"
-                ? r.cardSettings ? cardCatalog[r.cardSettings.game].hint : games[r.game].description
+                ? r.cardSettings ? cardCatalog[r.cardSettings.game].hint : tutorial?.goal ?? games[r.game].description
                 : "Ghế " + (id + 1) + " · Phòng " + r.code}
             </p>
+            {r.phase === "TUTORIAL" && !r.cardSettings && tutorial && <><ul className="game-control-guide">{tutorial.controls.map(control => <li key={control}>{control}</li>)}</ul>{tutorial.setup && <p>{tutorial.setup}</p>}</>}
             {ready && online && (
               <button
                 className={(me.ready ? "secondary" : "primary") + " wide"}
@@ -369,6 +399,15 @@ function App() {
               </button>
             )}
             {ready && me.ready && <small>Đang chờ chủ phòng bắt đầu.</small>}
+            {ready && (
+              <button
+                className="secondary compact leave-party"
+                disabled={!online}
+                onClick={() => socket.emit("leaveRoom")}
+              >
+                Rời phòng
+              </button>
+            )}
           </section>
         )}
       </LandscapeController>

@@ -1,5 +1,10 @@
 import type { Territory, TerritoryResult } from "../../games/color-rush/types";
 import type { CardSettings, PublicCards } from "../cards/protocol";
+import type { TagState } from "../../games/bomb-tag";
+import type { Car, KartState } from "../../games/animal-kart";
+import type { FootballSetup, FootballState } from "../../games/animal-football";
+import type { ZombieState } from "../../games/zombie-survival";
+export const roomCapacity = 12;
 export const animals = [
   "1f43b",
   "1f42f",
@@ -23,11 +28,16 @@ export const colors = [
   "#d6ae87",
   "#f4f19b",
   "#9daeff",
+  "#f58edd",
+  "#a1e5ff",
 ];
 export const maps = ["Đảo nổi", "Sông băng", "Miệng núi lửa"] as const;
 export type MapName = (typeof maps)[number];
 export type GameId =
   | "sumo"
+  | "bomb-tag"
+  | "animal-kart"
+  | "animal-football"
   | "crown"
   | "treasure"
   | "bomb"
@@ -40,8 +50,9 @@ export type GameId =
   | "zombie"
   | "dodge";
 export const supportsBots = (game: GameId) =>
-  game === "color" || game === "sumo";
+  game === "color" || game === "sumo" || game === "bomb-tag" || game === "animal-kart" || game === "animal-football";
 export interface Seat {
+  ping?: number;
   avatar?: number;
   bot?: boolean;
   id: number;
@@ -50,6 +61,13 @@ export interface Seat {
   online: boolean;
 }
 export interface Input {
+  quickShot?: boolean;
+  cancelShot?: boolean;
+  shoot?: boolean;
+  sprint?: boolean;
+  gas?: boolean;
+  brake?: boolean;
+  drift?: boolean;
   x: number;
   y: number;
   action: boolean;
@@ -93,6 +111,10 @@ export interface Entity {
   r: number;
 }
 export interface World {
+  football?: FootballState;
+  zombie?: ZombieState;
+  kart?: KartState;
+  tag?: TagState;
   territory?: Territory;
   roundKey?: number;
   t: number;
@@ -129,12 +151,26 @@ export type Phase =
   | "LOBBY"
   | "GAME_SELECTION"
   | "TUTORIAL"
+  | "MAP_VOTE"
+  | "FOOTBALL_TEAMS"
+  | "FOOTBALL_MODE"
+  | "FOOTBALL_LINEUP"
   | "COUNTDOWN"
   | "PLAYING"
   | "TIME_UP"
   | "ROUND_RESULT"
   | "FINAL_RESULT";
+export const isPartyWaiting = (phase: Phase) =>
+  phase === "LOBBY" || phase === "GAME_SELECTION" || phase === "TUTORIAL";
 export interface RoomView {
+  roundKey?: number;
+  football?: FootballSetup;
+  footballResult?: Pick<FootballState,"score"|"players"|"elapsed">;
+  zombieResult?: { outcome: "victory" | "defeat"; map: number; wave: number; kills: number; awards: { title: string; id: number; value: number }[] };
+  kartMap?: string;
+  mapVote?: { until: number; options: string[]; votes: Record<number, string>; winner?: string };
+  kartResult?: { at: number; cars: Car[] };
+  tagResult?: { winner: number; order: number[]; passes: Record<number, number> };
   cardSettings?: CardSettings;
   cards?: PublicCards;
   sumoResult?: Record<number, { knockouts: number; survived: number }>;

@@ -1,5 +1,8 @@
 import type { Body, GameId, Input, World } from "../../packages/shared/model";
 import { neutral, supportsBots } from "../../packages/shared/model";
+import { tagRules } from "../../games/bomb-tag";
+import { kartBot } from "../../games/animal-kart";
+import { footballBot } from "../../games/animal-football";
 import { rules as paint } from "../../games/color-rush/config";
 
 export interface Brain {
@@ -108,10 +111,34 @@ function paintTiles(w: World, p: Body, brain: Brain) {
 
 export function botInput(game: GameId, w: World, p: Body, brain: Brain): Input {
   if (!p.alive || !supportsBots(game)) return neutral();
+  if (game === "animal-kart") return kartBot(w, p);
+  if (game === "animal-football") return footballBot(w, p);
   if (w.t < brain.thinkAt) return { ...brain.aim, action: false };
   const input =
-    game === "sumo" ? wrestle(w, p, brain) : paintTiles(w, p, brain);
+    game === "sumo" ? wrestle(w, p, brain) : game === "bomb-tag" ? tag(w, p, brain) : paintTiles(w, p, brain);
   brain.thinkAt = w.t + 0.1 + random(brain) * 0.14;
   brain.aim = input;
   return input;
+}
+
+function tag(w: World, p: Body, brain: Brain): Input {
+  const state = w.tag!;
+  const holder = w.players.find((other) => other.id === w.holder);
+  const chasing = p.id === w.holder;
+  const xLimit = tagRules.x * state.scale - 68;
+  const yLimit = tagRules.y * state.scale - 68;
+  const target = chasing ? w.players.filter((other) => other.alive && other.online && other !== p &&
+    w.t >= (state.immune[other.id] ?? 0))
+    .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] : holder;
+  if (!target) return aim(p, p.x * 0.55, p.y * 0.55);
+  const d = Math.hypot(p.x - target.x, p.y - target.y) || 1;
+  const options = Array.from({ length: 12 }, (_, i) => {
+    const angle = i * Math.PI / 6;
+    const x = Math.max(-xLimit, Math.min(xLimit, p.x + Math.cos(angle) * 185));
+    const y = Math.max(-yLimit, Math.min(yLimit, p.y + Math.sin(angle) * 185));
+    const distance = Math.hypot(x - target.x - target.vx * 0.17, y - target.y - target.vy * 0.17);
+    return { x, y, score: (chasing ? -distance : distance) + random(brain) * 24 };
+  }).sort((a, b) => b.score - a.score);
+  const next = options[0];
+  return { ...aim(p, next.x, next.y), action: p.cool <= 0 && d < (chasing ? 255 : 155) && random(brain) < brain.aggression };
 }

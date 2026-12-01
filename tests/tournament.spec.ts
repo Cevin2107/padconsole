@@ -60,7 +60,10 @@ test("three legs carry points forward and reuse seats", async ({ baseURL }) => {
           r.leg === leg &&
           r.phase === (leg === 2 ? "FINAL_RESULT" : "ROUND_RESULT"),
       );
+      const voting = room(host, (r) => r.leg === leg && r.phase === "MAP_VOTE");
       host.emit("command", "start");
+      await voting;
+      host.emit("command", "finishMapVote");
       const timer = setInterval(
         () => sockets[1].emit("input", { x: 1, y: 0, action: false }),
         60,

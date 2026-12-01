@@ -379,13 +379,6 @@ export function CardTable({ room }: { room: RoomView }) {
   const settings = room.cardSettings!,
     state = room.cards;
   const result = !!state?.done;
-  const [fullscreen, setFullscreen] = useState(false);
-  useEffect(() => {
-    const update = () => setFullscreen(Boolean(document.fullscreenElement));
-    update();
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, []);
   const resolution = state?.tan?.resolved;
   const incoming = state?.history.at(-1)?.id;
   const displaySeats = room.seats.filter((seat) =>
@@ -423,20 +416,6 @@ export function CardTable({ room }: { room: RoomView }) {
           {settings.reverse ? "↺ Ngược chiều" : "↻ Thuận chiều"}
         </p>
         <div className="card-tv-actions">
-          {document.fullscreenEnabled && (
-            <button
-              type="button"
-              onClick={() => {
-                void (
-                  document.fullscreenElement
-                    ? document.exitFullscreen()
-                    : document.documentElement.requestFullscreen()
-                ).catch(() => {});
-              }}
-            >
-              {fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
-            </button>
-          )}
           <button onClick={() => socket.emit("command", "lobby")}>
             Về sảnh
           </button>

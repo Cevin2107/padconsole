@@ -1,0 +1,138 @@
+.arena-map-vote {
+  display: grid;
+  gap: 14px;
+  padding-block: 16px;
+}
+.arena-map-vote header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.arena-map-vote h1 {
+  font-size: clamp(25px, 5vw, 48px);
+}
+.map-vote-clock {
+  font-size: 1.4rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.map-vote-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 10px;
+}
+.map-vote-grid article {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 14px;
+  background: var(--raised);
+}
+.map-vote-grid article > strong {
+  color: var(--green);
+}
+.map-vote-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: 8px;
+}
+.map-vote-controls button {
+  min-height: 50px;
+}
+.map-vote-phone .kart-preview {
+  max-height: 27svh;
+}
+.host-invite {
+  position: relative;
+}
+.host-invite summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 8px;
+}
+.host-invite .connect-card {
+  position: absolute;
+  z-index: 8;
+  top: 100%;
+  right: 0;
+  width: min(315px, 85vw);
+  box-shadow: 0 10px 32px #0007;
+}
+.host-invite .qr {
+  width: 142px;
+  height: 142px;
+}
+.host-invite-floating {
+  position: fixed;
+  z-index: 20;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface), transparent 12%);
+  font-size: 0.78rem;
+}
+.arena-map-vote {
+  padding-inline: clamp(12px, 2vw, 24px);
+}
+.map-vote-grid article[data-selected="true"] {
+  border-color: var(--accent);
+}
+.map-voters {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 24px;
+}
+.map-voters .arena-avatar {
+  width: 24px;
+}
+.map-vote-finish {
+  justify-self: end;
+}
+.sumo-map-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 16 / 8;
+  max-height: 26svh;
+  border-radius: 9px;
+  background: #186a83 url(/art/sumo/water.webp) center / cover;
+}
+.sumo-map-preview i {
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid #ffe5a6;
+  background: #e1a86a url(/art/sumo/sand.webp) center / cover;
+  box-shadow:
+    0 4px 0 #84523a,
+    0 9px 11px #091325aa;
+}
+[data-map="Sông băng"] .sumo-map-preview {
+  background-color: #234966;
+  background-blend-mode: luminosity;
+}
+[data-map="Sông băng"] .sumo-map-preview i {
+  background-color: #a9eaf7;
+  background-blend-mode: luminosity;
+  border-color: #cdfcff;
+  box-shadow:
+    0 4px #4d86ae,
+    0 9px 11px #091325aa;
+}
+[data-map="Miệng núi lửa"] .sumo-map-preview {
+  background-color: #ac482c;
+  background-blend-mode: luminosity;
+}
+[data-map="Miệng núi lửa"] .sumo-map-preview i {
+  background-color: #59434b;
+  background-blend-mode: luminosity;
+  border-color: #f6a360;
+  box-shadow:
+    0 4px #6c2632,
+    0 9px 11px #281220aa;
+}

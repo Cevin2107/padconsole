@@ -5,6 +5,7 @@ test("twenty completed Sumo rounds release canvases and keep JS heap growth belo
   page,
   baseURL,
 }) => {
+  test.setTimeout(240000);
   const clients: Socket[] = [];
   await page.goto("/");
   const code = new URL(await page.locator("code").innerText()).searchParams.get(
@@ -37,6 +38,7 @@ test("twenty completed Sumo rounds release canvases and keep JS heap growth belo
       last = 0;
     for (let i = 0; i < 20; i++) {
       await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
+      await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
       await expect(page.locator("canvas")).toHaveCount(1);
       const lag = i % 2 === 0 ? 50 : 100;
       let pending: ReturnType<typeof setTimeout>;

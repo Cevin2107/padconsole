@@ -49,6 +49,7 @@ export class ArenaWebSockets {
       on: (event, handler) => handlers.set(event, handler),
       emit: (event, payload) => sendPacket({ type: PacketType.EVENT, data: [event, payload] }),
       join: (room) => { peer.room = room; },
+      leave: (room) => { if (peer.room === room) peer.room = undefined; },
     };
     const cleanup = () => {
       if (closed) return;

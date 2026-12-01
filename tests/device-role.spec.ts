@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { games, playableGameIds } from "../packages/shared/registry";
 
 test("suggests a role and lets either device switch, validate a code and choose an avatar", async ({
   browser,
@@ -45,18 +46,34 @@ test("suggests a role and lets either device switch, validate a code and choose 
       "style",
       /--avatar-row: 11\./,
     );
+    await expect(player.getByText(/^Ping \d+ ms$/)).toBeVisible();
+    await page.getByRole("button", { name: "Mời Tay cầm mới ra khỏi phòng" }).click();
+    await expect(phone.getByText("Chủ phòng đã mời bạn ra khỏi phòng.")).toBeVisible();
+    await expect(player).toHaveCount(0);
+    await phone.getByRole("button", { name: "Vào phòng" }).click();
+    await expect(player).toBeVisible();
+    await phone.getByRole("button", { name: "Rời phòng" }).click();
+    await expect(phone.getByText("Bạn đã rời phòng.")).toBeVisible();
+    await expect(player).toHaveCount(0);
+    await phone.reload();
+    await expect(phone.getByRole("textbox", { name: "Mã phòng" })).toBeVisible();
+    await expect(player).toHaveCount(0);
+    await phone.getByRole("textbox", { name: "Mã phòng" }).fill(code);
+    await phone.getByRole("button", { name: "Vào phòng" }).click();
     await page.getByRole("button", { name: "Chọn game" }).click();
-    const miniGames = page.locator(".catalog-layout .game strong");
-    await expect(miniGames).toHaveText(["Sumo Battle", "Color Rush"]);
+    const miniGames = page.locator(".catalog-layout .game:not(.game-card-table) strong");
+    const titles = playableGameIds.map((id) => games[id].title);
+    await expect(miniGames).toHaveText(titles);
     await page.getByRole("button", { name: "Thêm bot" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: /Đã thêm Bot/ }),
     ).toBeVisible();
-    await expect(miniGames).toHaveText(["Sumo Battle", "Color Rush"]);
+    await expect(miniGames).toHaveText(titles);
     await phone.getByRole("button", { name: "Sẵn sàng", exact: true }).click();
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
-    await expect(page.locator("canvas")).toBeVisible();
+    await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+    await expect(phone.getByRole("button", { name: "Rời phòng" })).toHaveCount(0);
   } finally {
     await phone.close();
   }

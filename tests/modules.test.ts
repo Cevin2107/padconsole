@@ -71,16 +71,9 @@ test("paint and dodgeball shots require aim; dodge consumes carried ball", () =>
     expect(w.players[0].score).toBe(1);
   }
 });
-test("snake drops a trail; mushroom waves approach living players", () => {
+test("snake drops a trail", () => {
   const w = start("snake");
   w.players[0].vx = 200;
   games.snake.update(w, 0.02);
   expect(w.entities.length).toBe(1);
-  const z = start("zombie");
-  games.zombie.update(z, 0.01);
-  const e = z.entities[0];
-  const x = e.x,
-    y = e.y;
-  games.zombie.update(z, 0.1);
-  expect(Math.hypot(e.x - x, e.y - y)).toBeGreaterThan(5);
 });

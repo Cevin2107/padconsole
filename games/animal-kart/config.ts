@@ -1,0 +1,30 @@
+export const kartRules = {
+  pace: 0.26,
+  seconds: 300,
+  finalSeconds: 30,
+  speed: 330,
+  acceleration: 228,
+  reverse: 110,
+  radius: 15,
+  steer: 2.75,
+  traction: 8.5,
+  driftGrip: 2.1,
+  driftCharge: 0.65,
+  respawn: 1.5,
+  pickup: 28,
+  refill: 5,
+  invulnerable: 1.7,
+};
+export const items = {
+  nitro: ["⚡", "Nitro"],
+  banana: ["🍌", "Vỏ chuối"],
+  rocket: ["🚀", "Tên lửa"],
+  homing: ["🎯", "Tên lửa bám đuổi"],
+  shield: ["◇", "Khiên"],
+  oil: ["◉", "Dầu trơn"],
+  freeze: ["❄", "Đóng băng"],
+  magnet: ["🧲", "Nam châm"],
+  emp: ["ϟ", "Xung điện"],
+  golden: ["✶", "Nitro vàng"],
+} as const;
+export type KartItem = keyof typeof items;

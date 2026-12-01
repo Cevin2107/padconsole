@@ -3,12 +3,16 @@ import { useEffect, useState } from "react";
 import type { RoomView } from "./model";
 import type { PrivateCards } from "../cards/protocol";
 export const socket = io({ autoConnect: false, reconnection: true, transports: ["websocket"] });
+let inputSequence = 0;
+export const nextInputSequence = () => ++inputSequence;
 export function useRoom(role: "host" | "player") {
   const key = "arena:" + role;
   const [room, setRoom] = useState<RoomView>(),
     [hand, setHand] = useState<PrivateCards>(),
     [id, setId] = useState(-1),
     [error, setError] = useState(""),
+    [exitNotice, setExitNotice] = useState(""),
+    [lastCode, setLastCode] = useState(""),
     [online, setOnline] = useState(false),
     [ms, setMs] = useState(0);
   const hint = new URLSearchParams(location.search).get("code") || "";
@@ -29,10 +33,14 @@ export function useRoom(role: "host" | "player") {
         }),
       );
       setId(data.id);
+      setLastCode(data.code);
       setError("");
+      setExitNotice("");
+      ping();
     }
     function issue(msg: string) {
       setError(msg);
+      setExitNotice("");
       if (/hết hạn|đã đóng|Không tìm thấy/.test(msg)) {
         sessionStorage.removeItem(key);
         setRoom(undefined);
@@ -43,11 +51,22 @@ export function useRoom(role: "host" | "player") {
       setOnline(false);
       setHand(undefined);
     }
+    function roomLeft(message: string) {
+      sessionStorage.removeItem(key);
+      setRoom(undefined);
+      setId(-1);
+      setHand(undefined);
+      setError("");
+      setExitNotice(message);
+    }
     function ping() {
       if (socket.connected) {
         const t = performance.now();
         socket.timeout(1800).emit("pingTime", (err: Error | null) => {
-          if (!err) setMs(Math.round(performance.now() - t));
+          if (err) return;
+          const ping = Math.round(performance.now() - t);
+          setMs(ping);
+          if (role === "player") socket.volatile.emit("reportPing", ping);
         });
       }
     }
@@ -56,6 +75,7 @@ export function useRoom(role: "host" | "player") {
       .on("room", setRoom)
       .on("cardHand", setHand)
       .on("seat", seat)
+      .on("roomLeft", roomLeft)
       .on("problem", issue)
       .on("disconnect", off);
     socket.connect();
@@ -67,10 +87,11 @@ export function useRoom(role: "host" | "player") {
         .off("room", setRoom)
         .off("cardHand", setHand)
         .off("seat", seat)
+        .off("roomLeft", roomLeft)
         .off("problem", issue)
         .off("disconnect", off);
       socket.disconnect();
     };
   }, [role, key, hint]);
-  return { room, id, error, online, ms, hint, hand };
+  return { room, id, error, exitNotice, online, ms, hint: lastCode || hint, hand };
 }
