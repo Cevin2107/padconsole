@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import { newWorld } from "../packages/shared/physics";
 import { zombie } from "../games/zombie-survival/index";
 import type { RoomView, World } from "../packages/shared/model";
 
-test("two live controllers vote, equip, dash and reconnect", async ({
+test("two live controllers vote, equip, dash and recover from a dropped connection", async ({
   page,
   browser,
 }, info) => {
@@ -18,6 +18,13 @@ test("two live controllers vote, equip, dash and reconnect", async ({
   const errors: string[] = [];
   for (const client of [page, ...phones])
     client.on("pageerror", (e) => errors.push(e.message));
+  let driver: WebSocketRoute | undefined;
+  let networkDown = false;
+  await phones[0].routeWebSocket(/\/socket\.io\//, (route) => {
+    if (networkDown) return route.close({ code: 1011, reason: "Offline" });
+    driver = route;
+    route.connectToServer();
+  });
   try {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/?mode=host");
@@ -95,11 +102,18 @@ test("two live controllers vote, equip, dash and reconnect", async ({
       phones[0].getByRole("button", { name: "Giữ để cứu" }),
     ).toBeDisabled();
     await expect(page.locator(".zi-seat")).toHaveCount(2);
-    await phones[0].reload();
+    const seat = await phones[0].evaluate(() => sessionStorage.getItem("arena:player"));
+    networkDown = true;
+    await driver!.close({ code: 1011, reason: "Network interrupted" });
+    await expect(phones[0].getByRole("status")).toContainText("Đang kết nối lại");
+    await expect(phones[0].getByLabel("Tên người chơi")).toHaveCount(0);
+    networkDown = false;
     await expect(
       phones[0].getByRole("group", { name: "Joystick" }),
     ).toBeVisible();
     await expect(phones[0].locator(".zi-phone-player")).toContainText("SMG");
+    expect(await phones[0].evaluate(() => sessionStorage.getItem("arena:player"))).toBe(seat);
+    await expect(host).toHaveAttribute("data-stage", "battle");
     await expect(page.locator(".zi-stats span").last()).toHaveText(
       /^[1-9]\d* zombie$/,
       { timeout: 15000 },

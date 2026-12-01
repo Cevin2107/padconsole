@@ -600,14 +600,15 @@ function TouchPad({
     55,
   );
   useEffect(() => {
-    if (!nearby) {
+    if (!nearby && input.current.brake) {
       input.current.brake = false;
       setHeld((prev) => ({ ...prev, brake: false }));
-      send();
+      send(true);
     }
   }, [nearby]);
   function bind(key: "action" | "gas" | "brake") {
     function set(value: boolean) {
+      if (Boolean(input.current[key]) === value) return;
       input.current[key] = value;
       setHeld((prev) => ({ ...prev, [key]: value }));
       send(true);
@@ -641,7 +642,7 @@ function TouchPad({
   return (
     <div className="zi-touch joystick-split">
       <Joystick {...joystick.props} />
-      <div className="zi-action-area">
+      <div className="zi-action-area" onContextMenu={(event) => event.preventDefault()}>
         <button
           className="zi-action zi-revive"
           aria-label="Giữ để cứu"
@@ -753,7 +754,7 @@ export function ZombiePhone({
         </div>
         <div className="zi-phone-link">
           <i data-online={online} />
-          {room.code}
+          {online ? room.code : <span role="status">Đang kết nối lại…</span>}
         </div>
       </header>
       {showControls ? (

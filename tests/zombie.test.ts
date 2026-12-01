@@ -99,12 +99,16 @@ test("downed teammate can be rescued, interrupting resets progress", () => {
   const holding = new Map([[helper.id, { ...neutral(), brake: true }]]);
   for (let i = 0; i < 70; i++) tick(w, zombie, holding);
   expect(s.revive).toBeGreaterThan(1);
-  helper.hit = w.t;
+  helper.online = false;
   tick(w, zombie, holding);
   expect(s.revive).toBe(0);
+  expect(s.rescuer).toBeUndefined();
+  expect(friend.alive).toBe(false);
+  helper.online = true;
   for (let i = 0; i < 220; i++) tick(w, zombie, holding);
   expect(friend.alive).toBe(true);
   expect(s.hp).toBe(35);
+  expect(s.rescuer).toBeUndefined();
   expect(z.party[helper.id].saves).toBe(1);
 });
 test("all waves advance, upgrades are one-shot, boss death wins and timeout loses", () => {

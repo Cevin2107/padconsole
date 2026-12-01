@@ -105,11 +105,16 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     });
     await phones[0].getByRole("button", { name: /DASH/ }).tap();
     await expect(phones[0].locator(".dash small")).toHaveText(/^[0-9.]+ s$/);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();
+    await expect(page.locator(".sumo-flag")).toHaveCount(10);
     await page.getByRole("button", { name: "Tạm dừng" }).click();
     await expect(page.getByRole("button", { name: "Tiếp tục" })).toBeVisible();
     const clock = await page.locator(".sumo-clock span").innerText();
     await page.waitForTimeout(1100);
     expect(await page.locator(".sumo-clock span").innerText()).toBe(clock);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Tiếp tục" })).toBeVisible();
     await page.getByRole("button", { name: "Tiếp tục" }).click();
     await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 10000 });
     await phones[0].reload();

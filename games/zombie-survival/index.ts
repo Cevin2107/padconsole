@@ -819,7 +819,9 @@ export const zombie: Module = {
         s.immune = w.t + 2;
         s.down = 0;
         s.revive = 0;
+        s.rescuer = undefined;
         p.alive = true;
+        p.outAt = -1;
         z.party[helper.id].saves++;
         note(w, "HEROIC SAVE!");
       }

@@ -68,6 +68,11 @@ const configuredCapacity = (view: RoomView) => view.cardSettings
   ? cardCatalog[view.cardSettings.game].max
   : Math.min(...view.queue.map((id) => games[id].max));
 
+const lobbyGraceMs = 30_000;
+const matchGraceMs = 120_000;
+const reconnectGrace = (phase: RoomView["phase"]) =>
+  isPartyWaiting(phase) ? lobbyGraceMs : matchGraceMs;
+
 export function createArena(
   io: ArenaTransport,
   joinUrl: (code: string, socket: ArenaSocket) => string,
@@ -91,6 +96,7 @@ export function createArena(
     view: RoomView;
     host: string;
     hostSocket: string;
+    reconnectPause?: boolean;
     members: Member[];
     world?: World;
     cards?: CardMatch;
@@ -123,6 +129,7 @@ export function createArena(
     r.tileSent = grid.revision;
   }
   function snapshot(r: Room, reliable = false) {
+    if (!r.hostSocket) return;
     const world = r.world!;
     const recipient = io.to(r.hostSocket);
     const channel = reliable ? recipient : recipient.volatile;
@@ -222,7 +229,7 @@ export function createArena(
       roundScore: {},
     });
     r.members = r.members.filter(
-      (m) => m.online || Date.now() - m.away < 30000,
+      (m) => m.online || Date.now() - m.away < lobbyGraceMs,
     );
     for (const m of r.members) m.ready = !!m.bot;
   }
@@ -557,6 +564,10 @@ export function createArena(
           rooms.set(code, r);
         }
         r.hostSocket = s.id;
+        if (r.reconnectPause) {
+          r.reconnectPause = false;
+          r.view.paused = false;
+        }
       } else {
         if (!r) return problem(s, "Không tìm thấy phòng.");
         member = h.token
@@ -564,7 +575,7 @@ export function createArena(
           : undefined;
         if (
           h.token &&
-          (!member || (!member.online && Date.now() - member.away >= 30000))
+          (!member || (!member.online && Date.now() - member.away >= reconnectGrace(r.view.phase)))
         )
           return problem(s, "Ghế đã hết hạn. Hãy vào lại phòng.");
         if (!member) {
@@ -601,6 +612,7 @@ export function createArena(
         member.online = true;
         member.away = 0;
         member.input = neutral();
+        member.edges = [];
         member.held = false;
         member.footballSkillDown = false;
         member.ping = member.pingAt = undefined;
@@ -621,9 +633,9 @@ export function createArena(
       });
       announce(r);
       if (member) sendHand(r, member);
-      if (!member && r.world?.territory) {
+      if (!member && r.world) {
         tileUpdate(r, true);
-        snapshot(r);
+        snapshot(r, true);
       }
     });
     s.on("syncTiles", () => {
@@ -1061,6 +1073,7 @@ export function createArena(
         member.online = false;
         member.away = Date.now();
         member.input = neutral();
+        member.edges = [];
         member.held = false;
         member.footballSkillDown = false;
         const body = room.world?.players.find((p) => p.id === member?.id);
@@ -1071,7 +1084,8 @@ export function createArena(
       }
       if (room.hostSocket === s.id) {
         room.hostSocket = "";
-        if (room.view.phase === "PLAYING" && !room.view.cardSettings) {
+        if (room.view.phase === "PLAYING" && !room.view.cardSettings && !room.view.paused) {
+          room.reconnectPause = true;
           room.view.paused = true;
           resetControls(room);
         }
@@ -1096,23 +1110,23 @@ export function createArena(
           if (
             !r.hostSocket &&
             !r.members.some((m) => m.online && !m.bot) &&
-            Date.now() - r.idle > 30000
+            Date.now() - r.idle > reconnectGrace(v.phase)
           ) {
             rooms.delete(code);
             continue;
           }
           if (
             r.members.some(
-              (m) => !m.online && m.token && Date.now() - m.away >= 30000,
+              (m) => !m.online && m.token && Date.now() - m.away >= reconnectGrace(v.phase),
             )
           ) {
             if (["LOBBY", "GAME_SELECTION", "TUTORIAL"].includes(v.phase)) {
               r.members = r.members.filter(
-                (m) => m.online || Date.now() - m.away < 30000,
+                (m) => m.online || Date.now() - m.away < lobbyGraceMs,
               );
             } else
               for (const m of r.members.filter(
-                (m) => !m.online && Date.now() - m.away >= 30000,
+                (m) => !m.online && Date.now() - m.away >= reconnectGrace(v.phase),
               )) {
                 m.token = "";
                 const p = r.world?.players.find((p) => p.id === m.id);
@@ -1177,7 +1191,7 @@ export function createArena(
           if (r.members.filter((m) => m.online).length >= 2)
             r.shortSince = undefined;
           else r.shortSince ??= Date.now();
-          if (r.shortSince && Date.now() - r.shortSince >= 30000) {
+          if (r.shortSince && Date.now() - r.shortSince >= matchGraceMs) {
             v.territoryResult = {
               board: r.world.territory,
               scores: {},
@@ -1236,8 +1250,9 @@ export function createArena(
             m.input.kitchenThrow = false;
             m.input.cancelShot = false;
           }
-          if (step % 2 === 0 || r.world.done) {
-            snapshot(r);
+          const zombie = world.zombie;
+          if (step % (zombie ? 3 : 2) === 0 || world.done) snapshot(r);
+          if (step % (zombie ? 4 : 2) === 0 || world.done) {
             const current = r.world.territory ? ranks(r.world) : undefined;
             for (const p of r.world.players) {
               const m = r.members.find((m) => m.id === p.id);

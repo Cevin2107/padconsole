@@ -802,6 +802,9 @@
   gap: clamp(4px, 2.3vh, 16px);
 }
 .zi-action {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   --zi-button: #d3acf0;
   display: grid;
   justify-items: center;
