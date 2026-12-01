@@ -1272,6 +1272,7 @@ export function createArena(
                     kart: {
                       ...r.world.kart.cars[p.id],
                       finalLap: r.world.kart.finalLap,
+                      turboActive: (r.world.kart.cars[p.id]?.turbo ?? 0) > r.world.t,
                       trackAlert: r.world.kart.trackAlert &&
                         r.world.t - r.world.kart.trackAlert.at < 3.6
                         ? r.world.kart.trackAlert.label

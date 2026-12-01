@@ -91,7 +91,7 @@ export type KartHud = Pick<
   | "falling"
   | "finished"
   | "impact"
-> & { finalLap: boolean; trackAlert?: string };
+> & { finalLap: boolean; trackAlert?: string; turboActive?: boolean };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const angleDelta = (a: number, b: number) =>
   Math.atan2(Math.sin(a - b), Math.cos(a - b));

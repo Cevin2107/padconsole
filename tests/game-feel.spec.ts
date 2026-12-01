@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { animalKart } from "../games/animal-kart/index";
+import { bombTag } from "../games/bomb-tag";
 import { animalFootball, footballHud } from "../games/animal-football/index";
 import { zombie } from "../games/zombie-survival/index";
 import { newWorld } from "../packages/shared/physics";
@@ -126,9 +127,16 @@ test("Kart shows dynamic hazards and vibrates on a heavy hit", async ({
     { x: 960, y: 250, kind: "lightning", radius: 54, warn: 8.7, until: 11 },
   ];
   k.cars[0].speed = 360;
+  k.cars[0].turbo = 9;
+  k.cars[1].sliding = true;
+  k.cars[1].drift = 0.8;
   k.cars[0].impact = { at: 7.92, kind: "SẤM SÉT", force: 0.72 };
   await open(page, room, world);
   await expect(page.locator(".kart-track-alert")).toContainText("SẤM SÉT");
+  await expect(page.locator(".kart-minimap circle")).toHaveCount(
+    world.players.length,
+  );
+  await expect(page.locator(".kart-lap-pips i")).toHaveCount(3);
   const invite = await page.locator(".host-invite-floating").boundingBox();
   const ranking = await page.locator(".kart-hud ol").boundingBox();
   expect(invite!.y).toBeGreaterThan(ranking!.y + ranking!.height);
@@ -136,7 +144,12 @@ test("Kart shows dynamic hazards and vibrates on a heavy hit", async ({
   await page.screenshot({ path: info.outputPath("kart-track-hazard.png") });
   const phone = await browser.newPage({ hasTouch: true });
   try {
-    await open(phone, room, world, { kart: { ...k.cars[0], finalLap: false } });
+    await open(phone, room, world, {
+      kart: { ...k.cars[0], finalLap: false, turboActive: true },
+    });
+    await expect(phone.locator(".kart-pad-status")).toContainText(
+      "ĐANG TĂNG TỐC",
+    );
     await expect(phone.getByRole("meter", { name: "Tốc độ" })).toBeVisible();
     await expect(phone.locator(".kart-pad-impact")).toHaveText(/SẤM SÉT/);
     await expect
@@ -146,6 +159,50 @@ test("Kart shows dynamic hazards and vibrates on a heavy hit", async ({
   } finally {
     await phone.close();
   }
+});
+test("Bomb Tag shows the fuse, handoff and explosion", async ({
+  page,
+}, info) => {
+  const { room, world } = fixture(bombTag);
+  const state = world.tag!;
+  world.holder = 1;
+  world.t = 8.1;
+  state.armedAt = 0;
+  state.expires = 12;
+  state.event = {
+    kind: "pass",
+    at: 8,
+    from: 0,
+    to: 1,
+    x: world.players[0].x,
+    y: world.players[0].y,
+  };
+  await open(page, room, world);
+  await expect(page.locator(".tag-clock")).toHaveAttribute(
+    "data-urgent",
+    "true",
+  );
+  const fuseWidth = await page
+    .locator(".tag-fuse i")
+    .evaluate((node) => Number.parseFloat((node as HTMLElement).style.width));
+  expect(fuseWidth).toBeCloseTo(32.5, 1);
+  await expect(page.locator(".tag-roster [data-holder=true]")).toHaveAttribute(
+    "title",
+    room.seats[1].name,
+  );
+  await expect(page.locator(".tag-hud p")).toContainText(
+    room.seats[0].name + " → " + room.seats[1].name,
+  );
+  await page.screenshot({ path: info.outputPath("bomb-handoff.png") });
+  world.players[1].alive = false;
+  world.holder = -1;
+  world.t = 12.18;
+  state.event = { ...state.event, kind: "out", at: 12, from: 1, to: -1 };
+  await expect(page.locator(".tag-roster [data-eliminated=true]")).toHaveCount(
+    1,
+  );
+  await expect(page.locator(".tag-hud p")).toContainText("đã bị loại");
+  await page.screenshot({ path: info.outputPath("bomb-explosion.png") });
 });
 test("Football renders field pickups and the held skill on the controller", async ({
   page,

@@ -4,6 +4,7 @@ import { effect, motorAudio, prefs } from "../../packages/shared/audio";
 import { trackById } from "./tracks";
 import { obstaclePoint } from "./index";
 import { createTrackArt } from "./art";
+import { kartRules } from "./config";
 
 export class KartScene extends Phaser.Scene {
   private current?: World;
@@ -217,6 +218,39 @@ export class KartScene extends Phaser.Scene {
           y + (d * forward + c * side) * 0.68,
         );
       g.fillStyle(0x101724, 0.65).fillEllipse(x + 5, groundY + 8, 46, 33);
+      if (car.turbo > w.t) {
+        for (const side of [-12, 12]) {
+          const tail = point(-28, side),
+            flame = point(-63 - Math.sin(w.t * 36 + p.id) * 8, side);
+          g.lineStyle(10, 0x4bc4f6, 0.28).lineBetween(
+            tail.x,
+            tail.y,
+            flame.x,
+            flame.y,
+          );
+          g.lineStyle(4, 0xc2fcff, 0.86).lineBetween(
+            tail.x,
+            tail.y,
+            flame.x,
+            flame.y,
+          );
+        }
+      }
+      if (car.sliding) {
+        const tint = car.drift >= kartRules.driftCharge ? 0xffd460 : 0xff9267;
+        for (const side of [-15, 15]) {
+          const wheel = point(-17, side);
+          for (let j = 1; j <= 4; j++) {
+            const spark = point(-20 - j * 6, side + Math.sin(w.t * 32 + j) * 9);
+            g.lineStyle(3 - j * 0.4, tint, 0.66 - j * 0.12).lineBetween(
+              wheel.x,
+              wheel.y,
+              spark.x,
+              spark.y,
+            );
+          }
+        }
+      }
       if (car.turbo > w.t || car.sliding) {
         const color = car.sliding ? 0xffca62 : 0x94f8ff;
         for (let i = 0; i < 5; i++) {
@@ -248,6 +282,10 @@ export class KartScene extends Phaser.Scene {
       g.lineStyle(3, 0x263044).strokePoints(shell, true);
       const nose = point(21, 0);
       g.fillStyle(0xfff1c9, 0.95).fillCircle(nose.x, nose.y, 5);
+      if (car.drift >= kartRules.driftCharge && car.sliding) {
+        const marker = point(-26, 0);
+        g.lineStyle(3, 0xffe18e, 0.72).strokeCircle(marker.x, marker.y, 9);
+      }
       if (car.shield || car.invulnerable > w.t)
         g.lineStyle(3, car.shield ? 0xb6fcff : 0xffd673, 0.68).strokeCircle(
           x,
@@ -298,6 +336,25 @@ export class KartScene extends Phaser.Scene {
             label.x,
             label.y,
           );
+      }
+    }
+    if (s.event?.label === "Về đích!" && w.t - s.event.at < 1.05) {
+      const driver = w.players.find((p) => p.id === s.event?.id);
+      if (driver) {
+        const age = Math.max(0, w.t - s.event.at);
+        for (let i = 0; i < 20; i++) {
+          const angle = i * 2.4;
+          const reach = ((i % 5) + 4) * age * 18;
+          g.fillStyle(
+            i % 3 ? 0xffdc88 : 0xadfaf1,
+            Math.max(0, 1 - age),
+          ).fillRect(
+            driver.x + Math.cos(angle) * reach,
+            driver.y + Math.sin(angle) * reach - 25 * age,
+            5,
+            3,
+          );
+        }
       }
     }
     if (s.trackAlert && s.trackAlert.at !== this.trapAt) {

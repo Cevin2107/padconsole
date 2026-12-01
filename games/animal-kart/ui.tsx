@@ -15,7 +15,7 @@ import {
   type RoomView,
   type World,
 } from "../../packages/shared/model";
-import { items } from "./config";
+import { items, kartRules } from "./config";
 import type { KartHud as DriverHud } from "./index";
 import { courses, laps, trackById, type Track } from "./tracks";
 import "./style.css";
@@ -54,6 +54,15 @@ export function TrackPreview({ map }: { map: Track }) {
         strokeWidth={map.width}
         strokeLinejoin="round"
       />
+      <polygon
+        points={path}
+        fill="none"
+        stroke="#fff5df"
+        strokeOpacity=".43"
+        strokeWidth="5"
+        strokeLinejoin="round"
+        strokeDasharray="21 27"
+      />
       <circle
         cx={map.nodes[0][0]}
         cy={map.nodes[0][1]}
@@ -63,13 +72,7 @@ export function TrackPreview({ map }: { map: Track }) {
     </svg>
   );
 }
-export function KartParty({
-  room,
-  world,
-}: {
-  room: RoomView;
-  world?: World;
-}) {
+export function KartParty({ room, world }: { room: RoomView; world?: World }) {
   const race = world?.kart;
   const map = trackById(race?.map ?? room.kartMap ?? "sunny");
   const drivers = Object.values(race?.cars ?? {}).sort(
@@ -77,8 +80,11 @@ export function KartParty({
   );
   const event = race?.event;
   const alert = race?.trackAlert;
+  const leader = drivers[0];
+  const lap = Math.min(laps, Math.max(1, leader?.lap ?? 1));
+  const path = courses[map.id].map((point) => point.join(",")).join(" ");
   return (
-    <div className="kart-hud">
+    <div className="kart-hud" data-final={!!race?.finalLap}>
       {alert && world && world.t - alert.at < 3.6 && (
         <div className="kart-track-alert">
           <b>{alert.label}</b>
@@ -88,8 +94,48 @@ export function KartParty({
       <div className="kart-race-meta">
         <small>ANIMAL KART RACING</small>
         <strong>{map.title}</strong>
+        <svg
+          className="kart-minimap"
+          viewBox="0 110 1920 880"
+          aria-label="Vị trí các tay đua trên đường đua"
+          role="img"
+        >
+          <polygon
+            points={path}
+            fill="none"
+            stroke={map.accent}
+            strokeWidth="86"
+            strokeLinejoin="round"
+            opacity=".47"
+          />
+          <polygon
+            points={path}
+            fill="none"
+            stroke="#e0f8f3"
+            strokeWidth="27"
+            strokeLinejoin="round"
+          />
+          {world?.players.map((player) => (
+            <circle
+              key={player.id}
+              cx={player.x}
+              cy={player.y}
+              r={player.id === leader?.id ? 57 : 36}
+              fill={colors[player.id]}
+              stroke="#101c29"
+              strokeWidth="18"
+            />
+          ))}
+        </svg>
       </div>
       <div className="kart-race-clock">
+        {room.phase === "COUNTDOWN" && (
+          <div className="kart-start-lights" aria-hidden="true">
+            {[3, 2, 1].map((number) => (
+              <i key={number} data-on={room.count <= number} />
+            ))}
+          </div>
+        )}
         <small>
           {race?.finishAt ? "Còn thời gian về đích" : "Thời gian đua"}
         </small>
@@ -104,6 +150,11 @@ export function KartParty({
           )}
           s
         </b>
+        <div className="kart-lap-pips" aria-label={`Vòng ${lap} trên ${laps}`}>
+          {Array.from({ length: laps }, (_, index) => (
+            <i key={index} data-active={index + 1 <= lap} />
+          ))}
+        </div>
         <span>
           {event && world && world.t - event.at < 1.7
             ? event.label + " · " + name(room, event.id)
@@ -116,6 +167,8 @@ export function KartParty({
         {drivers.map((car) => (
           <li
             key={car.id}
+            data-leader={car.id === leader?.id}
+            data-finished={!!car.finished}
             style={{ "--driver-color": colors[car.id] } as CSSProperties}
           >
             <b>{car.rank}</b>
@@ -138,6 +191,11 @@ export function KartParty({
 type Button = "left" | "right" | "gas" | "brake" | "drift" | "item";
 export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
   const lastImpact = useRef<number | undefined>(undefined);
+  const priorItem = useRef(hud?.item);
+  useEffect(() => {
+    if (hud?.item && hud.item !== priorItem.current) navigator.vibrate?.(20);
+    priorItem.current = hud?.item;
+  }, [hud?.item]);
   useEffect(() => {
     const impact = hud?.impact;
     if (!impact || lastImpact.current === impact.at) return;
@@ -260,9 +318,20 @@ export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
           ? "WRONG WAY · Quay đầu"
           : hud?.finalLap
             ? "FINAL LAP"
-            : (hud?.trackAlert ?? "Đang đua");
+            : (hud?.trackAlert ??
+              (hud?.turboActive
+                ? "ĐANG TĂNG TỐC"
+                : (hud?.drift ?? 0) >= kartRules.driftCharge
+                  ? "Nhả Drift để tăng tốc"
+                  : "Đang đua"));
   return (
-    <section className="kart-pad" aria-label="Tay cầm đua xe">
+    <section
+      className="kart-pad"
+      aria-label="Tay cầm đua xe"
+      data-boost={!!hud?.turboActive}
+      data-final={!!hud?.finalLap}
+      data-wrong={!!hud && hud.wrong > 0.72}
+    >
       <div className="kart-pad-stats">
         <b>
           Hạng {hud?.rank ?? "—"}/{room.seats.length}
@@ -307,7 +376,10 @@ export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
         </div>
       </div>
       <div className="kart-pad-footer">
-        <label>
+        <label
+          className="kart-charge"
+          data-ready={(hud?.drift ?? 0) >= kartRules.driftCharge}
+        >
           Mini Turbo{" "}
           <meter
             min={0}

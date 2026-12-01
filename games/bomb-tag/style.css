@@ -136,3 +136,36 @@
   transform: rotate(-12deg);
   box-shadow: 0 0 32px #f46f85a0;
 }
+.tag-broadcast, .tag-status, .tag-clock {
+  padding: clamp(5px, .7vw, 12px) clamp(9px, 1.2vw, 20px);
+  background: linear-gradient(148deg, #392940ee, #171b2ce9);
+  border: 1px solid #bc94c166;
+  box-shadow: 0 4px 0 #0d1024a0, inset 0 1px 0 #eed5ff22;
+  border-radius: 10px;
+}
+.tag-broadcast { justify-self: start; }
+.tag-clock[data-urgent="true"] { background: linear-gradient(145deg, #75273f, #3d162b); }
+.tag-fuse {
+  height: clamp(3px, .42vw, 7px);
+  background: #121827;
+  border-radius: 7px;
+  margin-top: 3px;
+  overflow: hidden;
+}
+.tag-fuse i { display: block; height: 100%; background: linear-gradient(90deg, #ef9275, #ffe4a0); }
+.tag-status { justify-self: end; }
+.tag-roster { display: flex; flex-wrap: wrap; justify-content: end; gap: 3px; max-width: 33vw; }
+.tag-roster span[title] { background: #130d2455; border: 1px solid #beabd05c; border-radius: 6px; }
+.tag-roster .arena-avatar { width: clamp(14px, 2vw, 31px); display: block; }
+.tag-roster [data-holder="true"] { background: #e33f55ad; border-color: #ffad89; }
+.tag-roster [data-eliminated="true"] { filter: grayscale(1); opacity: .46; }
+.tag-hud p { border: 1px solid #cbb4da50; box-shadow: 0 3px 0 #1810257c; }
+.tag-pad-status {
+  display: flex; justify-content: space-between; gap: 8px; align-items: center;
+  position: relative; padding: 4px 12px 6px; margin: 0;
+  background: #160f1f9e; border-bottom: 1px solid #a56d5f60; overflow: hidden;
+}
+.tag-pad-status strong { color: #ffd095; font-variant-numeric: tabular-nums; }
+.tag-pad-status[data-critical="true"] strong { color: #ffe1a2; text-shadow: 0 0 10px #ff5e49; }
+.tag-pad-status i { position: absolute; bottom: 0; left: 0; height: 2px; background: #f6986f; }
+.tag-pad-status[data-carrying="true"] { border-radius: 0; box-shadow: inset 0 0 0 1px #ff8a7e; }

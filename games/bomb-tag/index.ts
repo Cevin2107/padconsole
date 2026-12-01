@@ -16,6 +16,7 @@ export const tagRules = {
 export interface TagState {
   round: number;
   expires: number;
+  armedAt?: number;
   restUntil: number;
   immune: Record<number, number>;
   scale: number;
@@ -37,6 +38,7 @@ function arm(w: World, live: Body[]) {
   const online = live.filter((p) => p.online);
   const pool = online.length ? online : live;
   w.holder = pool[Math.floor(random(w) * pool.length)].id;
+  s.armedAt = w.t;
   s.expires = w.t + 10 + random(w) * 10;
   s.round++;
   s.immune = {};

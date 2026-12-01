@@ -325,9 +325,9 @@ function App() {
         {r.game === "symbol-survival" && controllerActive ? <SymbolPad hud={hud.symbol} /> : r.game === "forklift-frenzy" && controllerActive ? <ForkliftPad hud={hud.forklift} /> : r.game === "crown-capture" && controllerActive ? <CapturePad hud={hud.capture} /> : r.game === "gift-thief" && controllerActive ? <GiftPad hud={hud.gift} /> : r.game === "animal-kitchen" && r.phase === "KITCHEN_BRIEF" ? <div className="phone-state"><h1>Chuẩn bị vào bếp</h1><p>Xem thực đơn và sơ đồ trên màn hình chung.</p></div> : r.game === "animal-kitchen" && controllerActive ? <KitchenPad hud={hud.kitchen} /> : football && controllerActive ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : controllerActive ? (
           <>
             {!subtitle && <div className="playing-caption">{games[r.game].title}</div>}
-            {tag && <div className="tag-pad-status" data-carrying={hud.carrying}>
-              {hud.carrying ? "BẠN ĐANG GIỮ BOM!" : hud.remaining ? "Né người đang giữ bom" : "Chuẩn bị vòng tiếp theo"}
-              {!!hud.remaining && " · " + hud.remaining + " giây"}
+            {tag && <div className="tag-pad-status" data-carrying={hud.carrying} data-critical={!!hud.remaining && hud.remaining <= 5}>
+              <span>{hud.carrying ? "BẠN ĐANG GIỮ BOM!" : hud.remaining ? "Né người đang giữ bom" : "Chuẩn bị vòng tiếp theo"}</span>
+              {!!hud.remaining && <><strong>{hud.remaining} s</strong><i aria-hidden="true" style={{ width: `${Math.min(20, hud.remaining) * 5}%` }} /></>}
             </div>}
             {sumo && (
               <div className="paint-pad-stats">

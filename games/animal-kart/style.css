@@ -305,3 +305,37 @@
     opacity: 0;
   }
 }
+.kart-hud .kart-race-meta, .kart-race-clock, .kart-hud ol {
+  background: linear-gradient(145deg, #26384cec, #141f30ed 65%);
+  box-shadow: 0 4px 0 #0c1726a0, inset 0 1px 0 #b4ede733;
+}
+.kart-hud .kart-race-meta { border-left: 3px solid #76ebda; }
+.kart-minimap { display: block; width: clamp(100px, 12vw, 190px); height: clamp(35px, 5.3vw, 82px); margin: .3rem auto 0; }
+.kart-lap-pips { display: flex; gap: 4px; margin: 4px auto; width: min(100%, 107px); }
+.kart-lap-pips i { flex: 1; height: 4px; border-radius: 7px; background: #526675; }
+.kart-lap-pips i[data-active="true"] { background: #82e8d4; }
+.kart-hud[data-final="true"] .kart-race-clock { border-color: #ffd87a; background: linear-gradient(145deg, #694b34, #252439); }
+.kart-hud[data-final="true"] .kart-lap-pips i[data-active="true"] { background: #ffd87a; }
+.kart-hud li { padding: 1px 3px; border-radius: 4px; }
+.kart-hud li[data-leader="true"] { background: #e8c97929; }
+.kart-hud li[data-finished="true"] small { color: #98ffce; }
+.kart-pad-stats {
+  border-radius: 0;
+  border-inline: 0;
+  background: linear-gradient(100deg, #172739, #304e5d 48%, #182c3b);
+}
+.kart-pad .kart-pad-status { min-height: 18px; margin: 0; font-weight: 750; }
+.kart-pad[data-wrong="true"] .kart-pad-status { color: #ffccaa; background: #6d292c; }
+.kart-pad:is([data-boost="true"], [data-final="true"]) .kart-pad-status { color: #ffe198; }
+.kart-charge[data-ready="true"] { color: #ffd981; font-weight: 750; }
+.kart-charge[data-ready="true"] meter { accent-color: #ffd981; }
+.kart-input-grid .kart-input {
+  box-shadow: inset 0 1px 0 #f1eaff35, 0 3px 0 #101623;
+}
+.kart-input-grid .kart-input[aria-pressed="true"] { box-shadow: inset 0 2px 8px #10162380; }
+@media (prefers-reduced-motion: reduce) {
+  .kart-pad-impact { animation: none; }
+}
+.kart-start-lights { display: flex; justify-content: center; gap: 5px; }
+.kart-start-lights i { width: clamp(8px, 1.1vw, 20px); aspect-ratio: 1; border-radius: 50%; background: #57707e; }
+.kart-start-lights i[data-on="true"] { background: #ff9570; box-shadow: 0 0 10px #ff9670bb; }

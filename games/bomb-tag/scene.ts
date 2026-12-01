@@ -15,7 +15,7 @@ export class BombTagScene extends Phaser.Scene {
     number,
     { sprite: Phaser.GameObjects.Sprite; name: Phaser.GameObjects.Text }
   >();
-  private bomb!: Phaser.GameObjects.Image;
+  private bomb!: Phaser.GameObjects.Graphics;
   private eventAt = -1;
   constructor() {
     super("bomb-tag");
@@ -25,7 +25,6 @@ export class BombTagScene extends Phaser.Scene {
       frameWidth: 128,
       frameHeight: 128,
     });
-    this.load.svg("tag-bomb", "/art/1f4a3.svg", { width: 96, height: 96 });
   }
   create() {
     this.cameras.main.setBackgroundColor("#101826");
@@ -34,7 +33,7 @@ export class BombTagScene extends Phaser.Scene {
       .image(960, 570, createTagFloor(this.textures))
       .setDepth(-1);
     this.field = this.add.graphics();
-    this.bomb = this.add.image(0, 0, "tag-bomb").setDepth(5).setVisible(false);
+    this.bomb = this.add.graphics().setDepth(5);
   }
   snapshot(world: World) {
     this.prev = this.world;
@@ -55,8 +54,22 @@ export class BombTagScene extends Phaser.Scene {
         2 * tagRules.y * s.targetScale,
         25,
       );
+    if (w.holder >= 0 && s.expires - w.t < 5) {
+      const glow = prefs.flash ? 0.28 + 0.08 * Math.sin(w.t * 8) : 0.34;
+      for (let i = 0; i < 3; i++) {
+        const width = tagRules.x * s.scale * 2 + i * 13;
+        const height = tagRules.y * s.scale * 2 + i * 13;
+        g.lineStyle(7, 0xff7759, glow * (1 - i * 0.26)).strokeRoundedRect(
+          960 - width / 2,
+          570 - height / 2,
+          width,
+          height,
+          28,
+        );
+      }
+    }
     const blend = Math.min(1, (performance.now() - this.arrival) / 34);
-    this.bomb.setVisible(false);
+    this.bomb.clear();
     for (const p of w.players) {
       let actor = this.actors.get(p.id);
       if (!actor) {
@@ -113,11 +126,27 @@ export class BombTagScene extends Phaser.Scene {
         .setFlipX(p.fx < -0.1)
         .setAlpha(p.online ? 1 : 0.56);
       actor.name.setPosition(px, py + 30).setColor(colors[p.id]);
-      if (carrying)
-        this.bomb
-          .setVisible(true)
-          .setPosition(px, py - 53)
-          .setDisplaySize(43, 43);
+      if (carrying) {
+        const display = this.bomb,
+          y = py - 57,
+          critical = s.expires - w.t < 5;
+        const heat = critical ? 0xff7860 : 0xffcb72;
+        display.fillStyle(heat, 0.19).fillCircle(px, y, 29);
+        display.fillStyle(0x242335).fillRoundedRect(px - 18, y - 15, 36, 29, 8);
+        display
+          .lineStyle(2, heat, 0.9)
+          .strokeRoundedRect(px - 18, y - 15, 36, 29, 8);
+        for (const offset of [-10, 0, 10])
+          display
+            .fillStyle(heat, 0.92)
+            .fillRoundedRect(px + offset - 3, y - 8, 6, 16, 2);
+        display
+          .lineStyle(3, 0xf5dd9f)
+          .lineBetween(px + 11, y - 15, px + 20, y - 23);
+        display
+          .fillStyle(heat)
+          .fillCircle(px + 20, y - 23, 3 + Math.sin(w.t * 14) * 1.1);
+      }
     }
     const event = s.event;
     if (!event || w.t - event.at > 0.55) return;
@@ -132,14 +161,45 @@ export class BombTagScene extends Phaser.Scene {
     }
     if (event.kind === "pass") {
       const to = w.players.find((p) => p.id === event.to)!;
-      g.lineStyle(7, 0xffbc67, (1 - elapsed) * 0.9).lineBetween(
+      if (!to) return;
+      const tx = 960 + to.x,
+        ty = 570 + to.y;
+      const arc = Array.from({ length: 13 }, (_, i) => {
+        const ratio = i / 12;
+        return {
+          x: Phaser.Math.Linear(bx, tx, ratio),
+          y: Phaser.Math.Linear(by, ty, ratio) - Math.sin(ratio * Math.PI) * 31,
+        };
+      });
+      g.lineStyle(10, 0xfd754a, 0.26 * (1 - elapsed)).strokePoints(arc);
+      g.lineStyle(3, 0xffd789, 0.95 * (1 - elapsed)).strokePoints(arc);
+      const spark = arc[Math.min(12, Math.floor(elapsed * 21))];
+      g.fillStyle(0xfff4bb, 1 - elapsed).fillCircle(spark.x, spark.y, 7);
+    } else {
+      const fade = 1 - elapsed;
+      g.fillStyle(0x1b1424, fade * 0.44).fillEllipse(
+        bx,
+        by + 5,
+        87 + elapsed * 90,
+        42 + elapsed * 45,
+      );
+      g.lineStyle(8 * fade + 1, 0xffaa62, fade * 0.83).strokeCircle(
         bx,
         by,
-        960 + to.x,
-        570 + to.y,
+        20 + elapsed * 144,
       );
-    } else {
-      for (let i = 0; i < 15; i++) {
+      g.lineStyle(3, 0xffe5a2, fade * 0.7).strokeCircle(
+        bx,
+        by,
+        8 + elapsed * 106,
+      );
+      if (prefs.flash)
+        g.fillStyle(0xffe58e, fade ** 3 * 0.68).fillCircle(
+          bx,
+          by,
+          28 + elapsed * 63,
+        );
+      for (let i = 0; i < 23; i++) {
         const angle = i * 2.4,
           distance = elapsed * (54 + (i % 5) * 13);
         g.fillStyle(
