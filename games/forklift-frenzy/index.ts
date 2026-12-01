@@ -617,3 +617,92 @@ export const forkliftFrenzy: Module = {
   update,
   rank: (p, w) => -forkliftRank(w, p),
 };
+
+export function forkliftBot(w: World, p: Body): Input {
+  const state = w.forklift!;
+  const truck = state.trucks[p.id];
+  const bay = state.bays.find((candidate) => candidate.id === p.id)!;
+  const idle = { x: 0, y: 0, action: false };
+  if (truck.stuck >= 2) return { ...idle, forkReset: true };
+  const inBay = (item: { x: number; y: number }) =>
+    Math.abs(item.x - bay.x) < 0.68 && Math.abs(item.y - bay.y) < 0.49;
+  const alreadyDropping = (item: Cargo) => item.handler === p.id && inBay(item);
+  if (truck.target !== undefined && truck.load === undefined) {
+    const eligible = state.cargo.find((item) => item.id === truck.target);
+    if (
+      eligible &&
+      !alreadyDropping(eligible) &&
+      !state.racks.some(
+        (r) =>
+          Math.abs(r.x - eligible.x) < r.w / 2 + 0.75 &&
+          Math.abs(r.y - eligible.y) < r.d / 2 + 0.75,
+      )
+    )
+      return { ...idle, forkUp: true };
+  }
+
+  const load = state.cargo.find((item) => item.id === truck.load);
+  const tip = fork(p, truck);
+  const cargo =
+    load ??
+    state.cargo
+      .filter(
+        (item) =>
+          item.owner === undefined &&
+          item.delivered === undefined &&
+          item.on === undefined &&
+          !alreadyDropping(item) &&
+          !state.racks.some(
+            (r) =>
+              Math.abs(r.x - item.x) < r.w / 2 + 1 &&
+              Math.abs(r.y - item.y) < r.d / 2 + 1,
+          ),
+      )
+      .reduce<Cargo | undefined>((best, item) => {
+        const cost = (c: Cargo) => dist(tip, c) + dist(c, bay) * 0.25;
+        return !best || cost(item) < cost(best) ? item : best;
+      }, undefined);
+  if (!cargo) return idle;
+  if (load && inBay(tip))
+    return { ...idle, forkDown: Math.hypot(p.vx, p.vy) < 0.65 };
+
+  let goal: { x: number; y: number } = load ? bay : cargo;
+  for (const rack of state.racks) {
+    const edgeX = rack.w / 2 + (load ? 2.1 : 1.25);
+    const edgeY = rack.d / 2 + (load ? 2.1 : 1.25);
+    const steps = Math.ceil(dist(p, goal) * 2);
+    const blocked = Array.from(
+      { length: steps },
+      (_, i) => (i + 1) / steps,
+    ).some(
+      (f) =>
+        Math.abs(p.x + (goal.x - p.x) * f - rack.x) < edgeX &&
+        Math.abs(p.y + (goal.y - p.y) * f - rack.y) < edgeY,
+    );
+    if (!blocked) continue;
+    const corners = [-1, 1].flatMap((x) =>
+      [-1, 1].map((y) => ({
+        x: rack.x + x * (edgeX + 0.25),
+        y: rack.y + y * (edgeY + 0.25),
+      })),
+    );
+    const cost = (corner: { x: number; y: number }) =>
+      dist(p, corner) + dist(goal, corner);
+    goal =
+      corners
+        .filter((corner) => dist(p, corner) > 1.4)
+        .sort((a, b) => cost(a) - cost(b))[0] ?? goal;
+    break;
+  }
+  const bearing = Math.atan2(goal.y - p.y, goal.x - p.x);
+  const reach = dist(p, goal);
+  const front = Math.abs(angleDiff(bearing, truck.angle)) < 0.8;
+  const turn = truck.angle + clamp(angleDiff(bearing, truck.angle), -1.3, 1.3);
+  const power = front ? clamp((reach - 1.34) * 0.43, 0.09, 1) : 0.16;
+  return {
+    x: Math.cos(turn) * power,
+    y: Math.sin(turn) * power,
+    action: false,
+    forkDown: !load,
+  };
+}

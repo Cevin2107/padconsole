@@ -832,3 +832,61 @@ export const zombie: Module = {
     return (w.zombie?.outcome === "victory" ? 1000 : 0) + p.score;
   },
 };
+
+export function zombieBot(w: World, p: Body): Input {
+  const z = w.zombie!;
+  const s = z.party[p.id];
+  if (z.stage === "weapons") zombieChoice(w, p.id, [0, 2, 4, 7][p.id % 4]);
+  if (z.stage === "upgrade" && s.cards.length)
+    zombieChoice(w, p.id, s.cards[0]);
+  if (z.stage !== "battle") return { x: 0, y: 0, action: false };
+
+  const closest = <T extends Point>(options: T[]) =>
+    options.reduce<T | undefined>(
+      (best, item) => (!best || dist(p, item) < dist(p, best) ? item : best),
+      undefined,
+    );
+  const downed = closest(
+    w.players.filter(
+      (ally) => ally.online && !ally.alive && z.party[ally.id].down > w.t,
+    ),
+  );
+  const enemy = closest(z.enemies.filter((target) => target.hp > 0));
+  const threat = enemy ? dist(p, enemy) : Infinity;
+  const gas =
+    s.weapon === 7 ? s.hp < s.max * 0.72 : threat < weapons[s.weapon].range;
+  if (downed && dist(p, downed) < 70 && threat > 80)
+    return { x: 0, y: 0, action: false, brake: true, gas };
+
+  const hazard = z.hazards.find(
+    (area) => area.until > w.t && dist(p, area) < area.r + 38,
+  );
+  const danger = hazard ?? (threat < 145 ? enemy : undefined);
+  const goal = downed ??
+    closest(z.loot.filter((item) => dist(p, item) < 360)) ??
+    enemy ?? {
+      x: Math.cos(w.t * 0.4 + p.id) * 155,
+      y: Math.sin(w.t * 0.4 + p.id) * 155,
+    };
+  const heading = danger
+    ? Math.atan2(p.y - danger.y, p.x - danger.x)
+    : Math.atan2(goal.y - p.y, goal.x - p.x);
+  const walls = obstacles(z, w.t);
+  const sign = p.id % 2 ? -1 : 1;
+  for (const offset of [
+    0,
+    0.7 * sign,
+    -0.7 * sign,
+    1.5 * sign,
+    -1.5 * sign,
+    Math.PI,
+  ]) {
+    const x = Math.cos(heading + offset),
+      y = Math.sin(heading + offset);
+    const probe = { x: p.x, y: p.y };
+    moveAround(probe, x * 55, y * 55, rules.radius, z.bounds, walls);
+    if (dist(p, probe) > 38)
+      return { x, y, action: !!danger && Math.abs(offset) < 0.1, gas };
+  }
+  return { x: 0, y: 0, action: false, gas };
+}

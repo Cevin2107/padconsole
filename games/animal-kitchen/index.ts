@@ -623,3 +623,226 @@ export const animalKitchen: Module = {
   init: setupKitchen, move: moveChef, update,
   rank: (p, w) => w.kitchen!.kitchens[w.kitchen!.chefs[p.id].team].stats.score,
 };
+
+type BotPoint = { x: number; y: number };
+const stationReach = half + radius + 3;
+const directions = [
+  { x: 0, y: 1 },
+  { x: 0, y: -1 },
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+];
+
+function clearKitchenPath(room: Kitchen, from: BotPoint, to: BotPoint) {
+  const steps = Math.ceil(distance(from, to) / 16);
+  for (let i = 1; i <= steps; i++) {
+    if (
+      blocked(
+        room,
+        from.x + ((to.x - from.x) * i) / steps,
+        from.y + ((to.y - from.y) * i) / steps,
+      )
+    )
+      return false;
+  }
+  return true;
+}
+
+function kitchenWaypoint(
+  room: Kitchen,
+  from: BotPoint,
+  goal: BotPoint,
+): BotPoint {
+  if (clearKitchenPath(room, from, goal)) return goal;
+  // Counter rows leave a lane along each wall. Try both ends of the room.
+  const lanes = [radius + 3, room.width - radius - 3];
+  for (const x of lanes.sort(
+    (a, b) =>
+      Math.abs(from.x - a) +
+      Math.abs(goal.x - a) -
+      Math.abs(from.x - b) -
+      Math.abs(goal.x - b),
+  )) {
+    const entry = { x, y: from.y },
+      exit = { x, y: goal.y };
+    if (
+      !clearKitchenPath(room, entry, exit) ||
+      !clearKitchenPath(room, exit, goal)
+    )
+      continue;
+    if (Math.abs(from.x - x) < 22 || clearKitchenPath(room, from, exit))
+      return exit;
+    if (clearKitchenPath(room, from, entry)) return entry;
+  }
+  // The widest layouts have side counters, so go around the middle row inside them.
+  for (const x of [tile * 1.72, room.width - tile * 1.72]) {
+    const entry = { x, y: from.y },
+      exit = { x, y: goal.y };
+    if (
+      clearKitchenPath(room, entry, exit) &&
+      clearKitchenPath(room, exit, goal)
+    ) {
+      if (Math.abs(from.x - x) < 18 || clearKitchenPath(room, from, exit))
+        return exit;
+      if (clearKitchenPath(room, from, entry)) return entry;
+    }
+  }
+  return goal;
+}
+
+export function kitchenBot(w: World, p: Body): Input {
+  const state = w.kitchen!;
+  const chef = state.chefs[p.id],
+    room = state.kitchens[chef.team];
+  const held = chef.item;
+  const find = (
+    kind: StationKind,
+    accept: (s: Station) => boolean = () => true,
+  ) =>
+    room.stations
+      .filter((s) => s.kind === kind && accept(s))
+      .sort((a, b) => distance(a, p) - distance(b, p))[0];
+  const dishes = room.stations.filter(
+    (s) =>
+      (s.kind === "assembly" || s.kind === "counter") &&
+      isPlate(s.item) &&
+      !s.item.dirty,
+  );
+  const order =
+    room.orders.find((o) =>
+      dishes.some((s) => matches(s.item as Dish, o.recipe)),
+    ) ?? room.orders[0];
+  const dish = dishes.find(
+    (s) =>
+      order &&
+      (s.item as Dish).steps.every((part) =>
+        (recipes[order.recipe].steps as readonly Step[]).some(
+          (step) =>
+            step.ingredient === part.ingredient && step.stage === part.stage,
+        ),
+      ),
+  );
+  const step =
+    order &&
+    (recipes[order.recipe].steps as readonly Step[]).find(
+      (part) =>
+        !(dish?.item as Dish | undefined)?.steps.some(
+          (added) => added.ingredient === part.ingredient,
+        ),
+    );
+  const empty = (s: Station) => !s.item && s.fire === undefined;
+  const board = room.stations.find(
+    (s) =>
+      s.kind === "board" && isFood(s.item) && s.item.kind === step?.ingredient,
+  );
+  const stove = room.stations.find(
+    (s) =>
+      s.kind === "stove" &&
+      isFood(s.item) &&
+      s.item.kind === step?.ingredient &&
+      s.fire === undefined,
+  );
+  const sink = find("sink", (s) => !!s.item) ?? find("sink");
+  const freeBoard = find("board", empty);
+  const fire = find("stove", (s) => s.fire !== undefined);
+  let station: Station | undefined;
+  let working = false;
+
+  if (held?.kind === "tool") {
+    station = fire ?? find("extinguisher");
+    working = !!fire;
+  } else if (isPlate(held)) {
+    station = held.dirty
+      ? find("sink", empty)
+      : room.orders.some((o) => matches(held, o.recipe))
+        ? find("serve")
+        : (find("assembly", empty) ?? find("counter", empty));
+  } else if (isFood(held)) {
+    station =
+      held.stage === "burnt" || held.kind !== step?.ingredient
+        ? find("bin")
+        : held.stage === "raw"
+          ? (freeBoard ?? find("bin"))
+          : held.stage === "cut" && step.stage === "cooked"
+            ? find("stove", empty)
+            : dish;
+  } else if (fire && room.tool) {
+    station = find("extinguisher");
+  } else if (dish && !step) {
+    station = dish;
+  } else if (!dish && order && room.clean.length) {
+    station = find("plate");
+  } else if (!dish && sink?.item) {
+    station = sink;
+    working = isPlate(sink.item) && sink.item.dirty;
+  } else if (!dish && room.plates.length) {
+    station = find("dirty");
+  } else if (step) {
+    if (stove) {
+      if (isFood(stove.item) && stove.item.stage !== "cut") station = stove;
+      else if (sink?.item) {
+        station = sink;
+        working = isPlate(sink.item) && sink.item.dirty;
+      }
+    } else if (board) {
+      station = board;
+      working = isFood(board.item) && board.item.stage === "raw";
+    } else {
+      station = freeBoard
+        ? find(step.ingredient)
+        : find(
+            "board",
+            (s) => isFood(s.item) && s.item.kind !== step.ingredient,
+          );
+    }
+  }
+
+  if (!station) return { x: 0, y: 0, action: false };
+  const approach = directions
+    .map((d) => ({
+      x: station.x + d.x * stationReach,
+      y: station.y + d.y * stationReach,
+    }))
+    .filter(
+      (q) =>
+        q.x >= radius &&
+        q.y >= radius &&
+        q.x <= room.width - radius &&
+        q.y <= room.height - radius &&
+        !blocked(room, q.x, q.y),
+    )
+    .sort((a, b) => distance(p, a) - distance(p, b))[0];
+  if (!approach) return { x: 0, y: 0, action: false };
+  const reach = distance(p, station);
+  const facingStation =
+    room.stations[
+      focus(
+        {
+          ...p,
+          fx: (station.x - p.x) / reach,
+          fy: (station.y - p.y) / reach,
+        },
+        room,
+      ) ?? -1
+    ] === station;
+  const ready = (reach < 67 && facingStation) || distance(p, approach) < 10;
+  const goal = ready ? station : kitchenWaypoint(room, p, approach);
+  const dx = goal.x - p.x,
+    dy = goal.y - p.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const { sx, sy, skew } = kitchenProjection;
+  const x = (dx * sx + dy * skew) / length,
+    y = (dy * sy) / length;
+  const strength = ready ? 0.32 : Math.min(1, Math.max(0.15, length / 24));
+  const focused =
+    ready &&
+    room.stations[
+      focus({ ...p, fx: dx / length, fy: dy / length }, room) ?? -1
+    ] === station;
+  return {
+    x: x * strength,
+    y: y * strength,
+    action: focused && !working,
+    kitchenWork: focused && working,
+  };
+}

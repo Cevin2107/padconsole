@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { roomCapacity } from "../packages/shared/model";
+import { roomCapacity, type World } from "../packages/shared/model";
 import { games, playableGameIds } from "../packages/shared/registry";
 import { io } from "socket.io-client";
 
@@ -100,3 +100,35 @@ test("Sumo supports one human with a bot and scores the surviving bot", async ({
     player.disconnect();
   }
 });
+
+for (const id of ["forklift-frenzy", "animal-kitchen", "zombie"] as const) {
+  test(`${id} drives bots added from the game lobby`, async ({ page }) => {
+    let world: World | undefined;
+    page.on("websocket", socket => socket.on("framereceived", ({ payload }) => {
+      if (typeof payload === "string" && payload.startsWith('42["world",'))
+        world = JSON.parse(payload.slice(2))[1] as World;
+    }));
+    await page.goto("/");
+    await page.getByRole("button", { name: "Chọn game", exact: true }).click();
+    await page.getByRole("button", { name: new RegExp(games[id].title) }).click();
+    await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
+    const add = page.getByRole("button", { name: "Thêm bot" });
+    await add.click();
+    await expect(page.locator(".chip")).toHaveCount(1);
+    await add.click();
+    await expect(page.locator(".chip")).toHaveCount(2);
+    await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
+    if (id === "animal-kitchen") {
+      await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
+      await page.getByRole("button", { name: "Vào bếp", exact: true }).click();
+    } else if (id === "zombie") {
+      await page.getByRole("button", { name: "Tiếp tục" }).click();
+      await page.getByRole("button", { name: /^Dễ/ }).click();
+      await page.getByRole("button", { name: "Tiếp tục" }).click();
+    }
+    await expect.poll(() =>
+      world?.players.filter(p => p.bot && Math.hypot(p.vx, p.vy) > .5).length ?? 0,
+      { timeout: 20_000 },
+    ).toBeGreaterThan(0);
+  });
+}
