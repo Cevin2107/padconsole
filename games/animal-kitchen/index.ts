@@ -6,20 +6,21 @@ export type Dish = { id: number; kind: "plate"; dirty: boolean; steps: Step[] };
 export type Item = Food | Dish | { id: number; kind: "tool" };
 export type Station = { kind: StationKind; x: number; y: number; item?: Item; progress?: number; fire?: number; extinguish?: number };
 export type Order = { id: number; recipe: Recipe; due: number; life: number };
-export type Flight = { item: Food; x: number; y: number; fromX: number; fromY: number; vx: number; vy: number; started: number };
+export type Flight = { item: Food; x: number; y: number; vx: number; vy: number; started: number };
 type Loose = { item: Item; x: number; y: number };
 export type KitchenStats = { score: number; served: number; missed: number; tips: number; combo: number; best: number; stars: number };
 export type Kitchen = {
   width: number; height: number; stations: Station[]; orders: Order[]; plates: Dish[];
   returns: { at: number; plate: Dish }[]; loose: Loose[]; flights: Flight[];
   clean: Dish[]; tool: boolean; next: number; issued: number; stats: KitchenStats;
+  rail?: { index: number; home: number; target: number; next: number; warned: boolean };
   notice?: { text: string; at: number; kind: "good" | "warn" };
 };
 export type Chef = {
   team: number; item?: Item; focus?: number; working?: number; feedback?: { text: string; at: number; kind: "good" | "warn" };
   prep: number; cook: number; wash: number; serve: number; fire: number;
 };
-export type KitchenState = { map: string; mode: KitchenMode; kitchens: Kitchen[]; chefs: Record<number, Chef>; serial: number; menu: Recipe[]; seed: number; size: number };
+export type KitchenState = { map: string; mode: KitchenMode; kitchens: Kitchen[]; chefs: Record<number, Chef>; serial: number; menu: Recipe[]; seed: number; size: number; practice: boolean };
 export type KitchenResult = { map: string; mode: KitchenMode; teams: KitchenStats[]; chefs: Record<number, Pick<Chef, "team" | "prep" | "cook" | "wash" | "serve" | "fire">> };
 export type KitchenHud = { item?: Item; hint: string; time: number; score: number; cool: number; feedback?: Chef["feedback"] };
 
@@ -46,12 +47,12 @@ function issue(state: KitchenState, room: Kitchen, time: number) {
   room.orders.push({ id: index, recipe, due: time + life, life });
 }
 
-export function setupKitchen(w: World, mapId?: string, mode: KitchenMode = "coop") {
+export function setupKitchen(w: World, mapId?: string, mode: KitchenMode = "coop", practice = false) {
   const map = kitchenById(mapId);
-  const teams = mode === "battle" ? 2 : 1;
+  const teams = mode === "battle" && !practice ? 2 : 1;
   const size = Math.ceil(w.players.length / teams);
   const state: KitchenState = {
-    map: map.id, mode, size, seed: Math.floor(random(w) * 1000), serial: 0,
+    map: map.id, mode, size, practice, seed: Math.floor(random(w) * 1000), serial: 0,
     chefs: Object.fromEntries(w.players.map((p, i) => [p.id, { team: i % teams, prep: 0, cook: 0, wash: 0, serve: 0, fire: 0 }])),
     menu: [...map.menu],
     kitchens: [],
@@ -63,19 +64,25 @@ export function setupKitchen(w: World, mapId?: string, mode: KitchenMode = "coop
       clean: Array.from({ length: Math.max(3, Math.ceil(size / 2)) }, () => ({ id: ++state.serial, kind: "plate", dirty: false, steps: [] })),
       stats: { score: 0, served: 0, missed: 0, tips: 0, combo: 0, best: 0, stars: 0 },
     };
+    if (map.id === "garden-lodge") {
+      const index = room.stations.findIndex(s => s.kind === "counter" && s.y < plan.height - tile);
+      const home = room.stations[index].x;
+      room.rail = { index, home, target: home, next: 24, warned: false };
+    }
     issue(state, room, 0);
     issue(state, room, 0);
     state.kitchens.push(room);
     w.players.filter(p => state.chefs[p.id].team === i).forEach((p, j) => {
-      const slots = Math.min(6, size);
-      p.x = room.width / 2 + (j % slots - (slots - 1) / 2) * 52;
-      p.y = tile * (j < slots ? 1.65 : 2.35);
+      const slots = Math.ceil(size / 2);
+      const top = j < slots;
+      p.x = room.width * (.17 + .66 * ((j % slots + .5) / slots));
+      p.y = top ? tile * 1.76 : room.height - tile * 1.76;
       p.fx = 0;
-      p.fy = -1;
+      p.fy = top ? -1 : 1;
     });
   }
   w.kitchen = state;
-  w.limit = mode === "endless" ? Number.MAX_SAFE_INTEGER : 300;
+  w.limit = practice || mode === "endless" ? Number.MAX_SAFE_INTEGER : 300;
 }
 
 function blocked(room: Kitchen, x: number, y: number) {
@@ -102,7 +109,7 @@ function focus(p: Body, room: Kitchen) {
     if (d > 90) return;
     const facing = (p.fx * dx + p.fy * dy) / d;
     const score = d - 45 * facing;
-    if (facing > .18 && score < best) {
+    if ((facing > .18 || d < 62) && score < best) {
       best = score;
       index = i;
     }
@@ -121,9 +128,9 @@ function add(plate: Dish, food: Food) {
 function serve(w: World, room: Kitchen, chef: Chef, plate: Dish) {
   const index = room.orders.findIndex(order => matches(plate, order.recipe));
   if (index < 0) {
-    room.stats.score -= 10;
+    if (!w.kitchen?.practice) room.stats.score -= 10;
     room.stats.combo = 0;
-    room.notice = { text: "Món sai · −10", at: w.t, kind: "warn" };
+    room.notice = { text: w.kitchen?.practice ? "Món chưa khớp đơn" : "Món sai · −10", at: w.t, kind: "warn" };
     message(chef, w, "Món chưa khớp đơn", "warn");
     return;
   }
@@ -135,13 +142,13 @@ function serve(w: World, room: Kitchen, chef: Chef, plate: Dish) {
   stats.tips += tip;
   stats.served++;
   const points = recipes[order.recipe].points + tip + Math.min(5, stats.combo) * 3;
-  stats.score += points;
+  if (!w.kitchen?.practice) stats.score += points;
   chef.serve++;
   delete chef.item;
   plate.steps = [];
   plate.dirty = true;
   room.returns.push({ plate, at: w.t + 3 });
-  room.notice = { text: recipes[order.recipe].name + " · +" + points, at: w.t, kind: "good" };
+  room.notice = { text: recipes[order.recipe].name + (w.kitchen?.practice ? " · Đã phục vụ" : " · +" + points), at: w.t, kind: "good" };
   message(chef, w, "Đã phục vụ");
 }
 
@@ -284,7 +291,7 @@ function moveChef(p: Body, input: Input, w: World, dt: number) {
   if (input.action) pick(w, state, room, chef, p, station);
   if (input.kitchenWork && station && target !== undefined) work(w, chef, station, target, dt);
   if (input.kitchenThrow && isFood(chef.item) && (chef.item.stage === "raw" || chef.item.stage === "cut")) {
-    room.flights.push({ item: chef.item, x: p.x, y: p.y, fromX: p.x, fromY: p.y, vx: p.fx * 405, vy: p.fy * 405, started: w.t });
+    room.flights.push({ item: chef.item, x: p.x, y: p.y, vx: p.fx * 405, vy: p.fy * 405, started: w.t });
     delete chef.item;
   }
 }
@@ -301,6 +308,22 @@ function update(w: World, dt: number) {
       walk(a, room, -dx * nudge, -dy * nudge);
       walk(b, room, dx * nudge, dy * nudge);
     }));
+    const rail = room.rail;
+    if (rail) {
+      const station = room.stations[rail.index];
+      if (w.t >= rail.next - 4 && !rail.warned) {
+        rail.warned = true;
+        room.notice = { text: "Bàn trung chuyển sắp di chuyển", at: w.t, kind: "warn" };
+      }
+      if (w.t >= rail.next) {
+        rail.target = rail.target === rail.home ? rail.home + tile : rail.home;
+        rail.next += 32;
+        rail.warned = false;
+      }
+      const direction = Math.sign(rail.target - station.x);
+      const x = station.x + direction * Math.min(Math.abs(rail.target - station.x), dt * 42);
+      if (!players.some(p => Math.abs(p.x - x) < half + radius && Math.abs(p.y - station.y) < half + radius)) station.x = x;
+    }
     for (const station of room.stations) {
       const item = station.item;
       if (station.kind === "stove" && isFood(item) && item.stage !== "burnt" && station.fire === undefined) {
@@ -355,6 +378,7 @@ function update(w: World, dt: number) {
       room.plates.push(entry.plate);
       return false;
     });
+    if (state.practice) for (const order of room.orders) order.due += dt;
     const overdue = room.orders.filter(order => order.due <= w.t).length;
     if (overdue) {
       room.stats.missed += overdue;
@@ -370,7 +394,7 @@ function update(w: World, dt: number) {
       issue(state, room, w.t);
       room.next = w.t + (burst ? 5 : state.mode === "endless" ? Math.max(5, 17 - w.t / 65) : Math.max(10, 23 - state.size));
     }
-    if (state.mode === "endless" && room.stats.missed >= 5) w.done = true;
+    if (!state.practice && state.mode === "endless" && room.stats.missed >= 5) w.done = true;
     const base = (state.map === "garden-lodge" ? 135 : 110) + state.size * 13;
     room.stats.stars = [base, base * 2, base * 3.5].filter(score => room.stats.score >= score).length;
   });
@@ -385,7 +409,7 @@ export function kitchenHud(w: World, id: number): KitchenHud | undefined {
   return {
     item: chef.item, hint: station ? stationNames[station.kind] : "Hướng về một trạm",
     feedback: chef.feedback, score: room.stats.score, cool: player?.cool ?? 0,
-    time: Math.ceil(Math.max(0, state.mode === "endless" ? w.t : w.limit - w.t)),
+    time: Math.ceil(Math.max(0, state.practice || state.mode === "endless" ? w.t : w.limit - w.t)),
   };
 }
 

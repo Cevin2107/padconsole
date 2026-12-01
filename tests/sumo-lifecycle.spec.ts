@@ -49,7 +49,7 @@ test("twenty completed Sumo rounds release canvases and keep JS heap growth belo
         );
       }, 110);
       try {
-        await expect(page.getByRole("button", { name: "Tái đấu" })).toBeVisible(
+        await expect(page.getByRole("button", { name: "Chơi lại" })).toBeVisible(
           { timeout: 14000 },
         );
       } finally {
@@ -59,7 +59,7 @@ test("twenty completed Sumo rounds release canvases and keep JS heap growth belo
       await expect(page.locator("canvas")).toHaveCount(0);
       if (i === 2) baseline = await heap();
       if (i === 19) last = await heap();
-      await page.getByRole("button", { name: "Tái đấu" }).click();
+      await page.getByRole("button", { name: "Chơi lại" }).click();
     }
     const growth = Math.round((last - baseline) / 1024);
     console.log(

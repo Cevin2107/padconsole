@@ -1,5 +1,8 @@
 import type { Body, GameId, Input, World } from "../../packages/shared/model";
 import { neutral, supportsBots } from "../../packages/shared/model";
+import { captureBot } from "../../games/crown-capture";
+import { symbolBot } from "../../games/symbol-survival";
+import { giftBot } from "../../games/gift-thief";
 import { tagRules } from "../../games/bomb-tag";
 import { kartBot } from "../../games/animal-kart";
 import { footballBot } from "../../games/animal-football";
@@ -110,6 +113,9 @@ function paintTiles(w: World, p: Body, brain: Brain) {
 }
 
 export function botInput(game: GameId, w: World, p: Body, brain: Brain): Input {
+  if (w.capture) return captureBot(w, p);
+  if (w.symbol) return symbolBot(w, p);
+  if (w.gift) return giftBot(w, p, p.id % 7);
   if (!p.alive || !supportsBots(game)) return neutral();
   if (game === "animal-kart") return kartBot(w, p);
   if (game === "animal-football") return footballBot(w, p);

@@ -765,14 +765,16 @@ details {
   gap: 13px;
   min-height: min(62svh, 390px);
 }
-.pad-split {
-  flex: 1;
+.joystick-split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
   gap: 0;
-  margin-inline: -16px;
   overflow: hidden;
+}
+.pad-split {
+  flex: 1;
+  margin-inline: -16px;
 }
 .pad-split .dash {
   place-self: center;

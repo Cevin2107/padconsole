@@ -103,8 +103,8 @@ export const footballRules = {
   speed: 245,
   radius: 25,
   charge: 0.8,
-  tackle: 0.19,
-  cooldown: 2.5,
+  tackle: 0.24,
+  cooldown: 1.65,
   celebration: 2.5,
   ball: 13,
 };

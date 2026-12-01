@@ -307,6 +307,28 @@ export function arena(canvas: HTMLCanvasElement) {
         }
       }
     }
+    for (const e of z.enemies) {
+      if (e.windup === undefined || !e.target || e.hp <= 0) continue;
+      if (e.pattern === 1) {
+        const a = Math.atan2(e.target.y - e.y, e.target.x - e.x),
+          d = Math.min(171, Math.hypot(e.target.x - e.x, e.target.y - e.y));
+        c.lineWidth = 37;
+        c.strokeStyle = "#ff715e55";
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(e.x, e.y);
+        c.lineTo(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d);
+        c.stroke();
+        c.setLineDash([8, 6]);
+        c.lineWidth = 3;
+        c.strokeStyle = "#ffbd8a";
+        c.stroke();
+        c.setLineDash([]);
+      } else if (e.pattern === 3) {
+        const r = 50 + 20 * Math.max(0, 1 - (e.windup - t) / 0.7);
+        ring(c, e.x, e.y, r, "#dfa1ff", 3);
+      }
+    }
     for (const h of z.hazards) {
       const warning = t < h.warn;
       oval(c, h.x, h.y, h.r, h.r, warning ? "#e84c6540" : "#fb6c4155");

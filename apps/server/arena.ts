@@ -21,8 +21,17 @@ import { useSpawn, ranks } from "../../games/color-rush";
 import { sumoRules } from "../../games/sumo-battle/config";
 import { botInput, createBrain, type Brain } from "./bots";
 import { zombieAdvance, zombieChoice } from "../../games/zombie-survival";
+import { captureHud, captureResults, setupCapture } from "../../games/crown-capture";
+import { crownMaps } from "../../games/crown-capture/maps";
+import { setupSymbol, symbolHud, symbolResults } from "../../games/symbol-survival";
+import { difficulties as symbolDifficulties, maps as symbolMaps, type SymbolSettings } from "../../games/symbol-survival/config";
+import { giftHud, setupGift, giftResults } from "../../games/gift-thief";
+import { giftMaps } from "../../games/gift-thief/maps";
+import { kitchenHud, setupKitchen } from "../../games/animal-kitchen";
+import { kitchens, modes, type KitchenMode } from "../../games/animal-kitchen/config";
+import { forkliftHud } from "../../games/forklift-frenzy";
 import { setupKart } from "../../games/animal-kart";
-import { balancedTeams, footballHud, setupFootball } from "../../games/animal-football";
+import { balancedTeams, footballHud, setupFootball, type FieldSkill } from "../../games/animal-football";
 import { stadiums, type FootballMode } from "../../games/animal-football/config";
 import { chooseTrack, votingTracks } from "../../games/animal-kart/tracks";
 import { cardCatalog } from "../../packages/cards/catalog";
@@ -74,6 +83,8 @@ export function createArena(
     seen: number;
     edges: number[];
     held: boolean;
+    footballSkillDown?: boolean;
+    giftItemDown?: boolean;
   }
   interface Room {
     pingChanged?: boolean;
@@ -85,6 +96,7 @@ export function createArena(
     cards?: CardMatch;
     botCardAt?: number;
     dealAt?: number;
+    cardPausedAt?: number;
     countdown: number;
     idle: number;
     tileSent?: number;
@@ -92,6 +104,7 @@ export function createArena(
     endAt?: number;
     shortSince?: number;
     lineupAt?: number;
+    footballNextSkills?: Record<number, FieldSkill | undefined>;
   }
   function tileUpdate(r: Room, full = false) {
     const grid = r.world?.territory;
@@ -156,14 +169,21 @@ export function createArena(
     announce(r);
   }
   function lobby(r: Room) {
+    r.view.kitchenPractice = undefined;
+    r.view.kitchenMap = undefined;
+    r.view.kitchenMode = undefined;
+    r.view.kitchenResult = undefined;
     r.view.football = undefined;
+    r.footballNextSkills = undefined;
     r.view.footballResult = undefined;
     r.view.mapVote = undefined;
     r.view.kartMap = undefined;
     r.view.kartResult = undefined;
+    r.view.forkliftResult = undefined;
     r.view.zombieResult = undefined;
     r.world = undefined;
     r.cards = undefined;
+    r.cardPausedAt = undefined;
     r.view.cards = undefined;
     r.view.cardSettings = undefined;
     r.view.sumoResult = undefined;
@@ -210,17 +230,33 @@ export function createArena(
     const settings = r.view.cardSettings!;
     r.cards = nextCards(settings, r.members.map((m) => m.id), next ? r.cards : undefined);
     r.view.cards = undefined;
+    r.cardPausedAt = undefined;
     r.view.phase = "COUNTDOWN";
     r.view.count = 2;
     r.dealAt = Date.now() + 1400;
   }
   function fresh(r: Room) {
+    const nextSkills = r.footballNextSkills;
+    r.footballNextSkills = undefined;
     const v = r.view;
     v.tagResult = undefined;
     v.zombieResult = undefined;
     r.world = newWorld(v.seats, v.map, randomInt(0x7fffffff), games[v.game]);
+    if (r.world.capture) { setupCapture(r.world, v.captureMap); v.captureResult = undefined; }
+    if (r.world.symbol && v.symbolSettings) setupSymbol(r.world, v.symbolSettings);
+    v.symbolResult = undefined;
+    if (r.world.gift) { setupGift(r.world, v.giftMap); v.giftResult = undefined; }
+    if (r.world.kitchen) {
+      setupKitchen(r.world, v.kitchenMap, v.kitchenMode, v.kitchenPractice);
+      v.kitchenResult = undefined;
+    }
     if (r.world.football && v.football) {
       setupFootball(r.world, v.football);
+      if (nextSkills) {
+        for (const [id, player] of Object.entries(r.world.football.players)) {
+          player.skill = nextSkills[Number(id)];
+        }
+      }
       v.footballResult = undefined;
     }
     if (r.world.kart) {
@@ -249,6 +285,7 @@ export function createArena(
     for (const m of r.members) {
       m.input = neutral();
       m.held = false;
+      m.footballSkillDown = false;
       if (m.brain) {
         m.brain.thinkAt = 0;
         m.brain.target = undefined;
@@ -260,7 +297,11 @@ export function createArena(
     for (const member of r.members) {
       member.input = neutral();
       member.held = false;
+      member.footballSkillDown = false;
       member.seen = -Infinity;
+    }
+    if (r.world?.capture) for (const fighter of Object.values(r.world.capture.fighters)) {
+      fighter.charge = fighter.queued = undefined;
     }
     if (r.world?.football) for (const player of Object.values(r.world.football.players)) {
       player.held = false;
@@ -269,9 +310,9 @@ export function createArena(
   }
   function startVote(r: Room) {
     r.world = undefined;
-    const options = r.view.game === "animal-football" ? [...stadiums.map((s)=>s.id), "random"] : r.view.game === "sumo" ? [...maps] : votingTracks(r.members.length)
+    const options = r.view.game === "crown-capture" ? crownMaps.map(map => map.id) : r.view.game === "gift-thief" ? giftMaps.map(map => map.id) : r.view.game === "animal-kitchen" ? kitchens.map(kitchen => kitchen.id) : r.view.game === "animal-football" ? [...stadiums.map((s)=>s.id), "random"] : r.view.game === "sumo" ? [...maps] : votingTracks(r.members.length)
       .filter((track) => track.max >= r.members.length).map((track) => track.id);
-    r.view.mapVote = { until: Date.now() + (r.view.game === "animal-football" ? 15000 : 10000), options, votes: {} };
+    r.view.mapVote = { until: Date.now() + (r.view.game === "animal-kitchen" ? 20000 : ["animal-football", "gift-thief", "crown-capture"].includes(r.view.game) ? 15000 : 10000), options, votes: {} };
     r.view.phase = "MAP_VOTE";
   }
   function revealVote(r: Room, ballot: NonNullable<RoomView["mapVote"]>) {
@@ -279,18 +320,34 @@ export function createArena(
     for (const vote of Object.values(ballot.votes)) totals.set(vote, (totals.get(vote) ?? 0) + 1);
     const highest = Math.max(...totals.values());
     const winners = ballot.options.filter((id) => totals.get(id) === highest);
-    ballot.winner = winners[randomInt(winners.length)];
+    ballot.winner = r.view.game === "crown-capture" && highest === 0 ? crownMaps[0].id : winners[randomInt(winners.length)];
     if (r.view.game === "animal-football" && ballot.winner === "random") ballot.winner = stadiums[randomInt(stadiums.length)].id;
     ballot.until = Date.now() + 1200;
     if (r.view.game === "sumo") r.view.map = maps.find((map) => map === ballot.winner)!;
     else if (r.view.game === "animal-football") r.view.football!.stadium = ballot.winner;
+    else if (r.view.game === "animal-kitchen") r.view.kitchenMap = ballot.winner;
+    else if (r.view.game === "crown-capture") r.view.captureMap = ballot.winner;
+    else if (r.view.game === "gift-thief") r.view.giftMap = ballot.winner;
     else r.view.kartMap = ballot.winner;
     announce(r);
   }
   function endRound(r: Room) {
     const w = r.world!,
       v = r.view;
-    if(w.football) v.footballResult={score:w.football.score,players:w.football.players,elapsed:w.football.elapsed};
+    if (w.capture) v.captureResult = captureResults(w);
+    if (w.symbol) v.symbolResult = symbolResults(w);
+    if (w.gift) v.giftResult = giftResults(w);
+    if (w.kitchen) {
+      const { map, mode, kitchens, chefs } = w.kitchen;
+      v.kitchenResult = { map, mode, teams: kitchens.map(room => room.stats),
+        chefs: Object.fromEntries(Object.entries(chefs).map(([id, { team, prep, cook, wash, serve, fire }]) => [id, { team, prep, cook, wash, serve, fire }])) };
+    }
+    if (w.football) {
+      v.footballResult = { score: w.football.score, players: w.football.players, elapsed: w.football.elapsed };
+      r.footballNextSkills = Object.fromEntries(Object.entries(w.football.players).map(([id, p]) => [
+        id, p.skill ?? (p.skillBoost === -1 ? "strike" : undefined),
+      ]));
+    }
     if (w.zombie) {
       const z = w.zombie;
       const awards: [string, (p: World["players"][number]) => number][] = [
@@ -303,6 +360,9 @@ export function createArena(
         return { title, id: best.id, value: title === "Survivor" ? -metric(best) : metric(best) };
       }) };
     }
+    if (w.forklift) v.forkliftResult = w.players.map(p => ({
+      id: p.id, rank: forkliftHud(w, p.id).rank, score: w.forklift!.trucks[p.id].totalPoints, delivered: w.forklift!.trucks[p.id].totalDelivered,
+    })).sort((a, b) => a.rank - b.rank);
     if (w.kart) v.kartResult = { at: w.t, cars: Object.values(w.kart.cars).sort((a,b)=>a.rank-b.rank) };
     if (w.tag) {
       const order = [...w.players].sort((a, b) => Number(b.alive) - Number(a.alive) || b.outAt - a.outAt).map((p) => p.id);
@@ -396,7 +456,15 @@ export function createArena(
       y: z.number().min(-1).max(1),
       action: z.boolean(),
       shoot: z.boolean().optional(),
+      forkUp: z.boolean().optional(),
+      forkDown: z.boolean().optional(),
+      forkFling: z.boolean().optional(),
+      forkBoost: z.boolean().optional(),
+      forkReset: z.boolean().optional(),
+      giftItem: z.boolean().optional(),
+      kitchenWork: z.boolean().optional(),
       cancelShot: z.boolean().optional(),
+      footballSkill: z.boolean().optional(),
       sprint: z.boolean().optional(),
       gas: z.boolean().optional(),
       brake: z.boolean().optional(),
@@ -510,6 +578,7 @@ export function createArena(
         member.away = 0;
         member.input = neutral();
         member.held = false;
+        member.footballSkillDown = false;
         member.ping = member.pingAt = undefined;
         const code = r.view.code;
         member.detach = (message) => {
@@ -540,7 +609,7 @@ export function createArena(
       }
     });
     s.on("cardAction", (raw) => {
-      if (!room?.cards || room.view.phase !== "PLAYING" || !member || member.socket !== s.id || !member.online) return;
+      if (!room?.cards || room.view.phase !== "PLAYING" || room.view.paused || !member || member.socket !== s.id || !member.online) return;
       const action = cardActionSchema.safeParse(raw);
       if (!action.success) return s.emit("cardError", "Nước đi không hợp lệ.");
       try {
@@ -651,9 +720,20 @@ export function createArena(
       const pressed = v.data.action && !member.held;
       member.held = v.data.action;
       const footballer=room.world?.football?.players[member.id];
+      const skillPressed = !!footballer && !!v.data.footballSkill && !member.footballSkillDown;
+      member.footballSkillDown = !!v.data.footballSkill;
       const quickShot=!!footballer&&!footballer.held&&!!member.input.shoot&&!v.data.shoot&&!v.data.cancelShot;
       const cancelShot=!!footballer&&(member.input.cancelShot||v.data.cancelShot);
-      member.input = { ...v.data, action: member.input.action || pressed, cancelShot, quickShot: !cancelShot && (member.input.quickShot || quickShot) };
+      const actionEdges = !!(room.world?.kitchen || room.world?.gift || room.world?.capture || room.world?.symbol);
+      member.input = {
+        ...v.data, action: member.input.action || pressed, cancelShot,
+        footballSkill: member.input.footballSkill || skillPressed,
+        giftItem: !!(room.world?.gift || room.world?.capture) && (member.input.giftItem || (v.data.giftItem && !member.giftItemDown)),
+        quickShot: !cancelShot && (member.input.quickShot || quickShot),
+        kitchenDash: actionEdges && (member.input.kitchenDash || (v.data.sprint && !member.input.sprint)),
+        kitchenThrow: actionEdges && (member.input.kitchenThrow || (v.data.drift && !member.input.drift)),
+      };
+      member.giftItemDown = v.data.giftItem;
     });
     s.on("command", (raw, payload) => {
       const r = room;
@@ -676,6 +756,12 @@ export function createArena(
           "kickPlayer",
           "kartChangeMap",
           "kartRematch",
+          "kitchenMode",
+          "kitchenCook",
+          "kitchenPractice",
+          "kitchenExitPractice",
+          "kitchenRematch",
+          "kitchenChange",
           "footballShuffle",
           "footballAssign",
           "footballVote",
@@ -683,10 +769,27 @@ export function createArena(
           "footballReplay",
           "footballPlay",
           "finishMapVote",
+          "giftChange",
+          "symbolSettings",
         ])
         .safeParse(raw);
       if (!cmd.success) return;
       switch (cmd.data) {
+        case "symbolSettings": {
+          if (v.game !== "symbol-survival" || v.phase !== "TUTORIAL") return;
+          const settings = z.object({ map: z.string(), difficulty: z.string(), controllerSymbol: z.boolean() }).safeParse(payload);
+          if (!settings.success || !Object.hasOwn(symbolMaps, settings.data.map) || !Object.hasOwn(symbolDifficulties, settings.data.difficulty)) return;
+          v.symbolSettings = settings.data as SymbolSettings;
+          break;
+        }
+        case "giftChange":
+          if (v.game !== "gift-thief" || v.phase !== "FINAL_RESULT" || v.queue.length !== 1) return;
+          v.round = 1;
+          v.match = {};
+          v.points = {};
+          v.roundScore = {};
+          startVote(r);
+          break;
         case "finishMapVote":
           if (v.phase !== "MAP_VOTE" || !v.mapVote || v.mapVote.winner) return;
           revealVote(r, v.mapVote);
@@ -782,7 +885,39 @@ export function createArena(
             v.football={teams:balancedTeams(randomized),mode:"classic",replay:true};
             v.phase="FOOTBALL_TEAMS";
           }
-          else if (v.game === "animal-kart" || v.game === "sumo") startVote(r);
+          else if (v.game === "animal-kitchen") {
+            if (v.kitchenMode === "battle" && (r.members.length < 4 || r.members.length % 2))
+              return problem(s, "Đấu bếp cần số người chẵn từ 4 đến 12.");
+            startVote(r);
+          }
+          else if (v.game === "animal-kart" || v.game === "sumo" || v.game === "gift-thief" || v.game === "crown-capture") startVote(r);
+          else fresh(r);
+          break;
+        case "kitchenMode":
+          if (v.game !== "animal-kitchen" || v.phase !== "TUTORIAL" ||
+              typeof payload !== "string" || !Object.hasOwn(modes, payload)) return;
+          v.kitchenMode = payload as KitchenMode;
+          break;
+        case "kitchenPractice":
+        case "kitchenCook":
+          if (v.game !== "animal-kitchen" || v.phase !== "KITCHEN_BRIEF") return;
+          v.kitchenPractice = cmd.data === "kitchenPractice";
+          fresh(r);
+          break;
+        case "kitchenExitPractice":
+          if (v.game !== "animal-kitchen" || !v.kitchenPractice) return;
+          v.kitchenPractice = false;
+          v.paused = false;
+          v.count = 0;
+          v.phase = "KITCHEN_BRIEF";
+          r.world = undefined;
+          resetControls(r);
+          break;
+        case "kitchenRematch":
+        case "kitchenChange":
+          if (v.game !== "animal-kitchen" || v.phase !== "FINAL_RESULT" || v.queue.length !== 1) return;
+          Object.assign(v, { round: 1, match: {}, points: {}, roundScore: {} });
+          if (cmd.data === "kitchenChange") startVote(r);
           else fresh(r);
           break;
         case "footballShuffle": {
@@ -832,15 +967,26 @@ export function createArena(
           fresh(r);
           break;
         case "pause":
-          if (v.cardSettings) return;
-          if (v.phase !== "PLAYING") return;
+          if (v.phase !== "PLAYING" || v.paused) return;
           v.paused = true;
+          if (r.cards) {
+            r.cardPausedAt = Date.now();
+            break;
+          }
           resetControls(r);
           if (r.world) snapshot(r, true);
           break;
         case "resume":
           if (!v.paused) return;
           v.paused = false;
+          if (r.cards && r.cardPausedAt !== undefined) {
+            const elapsed = Date.now() - r.cardPausedAt;
+            if (r.cards.deadline) r.cards.deadline += elapsed;
+            if (r.botCardAt) r.botCardAt += elapsed;
+            r.cardPausedAt = undefined;
+            v.cards = publicCards(r.cards);
+            break;
+          }
           v.phase = "COUNTDOWN";
           v.count = 3;
           r.countdown = 3;
@@ -901,6 +1047,7 @@ export function createArena(
         member.away = Date.now();
         member.input = neutral();
         member.held = false;
+        member.footballSkillDown = false;
         const body = room.world?.players.find((p) => p.id === member?.id);
         if (body && (room.world?.territory || room.view.game === "sumo")) {
           body.online = false;
@@ -966,7 +1113,7 @@ export function createArena(
           if (r.pingChanged && isPartyWaiting(v.phase)) announce(r);
         }
         if (v.cardSettings) {
-          if (r.cards && step % 6 === 0) {
+          if (r.cards && !v.paused && step % 6 === 0) {
             if (v.phase === "COUNTDOWN" && Date.now() >= (r.dealAt ?? 0)) {
               r.cards.deadline = v.cardSettings.timer ? Date.now() + v.cardSettings.timer * 1000 : 0;
               updateCards(r);
@@ -989,11 +1136,22 @@ export function createArena(
             if (!ballot.winner) revealVote(r, ballot);
             else {
               v.mapVote = undefined;
-              if(v.game==="animal-football") v.phase="FOOTBALL_MODE";
+              if (v.game === "animal-kitchen") v.phase = "KITCHEN_BRIEF";
+              else if (v.game === "gift-thief" || v.game === "crown-capture") {
+                fresh(r);
+                v.phase = "GIFT_INTRO";
+                r.lineupAt = Date.now() + 2300;
+              }
+              else if(v.game==="animal-football") v.phase="FOOTBALL_MODE";
               else fresh(r);
               announce(r);
             }
           }
+          continue;
+        }
+        if (v.phase === "GIFT_INTRO") {
+          if (Date.now() >= (r.lineupAt ?? 0)) { v.phase = "COUNTDOWN"; announce(r); }
+          if (r.world && step % 2 === 0) snapshot(r);
           continue;
         }
         if(v.phase==="FOOTBALL_LINEUP"){
@@ -1057,6 +1215,10 @@ export function createArena(
           for (const m of r.members) {
             m.input.action = false;
             m.input.quickShot = false;
+            m.input.footballSkill = false;
+            m.input.giftItem = false;
+            m.input.kitchenDash = false;
+            m.input.kitchenThrow = false;
             m.input.cancelShot = false;
           }
           if (step % 2 === 0 || r.world.done) {
@@ -1077,6 +1239,11 @@ export function createArena(
                         ? "Tăng tốc"
                         : "",
                   t: r.world.t,
+                  ...(r.world.capture ? { capture: captureHud(r.world, p.id) } : {}),
+                  ...(r.world.forklift ? { forklift: forkliftHud(r.world, p.id) } : {}),
+                  ...(r.world.symbol ? { symbol: symbolHud(r.world, p.id) } : {}),
+                  ...(r.world.gift ? { gift: giftHud(r.world, p.id) } : {}),
+                  ...(r.world.kitchen ? { kitchen: kitchenHud(r.world, p.id) } : {}),
                   ...(r.world.football ? {football:footballHud(r.world,p.id)} : {}),
                   ...(r.world.zombie ? {
                     zombie: {
@@ -1087,7 +1254,14 @@ export function createArena(
                     },
                   } : {}),
                   ...(r.world.kart ? {
-                    kart: { ...r.world.kart.cars[p.id], finalLap: r.world.kart.finalLap },
+                    kart: {
+                      ...r.world.kart.cars[p.id],
+                      finalLap: r.world.kart.finalLap,
+                      trackAlert: r.world.kart.trackAlert &&
+                        r.world.t - r.world.kart.trackAlert.at < 3.6
+                        ? r.world.kart.trackAlert.label
+                        : undefined,
+                    },
                   } : {}),
                   ...(r.world.tag ? {
                     carrying: r.world.holder === p.id,

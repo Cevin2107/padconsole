@@ -1,0 +1,78 @@
+@media (orientation: landscape) {
+  .active-phone:has(.joystick-split),
+  .zi-phone:has(.zi-touch) {
+    width: 100%;
+    height: 100svh;
+    min-height: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+
+  .active-phone:has(.joystick-split) > .topbar,
+  .zi-phone:has(.zi-touch) > .zi-phone-top {
+    margin: 0;
+    flex: none;
+    min-height: 48px;
+    padding-inline: max(12px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
+  }
+
+  .active-phone:has(> .controller-fullscreen[data-playing="true"]) > .topbar,
+  #root:has(> .controller-fullscreen[data-playing="true"]) .zi-phone-top {
+    padding-right: calc(max(12px, env(safe-area-inset-right)) + 48px);
+  }
+
+  .controller-fullscreen[data-playing="true"] {
+    top: calc(env(safe-area-inset-top) + 2px);
+    right: max(8px, env(safe-area-inset-right));
+    bottom: auto;
+    width: 44px;
+    height: 44px;
+  }
+
+  .active-phone > :has(> .joystick-split) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-inline: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .active-phone .joystick-split,
+  .zi-phone .joystick-split {
+    flex: 1;
+    min-height: 0;
+    margin-inline: 0;
+    gap: 0;
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .joystick-split > :last-child:not(.stick) {
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+
+  .joystick-split > .controller-actions {
+    display: grid;
+    place-items: center;
+  }
+
+  .joystick-split > .stick {
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+    border-right: 1px solid #a3b0c233;
+    border-radius: 0;
+    background: linear-gradient(140deg, #7494bd22, #060f171f);
+  }
+
+  .active-phone .kart-steering {
+    padding: 0 8px 0 max(8px, env(safe-area-inset-left));
+    border-right: 1px solid #a3b0c233;
+  }
+
+  .active-phone .kart-actions {
+    padding-left: 8px;
+  }
+}

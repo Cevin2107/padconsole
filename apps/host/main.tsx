@@ -1,8 +1,18 @@
+import { SymbolParty, SymbolPreview, SymbolSetup, SymbolResults } from "../../games/symbol-survival/ui";
 import { gameTutorial } from "../../packages/shared/game-tutorial";
 import React, { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import Phaser from "phaser";
+import { createCapture3D } from "../../games/crown-capture/scene";
+import { CaptureParty, CapturePreview, CaptureResults } from "../../games/crown-capture/ui";
+import { GiftScene } from "../../games/gift-thief/scene";
+import { createForklift3D } from "../../games/forklift-frenzy/scene";
+import { ForkliftParty, ForkliftPreview, ForkliftResults } from "../../games/forklift-frenzy/ui";
+import { createGift3D } from "../../games/gift-thief/three-scene";
+import { GiftParty, GiftPreview, GiftResults } from "../../games/gift-thief/ui";
+import { KitchenBrief, KitchenModePicker, KitchenParty, KitchenPreview, KitchenResults } from "../../games/animal-kitchen/ui";
 import { ZombieParty, ZombieResults } from "../../games/zombie-survival/ui";
+import { HostControls } from "./controls";
 import { ArenaScene } from "./scene";
 import { BombTagScene } from "../../games/bomb-tag/scene";
 import { BombHud, BombResults } from "../../games/bomb-tag/ui";
@@ -42,12 +52,18 @@ import {
 } from "../../packages/shared/chrome";
 import "../../packages/shared/entry.css";
 import "../../packages/shared/style.css";
+import "./controls.css";
 const hues: Record<PlayableGameId, string> = {
+  "forklift-frenzy": "174",
+  "crown-capture": "42",
   sumo: "145",
   color: "293",
   "bomb-tag": "341",
   "animal-kart": "174",
   "animal-football": "121",
+  "animal-kitchen": "34",
+  "gift-thief": "328",
+  "symbol-survival": "188",
   zombie: "270",
 };
 const cmd = (name: string, value?: unknown) => {
@@ -64,14 +80,20 @@ function Board({ r }: { r: RoomView }) {
   const [tv, setTv] = useState<World>();
   const color = r.game === "color";
   const sumo = r.game === "sumo";
+  const capture = r.game === "crown-capture";
+  const gift = r.game === "gift-thief";
+  const forklift = r.game === "forklift-frenzy";
   const tag = r.game === "bomb-tag";
   const kart = r.game === "animal-kart";
   const football = r.game === "animal-football";
   useEffect(() => {
+    const forklift3d = forklift && parent.current ? createForklift3D(parent.current) : undefined;
+    const gift3d = gift && parent.current ? createGift3D(parent.current) : undefined;
+    const capture3d = capture && parent.current ? createCapture3D(parent.current) : undefined;
     const scene = color
       ? new TempleScene(() => socket.emit("syncTiles"))
-      : tag ? new BombTagScene() : kart ? new KartScene() : football ? new FootballScene() : new ArenaScene(r.game);
-    const game = new Phaser.Game({
+      : gift ? new GiftScene() : tag ? new BombTagScene() : kart ? new KartScene() : football ? new FootballScene() : new ArenaScene(r.game);
+    const game = forklift3d || gift3d || capture3d ? undefined : new Phaser.Game({
       type: sumo ? Phaser.CANVAS : Phaser.AUTO,
       width: 1920,
       height: 1080,
@@ -82,8 +104,11 @@ function Board({ r }: { r: RoomView }) {
       fps: sumo ? { target: 60 } : { target: 60, limit: 60 },
     });
     function update(w: World) {
-      scene.snapshot(w);
-      if (tag || kart || football) setTv(w);
+      if (forklift3d) forklift3d.snapshot(w);
+      else if (capture3d) capture3d.snapshot(w);
+      else if (gift3d) gift3d.snapshot(w);
+      else scene.snapshot(w);
+      if (forklift || capture || gift || tag || kart || football) setTv(w);
       if (color)
         setTv((old) =>
           old?.territory?.revision === w.territory?.revision &&
@@ -112,10 +137,17 @@ function Board({ r }: { r: RoomView }) {
     return () => {
       socket.off("world", update);
       socket.off("tiles", tiles);
-      game.destroy(true);
+      game?.destroy(true);
+      forklift3d?.destroy();
+      gift3d?.destroy();
+      capture3d?.destroy();
     };
   }, [r.round, r.leg, r.game]);
-  const urgent = football ? !!tv?.football && (tv.football.overtime || tv.football.elapsed >= 150) : kart ? !!tv?.kart?.finalLap : (color || sumo || tag) && time <= 10;
+  const delivery = tv?.forklift?.event?.t;
+  useEffect(() => {
+    if (forklift && delivery !== undefined && r.phase === "PLAYING") effect(880);
+  }, [delivery, forklift, r.phase]);
+  const urgent = capture ? time <= 20 : forklift ? !!tv?.forklift && tv.forklift.roundEnd - tv.t <= 5 : gift ? time <= 30 : football ? !!tv?.football && (tv.football.overtime || tv.football.elapsed >= 150) : kart ? !!tv?.kart?.finalLap : (color || sumo || tag) && time <= 10;
   useEffect(() => {
     if (!r.paused && r.phase === "PLAYING") return music(urgent, sumo);
   }, [r.paused, r.phase, urgent, sumo]);
@@ -124,8 +156,8 @@ function Board({ r }: { r: RoomView }) {
       effect(time <= 3 ? 740 : 520);
   }, [time, color, sumo, r.phase]);
   useEffect(() => {
-    if (tag && time > 0 && time <= 5 && r.phase === "PLAYING" && !r.paused) effect(580 + (5 - time) * 95);
-  }, [tag, time, r.phase, r.paused]);
+    if ((tag || capture) && time > 0 && time <= 5 && r.phase === "PLAYING" && !r.paused) effect(580 + (5 - time) * 95);
+  }, [tag, capture, time, r.phase, r.paused]);
   const [go, setGo] = useState(false);
   useEffect(() => {
     if (r.phase === "PLAYING") {
@@ -138,19 +170,19 @@ function Board({ r }: { r: RoomView }) {
   return (
     <div className="stage">
       <div ref={parent} className="canvas" />
-      {football ? <FootballParty room={r} world={tv} pause={() => cmd("pause")} /> : kart ? <KartParty room={r} world={tv} pause={() => cmd("pause")} /> : tag ? <BombHud room={r} world={tv} pause={() => cmd("pause")} /> : sumo ? (
+      {forklift ? <ForkliftParty room={r} world={tv} /> : capture ? <CaptureParty room={r} world={tv} /> : gift ? <GiftParty room={r} world={tv} /> : football ? <FootballParty room={r} world={tv} /> : kart ? <KartParty room={r} world={tv} /> : tag ? <BombHud room={r} world={tv} /> : sumo ? (
         <SumoHud
           room={r}
           world={tv}
           seconds={time}
-          pause={() => cmd("pause")}
+
         />
       ) : color ? (
         <TerritoryHud
           room={r}
           world={tv}
           seconds={r.phase === "TIME_UP" ? 0 : time}
-          pause={() => cmd("pause")}
+
         />
       ) : (
         <div className="hud">
@@ -159,7 +191,6 @@ function Board({ r }: { r: RoomView }) {
             {r.game === "color" ? "Sàn disco" : r.map} · Hiệp {r.round}/
             {r.rounds} · {time}s
           </span>
-          {!r.paused && <button onClick={() => cmd("pause")}>Tạm dừng</button>}
         </div>
       )}
       {!r.paused &&
@@ -172,66 +203,7 @@ function Board({ r }: { r: RoomView }) {
               : r.count || "GO!"}
           </div>
         )}
-      {r.paused && (
-        <div className="pause-overlay">
-          <section className="pause-panel" aria-labelledby="pause-title">
-            <h2 id="pause-title">Tạm dừng</h2>
-            <button className="primary wide" onClick={() => cmd("resume")}>
-              Tiếp tục
-            </button>
-            <div className="pause-actions">
-              <button className="secondary" onClick={() => cmd("restart")}>
-                Chơi lại hiệp
-              </button>
-              <button className="secondary" onClick={() => cmd("lobby")}>
-                Về sảnh
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
     </div>
-  );
-}
-function Settings() {
-  const [, refresh] = useState(0);
-  const save = () => {
-    localStorage.setItem("arena.audio", JSON.stringify(prefs));
-    refresh((n) => n + 1);
-  };
-  return (
-    <details className="settings">
-      <summary>Âm thanh và hiệu ứng</summary>
-      {(["master", "music", "sfx"] as const).map((k, i) => (
-        <label key={k}>
-          {["Âm lượng chung", "Nhạc nền", "Hiệu ứng âm thanh"][i]}
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step=".05"
-            value={prefs[k]}
-            onChange={(e) => {
-              prefs[k] = +e.target.value;
-              save();
-            }}
-          />
-        </label>
-      ))}
-      {(["shake", "flash"] as const).map((k, i) => (
-        <label key={k}>
-          <input
-            type="checkbox"
-            checked={prefs[k]}
-            onChange={(e) => {
-              prefs[k] = e.target.checked;
-              save();
-            }}
-          />
-          {["Rung màn hình", "Chớp khi va chạm"][i]}
-        </label>
-      ))}
-    </details>
   );
 }
 function Selection({ r }: { r: RoomView }) {
@@ -243,7 +215,7 @@ function Selection({ r }: { r: RoomView }) {
     colorRules.defaultDuration,
   );
   const hasColor = queue.includes("color");
-  const singleTag = queue.length === 1 && (queue[0] === "bomb-tag" || queue[0] === "animal-kart" || queue[0] === "animal-football" || queue[0] === "zombie");
+  const singleTag = queue.length === 1 && (queue[0] === "symbol-survival" || queue[0] === "forklift-frenzy" || queue[0] === "crown-capture" || queue[0] === "gift-thief" || queue[0] === "bomb-tag" || queue[0] === "animal-kart" || queue[0] === "animal-football" || queue[0] === "zombie" || queue[0] === "animal-kitchen");
   const roundOptions = singleTag ? [1] : hasColor ? colorRules.rounds : [1, 2, 3];
   const selectedRounds = singleTag ? 1 : roundOptions.some((n) => n === rounds) ? rounds : 3;
   const randomize = (size: number) => {
@@ -301,8 +273,8 @@ function Selection({ r }: { r: RoomView }) {
                 setQueue([id, ...queue.slice(1)]);
               }}
             >
-              <span className={"game-art " + (id === "bomb-tag" ? "tag-cover" : "")}>
-                {id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
+              <span className={"game-art " + (id === "bomb-tag" ? "tag-cover" : "")} aria-hidden="true">
+                {id === "symbol-survival" ? <SymbolPreview /> : id === "forklift-frenzy" ? <ForkliftPreview /> : id === "crown-capture" ? <CapturePreview live /> : id === "gift-thief" ? <GiftPreview /> : id === "animal-kitchen" ? <KitchenPreview /> : id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
                   className="game-cover"
                   src={"/covers/" + id + ".webp"}
                   alt=""
@@ -640,36 +612,17 @@ function Roster({ r }: { r: RoomView }) {
     </section>
   );
 }
-function FullscreenButton() {
-  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
-  useEffect(() => {
-    const update = () => setFullscreen(Boolean(document.fullscreenElement));
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, []);
-  const supported = document.fullscreenEnabled;
-  return (
-    <button
-      type="button"
-      className="secondary compact host-fullscreen"
-      disabled={!supported && !fullscreen}
-      title={supported ? undefined : "Trình duyệt không hỗ trợ toàn màn hình"}
-      onClick={() => {
-        void (document.fullscreenElement
-          ? document.exitFullscreen()
-          : document.documentElement.requestFullscreen()
-        ).catch(() => {});
-      }}
-    >
-      {fullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
-    </button>
-  );
-}
 function App() {
   const { room: r, error, online } = useRoom("host");
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [r?.phase]);
+  return <>
+    <HostScreen room={r} error={error} online={online} />
+    <HostControls room={r} command={cmd} replayZombie={() => { unlock(); socket.emit("zombieReplay", false); }} />
+  </>;
+}
+function HostScreen({ room: r, error, online }: { room?: RoomView; error: string; online: boolean }) {
   if (!r)
     return (
       <main>
@@ -689,10 +642,14 @@ function App() {
   )
     return <><InviteMenu room={r} floating /><CardTable room={r} /></>;
   if (r.game === "zombie" && ["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
-    return <ZombieParty room={r} command={cmd} />;
+    return <ZombieParty room={r} />;
   if (r.game === "zombie" && r.zombieResult && r.phase.endsWith("RESULT"))
-    return <ZombieResults room={r} command={cmd} />;
-  if (["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
+    return <ZombieResults room={r} />;
+  if (r.game === "animal-kitchen" && ["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
+    return <><InviteMenu room={r} floating /><KitchenParty room={r} command={cmd} /></>;
+  if (r.game === "symbol-survival" && ["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
+    return <SymbolParty key={r.roundKey} room={r} />;
+  if (["GIFT_INTRO", "COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
     return <><InviteMenu room={r} floating /><Board r={r} /></>;
   const game = games[r.game],
     result = r.phase.endsWith("RESULT");
@@ -707,16 +664,12 @@ function App() {
             {"Mã phòng " + r.code + (online ? "" : " · Mất kết nối")}
           </Connection>
           {r.phase !== "LOBBY" && <InviteMenu key={r.phase} room={r} />}
-          {r.phase !== "LOBBY" && (
-            <button className="secondary compact" onClick={() => cmd("lobby")}>
-              Về sảnh
-            </button>
-          )}
         </div>
       </header>
       {r.phase === "LOBBY" && <Lobby room={r} />}
       {r.phase === "GAME_SELECTION" && <Selection r={r} />}
       {r.phase === "MAP_VOTE" && <MapVote room={r} />}
+      {r.phase === "KITCHEN_BRIEF" && <KitchenBrief room={r} command={cmd} />}
       {r.football && ["FOOTBALL_TEAMS","FOOTBALL_MODE","FOOTBALL_LINEUP"].includes(r.phase) && <FootballSetupScreen room={r} command={cmd} />}
       {r.phase === "TUTORIAL" && r.cardSettings && (
         <section className="brief">
@@ -749,13 +702,14 @@ function App() {
         <section className="brief">
           <img src={"/art/" + game.icon + ".svg"} alt="" />
           <h1>{game.title}</h1>
-          {tutorial ? <>
+          {r.game === "symbol-survival" ? <><p>{tutorial?.goal}</p><SymbolSetup room={r} command={cmd} /></> : tutorial ? <>
             <p>{tutorial.goal}</p>
             <ul className="game-control-guide">{tutorial.controls.map(control => <li key={control}>{control}</li>)}</ul>
             {tutorial.setup && <p>{tutorial.setup}</p>}
             {tutorial.format && <p>{tutorial.format}</p>}
           </> : <p>{game.description}</p>}
           {r.game === "sumo" && <SumoTutorial />}
+          {r.game === "animal-kitchen" && <KitchenModePicker room={r} command={cmd} />}
           <p className="ready-hint">
             {r.seats.filter((p) => p.ready && p.online).length}/{r.seats.length}{" "}
             người sẵn sàng{r.seats.length < 2 && " · Cần ít nhất 2 người"}
@@ -774,14 +728,14 @@ function App() {
       {result && (
         <section className="results">
           <h1>
-            {r.phase === "FINAL_RESULT"
-              ? "Tổng kết giải"
+            {r.game === "animal-kitchen" && r.queue.length === 1 ? "Kết quả bếp" : r.phase === "FINAL_RESULT"
+              ? r.queue.length === 1 ? "Kết quả trận" : "Tổng kết giải"
               : "Kết quả hiệp " + r.round}
           </h1>
           <p>
             Chặng {r.leg + 1}/{r.queue.length} · {game.title}
           </p>
-          {r.game === "animal-football" && r.footballResult ? <FootballResults room={r} command={cmd} /> : r.game === "animal-kart" && r.kartResult ? <KartResults room={r} command={cmd} /> : r.game === "bomb-tag" && r.tagResult ? <BombResults room={r} /> : r.game === "sumo" && r.sumoResult ? (
+          {r.game === "symbol-survival" && r.symbolResult ? <SymbolResults room={r} /> : r.game === "forklift-frenzy" && r.forkliftResult ? <ForkliftResults room={r} /> : r.game === "crown-capture" && r.captureResult ? <CaptureResults room={r} /> : r.game === "gift-thief" && r.giftResult ? <GiftResults room={r} /> : r.game === "animal-kitchen" && r.kitchenResult ? <KitchenResults room={r} command={cmd} /> : r.game === "animal-football" && r.footballResult ? <FootballResults room={r} command={cmd} /> : r.game === "animal-kart" && r.kartResult ? <KartResults room={r} command={cmd} /> : r.game === "bomb-tag" && r.tagResult ? <BombResults room={r} /> : r.game === "sumo" && r.sumoResult ? (
             <SumoResults room={r} />
           ) : r.game === "color" && r.territoryResult ? (
             <TerritoryResults room={r} />
@@ -803,15 +757,9 @@ function App() {
                 </div>
               ))
           )}
-          {!((r.game === "animal-kart" || r.game === "animal-football") && r.phase === "FINAL_RESULT" && r.queue.length === 1) && <button
-            onClick={() => cmd(r.phase === "FINAL_RESULT" ? "rematch" : "next")}
-          >
-            {r.phase === "FINAL_RESULT" ? "Tái đấu" : "Tiếp theo"}
-          </button>}
         </section>
       )}
       {!result && r.phase !== "GAME_SELECTION" && <Roster r={r} />}
-      <Settings />
       <p role="status">{error}</p>
     </main>
   );
@@ -823,6 +771,6 @@ if (!explicitHost && matchMedia("(orientation: portrait)").matches) {
   location.replace("/join");
 } else {
   createRoot(document.getElementById("root")!).render(
-    <><App /><FullscreenButton /></>,
+    <App />,
   );
 }

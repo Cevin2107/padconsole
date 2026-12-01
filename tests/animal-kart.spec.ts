@@ -116,7 +116,7 @@ test("bot race runs through finish and rematch", async ({ page }, info) => {
 
   await expect(page.locator(".kart-hud li")).toHaveCount(2, { timeout: 15000 });
   await expect(
-    page.getByRole("button", { name: "Đua lại", exact: true }),
+    page.getByRole("button", { name: "Chơi lại", exact: true }),
   ).toBeVisible({ timeout: 265000 });
   await expect(page.locator(".kart-podium [data-first=true]")).toContainText(
     "#1",
@@ -125,7 +125,7 @@ test("bot race runs through finish and rematch", async ({ page }, info) => {
     page.getByRole("button", { name: "Đổi bản đồ", exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("kart-results.png") });
-  await page.getByRole("button", { name: "Đua lại", exact: true }).click();
+  await page.getByRole("button", { name: "Chơi lại", exact: true }).click();
   await expect(page.locator(".kart-hud li")).toHaveCount(2);
   // Restarting with a new map is available from the results screen.
   await expect(page.locator(".kart-race-clock")).toContainText("0s");

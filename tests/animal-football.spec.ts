@@ -74,7 +74,7 @@ test("Animal Football plays a 4v4 match through teams, stadium, replay and remat
     await shot(phone, "controller");
     const session = await phone.context().newCDPSession(phone);
     const coords = await Promise.all([
-      phone.locator(".football-stick").boundingBox(),
+      phone.locator(".football-pad-grid .stick").boundingBox(),
       phone.locator(".football-sprint").boundingBox(),
     ]);
     const touches = coords.map((p, id) => ({
@@ -95,7 +95,7 @@ test("Animal Football plays a 4v4 match through teams, stadium, replay and remat
       type: "touchMove",
       touchPoints: touches,
     });
-    await expect(phone.locator(".football-stick i")).not.toHaveCSS(
+    await expect(phone.locator(".stick-ring span")).not.toHaveCSS(
       "transform",
       "matrix(1, 0, 0, 1, 0, 0)",
     );
@@ -134,7 +134,7 @@ test("Animal Football plays a 4v4 match through teams, stadium, replay and remat
       { timeout: 10000 },
     );
     await shot(page, "result");
-    await page.getByRole("button", { name: "Đá lại", exact: true }).click();
+    await page.getByRole("button", { name: "Chơi lại", exact: true }).click();
     await expect(page.locator(".football-score > b")).toHaveText(["0", "0"]);
     expect(errors).toEqual([]);
   } finally {

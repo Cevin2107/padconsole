@@ -130,3 +130,30 @@ describe("Animal Kart", () => {
     expect(car.checkpoint).toBe(3);
   });
 });
+it("warns before track hazards hit, cycles their types, and reports collisions", () => {
+  const w = make(2, "sunny"),
+    s = w.kart!,
+    [a, b] = w.players;
+  w.t = 7;
+  animalKart.update(w, 1 / 60);
+  const trap = s.trackTraps![0];
+  expect(trap.kind).toBe("lightning");
+  expect(trap.warn).toBeGreaterThan(w.t);
+  Object.assign(a, { x: trap.x, y: trap.y });
+  animalKart.update(w, 1 / 60);
+  expect(s.cars[a.id].impact).toBeUndefined();
+  w.t = trap.warn + 0.03;
+  animalKart.update(w, 1 / 60);
+  expect(s.cars[a.id].impact?.kind).toBe("SẤM SÉT");
+  w.t = s.nextTrap!;
+  animalKart.update(w, 1 / 60);
+  expect(s.trackTraps![0].kind).toBe("rocks");
+  w.t = s.nextTrap!;
+  animalKart.update(w, 1 / 60);
+  expect(s.trackTraps![0].kind).toBe("oil");
+  Object.assign(a, { x: 600, y: 500, vx: 245, vy: 0 });
+  Object.assign(b, { x: 629, y: 500, vx: 0, vy: 0 });
+  animalKart.update(w, 1 / 60);
+  expect(s.cars[b.id].impact?.kind).toBe("Va chạm xe");
+  expect(b.vx).toBeGreaterThan(50);
+});

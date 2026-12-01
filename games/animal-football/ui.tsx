@@ -1,3 +1,4 @@
+import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import {
   useEffect,
@@ -15,7 +16,7 @@ import {
   type World,
 } from "../../packages/shared/model";
 import { footballRules, modes, stadium, teamColors, teamNames } from "./config";
-import type { FootballHud, Team } from "./index";
+import { fieldSkills, type FootballHud, type Team } from "./index";
 import { paintStadium } from "./art";
 import "./style.css";
 const clock = (s: number) =>
@@ -94,9 +95,6 @@ export function FootballSetupScreen({
             />{" "}
             Phát lại bàn thắng
           </label>
-          <button className="primary" onClick={() => command("footballPlay")}>
-            Ra sân
-          </button>
         </>
       ) : (
         <>
@@ -182,11 +180,9 @@ export function FootballTeamPad({ room, id }: { room: RoomView; id: number }) {
 export function FootballParty({
   room,
   world,
-  pause,
 }: {
   room: RoomView;
   world?: World;
-  pause: () => void;
 }) {
   const f = world?.football,
     elapsed = f?.elapsed ?? 0;
@@ -215,9 +211,6 @@ export function FootballParty({
           </div>
           <b style={{ background: teamColors[1] }}>{f?.score[1] ?? 0}</b>
         </div>
-        <button className="compact secondary" onClick={pause}>
-          Tạm dừng
-        </button>
       </header>
       {replay ? (
         <p className="football-callout">
@@ -239,14 +232,10 @@ export function FootballParty({
     </div>
   );
 }
-type Button = "shoot" | "pass" | "sprint";
+type Button = "shoot" | "pass" | "sprint" | "skill";
 export function FootballPad({ hud }: { hud?: FootballHud }) {
-  const stick = useRef<{ id: number; x: number; y: number } | undefined>(
-      undefined,
-    ),
-    offsets = useRef({ x: 0, y: 0 });
+  const offsets = useRef({ x: 0, y: 0 });
   const active = useRef(new Map<number, Button>());
-  const [position, setPosition] = useState({ x: 0, y: 0 });
   const [pressed, setPressed] = useState<Button[]>([]);
   const send = (value?: Input, cancelShot = false) => {
     const buttons = [...active.current.values()];
@@ -257,29 +246,27 @@ export function FootballPad({ hud }: { hud?: FootballHud }) {
           shoot: buttons.includes("shoot"),
           sprint: buttons.includes("sprint"),
           action: buttons.includes("pass"),
+          footballSkill: buttons.includes("skill"),
         }),
         seq: nextInputSequence(),
         cancelShot: value?.cancelShot || cancelShot,
       });
   };
+  const joystick = useJoystick((x, y, edge) => {
+    offsets.current = { x, y };
+    if (edge) send();
+  });
   useControllerInput(
     () => send(),
     () => {
-      stick.current = undefined;
+      joystick.reset();
       offsets.current = { x: 0, y: 0 };
       active.current.clear();
-      setPosition({ x: 0, y: 0 });
+
       setPressed([]);
       send(neutral(), true);
     },
   );
-  const release = (e: PointerEvent) => {
-    if (stick.current?.id !== e.pointerId) return;
-    stick.current = undefined;
-    offsets.current = { x: 0, y: 0 };
-    setPosition(offsets.current);
-    send();
-  };
   function input(e: PointerEvent<HTMLButtonElement>, button: Button) {
     if (e.type === "pointerdown") {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -296,6 +283,11 @@ export function FootballPad({ hud }: { hud?: FootballHud }) {
     <button
       className={"football-" + key}
       aria-pressed={pressed.includes(key)}
+      disabled={
+        key === "skill" &&
+        !pressed.includes("skill") &&
+        (!hud?.skill || (hud.skill === "strike" && !hud.holding))
+      }
       onPointerDown={(e) => input(e, key)}
       onPointerUp={(e) => input(e, key)}
       onPointerCancel={(e) => input(e, key)}
@@ -320,37 +312,8 @@ export function FootballPad({ hud }: { hud?: FootballHud }) {
           Thể lực <meter min={0} max={1} value={hud?.stamina ?? 1} />
         </label>
       </div>
-      <div className="football-pad-grid">
-        <div
-          className="football-stick"
-          aria-label="Joystick"
-          onPointerDown={(e) => {
-            if (stick.current) return;
-            stick.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            const p = stick.current;
-            if (!p || p.id !== e.pointerId) return;
-            const x = e.clientX - p.x,
-              y = e.clientY - p.y,
-              d = Math.max(43, Math.hypot(x, y));
-            offsets.current = { x: x / d, y: y / d };
-            setPosition(offsets.current);
-            send();
-          }}
-          onPointerUp={release}
-          onPointerCancel={release}
-          onLostPointerCapture={release}
-        >
-          <div>
-            <i
-              style={{
-                transform: `translate(${position.x * 30}px,${position.y * 30}px)`,
-              }}
-            />
-          </div>
-        </div>
+      <div className="football-pad-grid joystick-split">
+        <Joystick {...joystick.props} />
         <div className="football-actions">
           {button(
             "shoot",
@@ -367,6 +330,17 @@ export function FootballPad({ hud }: { hud?: FootballHud }) {
             hud?.holding ? "Chuyền" : "Gọi bóng",
           )}
           {button("sprint", "SPRINT", "Giữ để chạy nhanh")}
+          {button(
+            "skill",
+            hud?.skill
+              ? fieldSkills[hud.skill].icon + " " + fieldSkills[hud.skill].name
+              : "SKILL",
+            hud?.skill === "strike" && !hud.holding
+              ? "Cần giữ bóng"
+              : hud?.skill
+                ? "Dùng ngay hoặc giữ sang hiệp"
+                : "Nhặt kỹ năng trên sân",
+          )}
         </div>
       </div>
       <div className="football-pad-foot">
@@ -458,7 +432,6 @@ export function FootballResults({
             Xáo trộn đội
           </button>
           <button onClick={() => command("footballVote")}>Đổi sân</button>
-          <button onClick={() => command("lobby")}>Về phòng chờ</button>
         </div>
       )}
     </section>

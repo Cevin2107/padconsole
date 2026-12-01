@@ -46,6 +46,7 @@ export interface Car {
   air: number;
   shortcut: boolean;
   rocket?: number;
+  impact?: { at: number; kind: string; force: number };
 }
 type Pickup = { x: number; y: number; at: number; kind: "box" | "coin" };
 type Hazard = {
@@ -56,7 +57,19 @@ type Hazard = {
   angle: number;
   until: number;
 };
+export type TrackTrap = {
+  x: number;
+  y: number;
+  radius: number;
+  warn: number;
+  until: number;
+  kind: "lightning" | "rocks" | "oil";
+};
 export interface KartState {
+  trackTraps?: TrackTrap[];
+  trapWave?: number;
+  nextTrap?: number;
+  trackAlert?: { label: string; at: number };
   map: string;
   cars: Record<number, Car>;
   pickups: Pickup[];
@@ -77,7 +90,8 @@ export type KartHud = Pick<
   | "wrong"
   | "falling"
   | "finished"
-> & { finalLap: boolean };
+  | "impact"
+> & { finalLap: boolean; trackAlert?: string };
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const angleDelta = (a: number, b: number) =>
   Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -218,10 +232,15 @@ function useItem(p: Body, c: Car, w: World) {
     }
   }
 }
-function hit(w: World, p: Body, duration: number) {
+function hit(w: World, p: Body, duration: number, kind = "Trúng vật phẩm") {
   const c = w.kart!.cars[p.id];
   if (c.invulnerable > w.t || c.finished || c.falling) return false;
   c.invulnerable = w.t + rules.invulnerable;
+  c.impact = {
+    at: w.t,
+    kind: c.shield ? "Khiên đã chặn đòn" : kind,
+    force: duration,
+  };
   if (c.shield) {
     c.shield = false;
     return true;
@@ -230,7 +249,7 @@ function hit(w: World, p: Body, duration: number) {
   c.coins = Math.max(0, c.coins - 2);
   c.speed *= 0.43;
   p.hit = w.t;
-  notice(w, p.id, "Trúng vật phẩm");
+  notice(w, p.id, kind);
   return true;
 }
 
@@ -434,6 +453,35 @@ export function obstaclePoint(id: string, time: number): Point | undefined {
   const d = Math.sin(time * 1.45) * map.width * 0.37;
   return [x - Math.sin(a) * d, y + Math.cos(a) * d];
 }
+const trapLabels = { lightning: "SẤM SÉT", rocks: "ĐÁ RƠI", oil: "ĐƯỜNG TRƠN" };
+function trackWave(w: World, active: Body[]) {
+  const s = w.kart!;
+  const traps = (s.trackTraps ??= []);
+  for (let i = traps.length - 1; i >= 0; i--)
+    if (traps[i].until <= w.t) traps.splice(i, 1);
+  if (!active.length || w.t < (s.nextTrap ?? 7)) return;
+  const path = courses[s.map];
+  const leader = active.reduce((a, b) =>
+    s.cars[a.id].rank <= s.cars[b.id].rank ? a : b,
+  );
+  const i = project(leader.x, leader.y, path).index;
+  const wave = s.trapWave ?? 0;
+  const kind = (["lightning", "rocks", "oil"] as const)[wave % 3];
+  s.trackAlert = { label: trapLabels[kind], at: w.t };
+  for (let n = 0; n < Math.min(3, 2 + Math.floor(active.length / 6)); n++) {
+    const [x, y] = path[(i + 9 + n * 6) % path.length];
+    traps.push({
+      kind,
+      x,
+      y,
+      radius: kind === "oil" ? 37 : 53,
+      warn: w.t + 1.55,
+      until: w.t + (kind === "lightning" ? 4.5 : kind === "oil" ? 7 : 5.4),
+    });
+  }
+  s.trapWave = wave + 1;
+  s.nextTrap = w.t + Math.max(11, 16 - wave * 0.5);
+}
 function update(w: World, dt: number) {
   const s = w.kart!,
     map = trackById(s.map),
@@ -442,6 +490,7 @@ function update(w: World, dt: number) {
   const active = w.players.filter(
     (p) => p.alive && !s.cars[p.id].finished && !s.cars[p.id].falling,
   );
+  trackWave(w, active);
   for (let i = 0; i < active.length; i++)
     for (let j = i + 1; j < active.length; j++) {
       const a = active[i],
@@ -462,14 +511,37 @@ function update(w: World, dt: number) {
       a.y -= y * correction;
       b.x += x * correction;
       b.y += y * correction;
-      s.cars[a.id].speed *= 0.985;
-      s.cars[b.id].speed *= 0.985;
+      const force = (a.vx - b.vx) * x + (a.vy - b.vy) * y;
+      if (force > 65) {
+        const shock = Math.min(0.65, force / 500);
+        a.vx -= x * force * 0.34;
+        a.vy -= y * force * 0.34;
+        b.vx += x * force * 0.34;
+        b.vy += y * force * 0.34;
+        for (const c of [s.cars[a.id], s.cars[b.id]])
+          if (w.t - (c.impact?.at ?? -1) >= 0.35) {
+            c.impact = { at: w.t, kind: "Va chạm xe", force: shock };
+            c.speed *= 1 - shock * 0.18;
+          }
+      }
     }
   const obstacle = obstaclePoint(s.map, w.t);
   for (const p of active) {
     const c = s.cars[p.id];
+    for (const trap of s.trackTraps ?? []) {
+      if (
+        trap.warn <= w.t &&
+        Math.hypot(p.x - trap.x, p.y - trap.y) < trap.radius &&
+        c.air <= w.t &&
+        hit(w, p, trap.kind === "oil" ? 1.05 : 0.72, trapLabels[trap.kind])
+      ) {
+        if (trap.kind === "oil" && c.stuck > w.t)
+          c.angle += (p.id % 2 ? 1 : -1) * 0.72;
+        break;
+      }
+    }
     if (obstacle && Math.hypot(p.x - obstacle[0], p.y - obstacle[1]) < 33)
-      hit(w, p, 0.62);
+      hit(w, p, 0.62, "Va chạm chướng ngại");
     const shortcut = map.shortcut;
     if (
       shortcut &&
@@ -542,7 +614,16 @@ function update(w: World, dt: number) {
       (p) =>
         p.id !== h.owner &&
         Math.hypot(p.x - h.x, p.y - h.y) < 27 &&
-        hit(w, p, h.kind === "freeze" ? 1.7 : h.kind === "oil" ? 0.95 : 0.65),
+        hit(
+          w,
+          p,
+          h.kind === "freeze" ? 1.7 : h.kind === "oil" ? 0.95 : 0.65,
+          h.kind === "oil"
+            ? "Dầu trơn"
+            : h.kind === "freeze"
+              ? "Đóng băng"
+              : "Trúng vật phẩm",
+        ),
     );
     return !victim;
   });

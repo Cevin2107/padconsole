@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { World } from "../../packages/shared/model";
 import { effect, prefs } from "../../packages/shared/audio";
 import { footballRules, teamColors } from "./config";
+import { fieldSkills } from "./index";
 import { stadiumArt, viewX, viewY } from "./art";
 
 export class FootballScene extends Phaser.Scene {
@@ -191,6 +192,20 @@ export class FootballScene extends Phaser.Scene {
       }
       if (info.call > w.t)
         g.lineStyle(2, color, 0.72).strokeCircle(x, y + 5, 39);
+      const aura =
+        info.skillBoost === -1
+          ? fieldSkills.strike.color
+          : (info.skillBoost ?? 0) > renderTime
+            ? fieldSkills.burst.color
+            : (info.skillReach ?? 0) > renderTime
+              ? fieldSkills.raid.color
+              : undefined;
+      if (aura !== undefined)
+        g.lineStyle(5, aura, 0.8).strokeCircle(
+          x,
+          y,
+          35 + Math.sin(renderTime * 14) * 3,
+        );
       if (f.balls.some((b) => b.owner === p.id))
         g.fillStyle(0xffd166).fillTriangle(
           x - 6,
@@ -201,6 +216,44 @@ export class FootballScene extends Phaser.Scene {
           y - 57,
         );
     }
+    if (!replay)
+      for (const drop of f.skillDrops ?? []) {
+        const x = viewX + drop.x,
+          y = viewY + drop.y,
+          skill = fieldSkills[drop.kind];
+        const pulse = Math.sin(renderTime * 6 + x) * 3;
+        g.fillStyle(skill.color, 0.19).fillCircle(x, y, 30 + pulse);
+        g.lineStyle(3, skill.color, 0.85).strokeCircle(x, y, 25 + pulse);
+        g.fillStyle(0x172436, 0.94).fillCircle(x, y, 18);
+        if (drop.kind === "strike") {
+          g.fillStyle(skill.color).fillPoints(
+            [
+              { x: x + 2, y: y - 13 },
+              { x: x - 9, y: y + 1 },
+              { x: x - 1, y: y + 1 },
+              { x: x - 4, y: y + 13 },
+              { x: x + 10, y: y - 3 },
+              { x: x + 2, y: y - 3 },
+            ],
+            true,
+          );
+        } else if (drop.kind === "burst") {
+          for (const offset of [-7, 3])
+            g.lineStyle(3, skill.color).strokePoints(
+              [
+                { x: x + offset, y: y - 6 },
+                { x: x + offset + 6, y },
+                { x: x + offset, y: y + 6 },
+              ],
+              false,
+            );
+        } else {
+          g.lineStyle(3, skill.color)
+            .strokeCircle(x, y, 10)
+            .strokeCircle(x, y, 6);
+        }
+        g.fillStyle(0xffffff, 0.9).fillCircle(x, y, 3);
+      }
     (replay?.balls ?? f.balls).forEach((b, i) => {
       const old = this.prev?.football?.balls[i] ?? b;
       const x = viewX + (replay ? b.x : Phaser.Math.Linear(old.x, b.x, blend)),

@@ -66,11 +66,9 @@ export function TrackPreview({ map }: { map: Track }) {
 export function KartParty({
   room,
   world,
-  pause,
 }: {
   room: RoomView;
   world?: World;
-  pause: () => void;
 }) {
   const race = world?.kart;
   const map = trackById(race?.map ?? room.kartMap ?? "sunny");
@@ -78,14 +76,18 @@ export function KartParty({
     (a, b) => a.rank - b.rank,
   );
   const event = race?.event;
+  const alert = race?.trackAlert;
   return (
     <div className="kart-hud">
-      <div>
+      {alert && world && world.t - alert.at < 3.6 && (
+        <div className="kart-track-alert">
+          <b>{alert.label}</b>
+          <span>Tránh các vòng cảnh báo trên đường</span>
+        </div>
+      )}
+      <div className="kart-race-meta">
         <small>ANIMAL KART RACING</small>
         <strong>{map.title}</strong>
-        <button className="compact secondary" onClick={pause}>
-          Tạm dừng
-        </button>
       </div>
       <div className="kart-race-clock">
         <small>
@@ -135,6 +137,13 @@ export function KartParty({
 
 type Button = "left" | "right" | "gas" | "brake" | "drift" | "item";
 export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
+  const lastImpact = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const impact = hud?.impact;
+    if (!impact || lastImpact.current === impact.at) return;
+    lastImpact.current = impact.at;
+    navigator.vibrate?.(impact.force > 0.55 ? [45, 35, 65] : 30);
+  }, [hud?.impact?.at]);
   const [auto, setAuto] = useState(
     () => localStorage.getItem("arena.kart.auto") === "1",
   );
@@ -251,7 +260,7 @@ export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
           ? "WRONG WAY · Quay đầu"
           : hud?.finalLap
             ? "FINAL LAP"
-            : "Đang đua";
+            : (hud?.trackAlert ?? "Đang đua");
   return (
     <section className="kart-pad" aria-label="Tay cầm đua xe">
       <div className="kart-pad-stats">
@@ -261,11 +270,27 @@ export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
         <b>
           Vòng {Math.min(laps, hud?.lap || 1)}/{laps}
         </b>
-        <span>{Math.round(Math.abs(hud?.speed ?? 0) * 0.46)} km/h</span>
+        <span className="kart-speedometer">
+          <b>{Math.round(Math.abs(hud?.speed ?? 0) * 0.57)}</b> km/h{" "}
+          <meter
+            min={0}
+            max={440}
+            value={Math.abs(hud?.speed ?? 0)}
+            aria-label="Tốc độ"
+          />
+        </span>
         <span>🟡 {hud?.coins ?? 0}/10</span>
       </div>
-      <p className="kart-pad-status">{status}</p>
-      <div className="kart-input-grid">
+      <p className="kart-pad-status">
+        {status}
+        {hud?.impact && (
+          <strong key={hud.impact.at} className="kart-pad-impact">
+            {" "}
+            · {hud.impact.kind}
+          </strong>
+        )}
+      </p>
+      <div className="kart-input-grid joystick-split">
         <div className="kart-steering">
           {button("left", "◀", "Trái")}
           {button("right", "▶", "Phải")}
@@ -361,11 +386,7 @@ export function KartResults({
       ))}
       {room.phase === "FINAL_RESULT" && room.queue.length === 1 && (
         <div className="kart-result-actions">
-          <button className="primary" onClick={() => command("kartRematch")}>
-            Đua lại
-          </button>
           <button onClick={() => command("kartChangeMap")}>Đổi bản đồ</button>
-          <button onClick={() => command("lobby")}>Về phòng chờ</button>
         </div>
       )}
     </div>

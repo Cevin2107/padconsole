@@ -1,0 +1,213 @@
+.fork-preview {
+  position: relative;
+  min-height: 8rem;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 19px, #304e4e 20px),
+    repeating-linear-gradient(90deg, #527e73 0 25px, #395f58 26px);
+}
+.fork-preview::before {
+  content: "";
+  position: absolute;
+  inset: 16% 9%;
+  border: 2px solid #fff0aa;
+  transform: skewX(-18deg);
+  background: linear-gradient(
+    90deg,
+    #e5ae4266 15%,
+    transparent 15% 85%,
+    #e5ae4266 85%
+  );
+}
+.fork-preview i {
+  position: absolute;
+  width: 15%;
+  height: 26%;
+  left: 22%;
+  top: 30%;
+  transform: skewY(-16deg);
+  border-radius: 3px;
+  background: #f1ad5a;
+  box-shadow:
+    6px 6px #925a3d,
+    11px 11px #1c3b44aa;
+}
+.fork-preview i:nth-child(2) {
+  left: 61%;
+  top: 23%;
+  background: #85ced5;
+  box-shadow:
+    6px 6px #426f85,
+    11px 11px #1c3b44aa;
+}
+.fork-preview i:nth-child(3) {
+  left: 50%;
+  top: 47%;
+  background: #ffd370;
+}
+.fork-preview i:nth-child(4) {
+  left: 36%;
+  top: 16%;
+  height: 17%;
+  background: #cfa495;
+}
+.fork-preview span {
+  position: absolute;
+  left: 8%;
+  bottom: 7%;
+  padding: 0.25em 0.55em;
+  background: #192c37;
+  color: #fff1bf;
+  font-size: 0.71rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.fork-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #ffedbf;
+  font-weight: 750;
+}
+.fork-overlay header,
+.fork-clock,
+.fork-ranking {
+  position: absolute;
+  background: #172f3af5;
+  border: 1px solid #e1bd6d80;
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.7rem;
+}
+.fork-overlay header {
+  left: 1%;
+  top: 2%;
+  display: grid;
+  gap: 0.18rem;
+}
+.fork-overlay small {
+  display: block;
+  color: #b8d0ce;
+  font-size: 0.74em;
+}
+.fork-overlay button {
+  pointer-events: auto;
+  margin-top: 0.2rem;
+}
+.fork-clock {
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.15rem, 3vw, 2.2rem);
+  line-height: 1;
+  padding: 0.36em 0.7em;
+}
+.fork-clock[data-final="true"] {
+  color: #ffd279;
+  border-color: #ffad53;
+}
+.fork-clock small {
+  white-space: nowrap;
+  font-size: 0.36em;
+  letter-spacing: 0.1em;
+  margin-top: 0.45em;
+  color: inherit;
+}
+.fork-ranking {
+  right: 1%;
+  top: 3.3rem;
+  margin: 0;
+  min-width: 7.2rem;
+  font-size: clamp(0.63rem, 1.12vw, 1rem);
+  list-style: none;
+}
+.fork-ranking li {
+  display: grid;
+  grid-template-columns: 0.7em minmax(0, 1fr) auto;
+  gap: 0.45em;
+  align-items: center;
+}
+.fork-ranking li span {
+  max-width: 12vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fork-ranking i {
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+}
+.fork-pad {
+  background: #142934;
+  color: #ffedbf;
+  border-radius: 1rem;
+  padding: 0.5rem;
+  touch-action: none;
+}
+.fork-phone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  justify-content: center;
+  margin: 0.25rem 0.1rem 0.55rem;
+  font-size: 0.83rem;
+}
+.fork-phone strong {
+  color: #ffb966;
+}
+.fork-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  grid-template-rows: repeat(2, 1fr);
+}
+.fork-actions button {
+  min-height: 3.3rem;
+  padding: 0.25rem;
+  background: #315763;
+  color: #fff5da;
+  touch-action: none;
+  line-height: 1.08;
+}
+.fork-actions button:nth-child(2) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.fork-actions button:first-child,
+.fork-actions button:nth-child(2) {
+  background: #e9ac58;
+  color: #211f22;
+}
+.fork-actions button[aria-disabled="true"] {
+  opacity: 0.48;
+}
+.fork-actions small {
+  display: block;
+  font-size: 0.64rem;
+  margin-top: 0.25rem;
+}
+.fork-webgl {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #19313e;
+  color: #ffedbf;
+}
+
+.fork-out {
+  position: absolute;
+  left: 50%;
+  top: 11%;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.85rem;
+  border-radius: 0.5rem;
+  background: #1b2b39f5;
+  border: 1px solid #ee9a65;
+  color: #ffccaa;
+  white-space: nowrap;
+}

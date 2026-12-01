@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { colors, type World } from "../../packages/shared/model";
-import { effect, motorAudio } from "../../packages/shared/audio";
+import { effect, motorAudio, prefs } from "../../packages/shared/audio";
 import { trackById } from "./tracks";
 import { obstaclePoint } from "./index";
 import { createTrackArt } from "./art";
@@ -12,6 +12,8 @@ export class KartScene extends Phaser.Scene {
   private art?: Phaser.GameObjects.Image;
   private fx!: Phaser.GameObjects.Graphics;
   private eventAt = -1;
+  private impactAt = -1;
+  private trapAt = -1;
   private motor?: ReturnType<typeof motorAudio>;
   private nextMotor = 0;
   private actors = new Map<
@@ -99,6 +101,52 @@ export class KartScene extends Phaser.Scene {
         h.kind === "oil" ? 29 : 19,
       );
     }
+    for (const trap of s.trackTraps ?? []) {
+      const { x, y, radius, kind } = trap,
+        warning = w.t < trap.warn;
+      const tint =
+        kind === "lightning" ? 0x92ddff : kind === "oil" ? 0xd689ff : 0xffae62;
+      g.fillStyle(
+        warning ? tint : kind === "oil" ? 0x221132 : tint,
+        warning ? 0.18 : kind === "oil" ? 0.8 : 0.34,
+      ).fillCircle(x, y, radius);
+      g.lineStyle(warning ? 4 : 6, tint, warning ? 0.85 : 0.65).strokeCircle(
+        x,
+        y,
+        radius,
+      );
+      if (warning)
+        g.lineStyle(3, 0xfff0b2, 0.9).strokeCircle(
+          x,
+          y,
+          radius * Math.max(0.18, (trap.warn - w.t) / 1.55),
+        );
+      else if (kind === "lightning")
+        g.lineStyle(6, 0xd9f7ff, 0.95).strokePoints(
+          [
+            { x: x - 20, y: y - 63 },
+            { x: x + 12, y: y - 27 },
+            { x: x - 6, y: y - 13 },
+            { x, y },
+          ],
+          false,
+        );
+      else if (kind === "rocks")
+        for (let i = 0; i < 3; i++)
+          g.fillStyle(0x8a5547).fillTriangle(
+            x - 28 + i * 17,
+            y + 12,
+            x - 17 + i * 17,
+            y - 13,
+            x - 5 + i * 17,
+            y + 8,
+          );
+      else
+        g.lineStyle(3, 0xe9aaed, 0.7)
+          .strokeEllipse(x - 8, y, 36, 18)
+          .lineStyle(2, 0x75d7f6, 0.65)
+          .strokeEllipse(x + 9, y + 5, 27, 13);
+    }
     const obstacle = obstaclePoint(s.map, w.t);
     if (obstacle) {
       g.fillStyle(0x632d40, 0.8).fillCircle(...obstacle, 31);
@@ -144,6 +192,22 @@ export class KartScene extends Phaser.Scene {
             ? 23 * Math.sin(((car.air - w.t) / 0.6) * Math.PI)
             : 0),
         a = car.angle;
+      const impactAge = w.t - (car.impact?.at ?? -1);
+      if (car.impact && impactAge >= 0 && impactAge < 0.45) {
+        const alpha = 1 - impactAge / 0.45;
+        const tint = car.impact.kind.includes("Đóng băng")
+          ? 0x9feaff
+          : 0xffcc78;
+        g.lineStyle(4, tint, alpha).strokeCircle(x, y, 19 + impactAge * 96);
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4 + impactAge;
+          g.fillStyle(tint, alpha).fillCircle(
+            x + Math.cos(a) * (21 + impactAge * 92),
+            y + Math.sin(a) * (21 + impactAge * 92),
+            3.5,
+          );
+        }
+      }
       const paint = parseInt(colors[p.id].slice(1), 16),
         c = Math.cos(a),
         d = Math.sin(a);
@@ -235,6 +299,24 @@ export class KartScene extends Phaser.Scene {
             label.y,
           );
       }
+    }
+    if (s.trackAlert && s.trackAlert.at !== this.trapAt) {
+      this.trapAt = s.trackAlert.at;
+      if (w.t - this.trapAt < 0.45) effect(245);
+    }
+    const newestImpact = Object.values(s.cars)
+      .map((c) => c.impact)
+      .filter((v) => v !== undefined)
+      .sort((a, b) => b.at - a.at)[0];
+    if (
+      newestImpact &&
+      newestImpact.at !== this.impactAt &&
+      w.t - newestImpact.at < 0.18
+    ) {
+      this.impactAt = newestImpact.at;
+      effect(newestImpact.force > 0.55 ? 135 : 205);
+      if (prefs.shake && newestImpact.force > 0.55)
+        this.cameras.main.shake(95, 0.0019);
     }
     if (s.event && s.event.at !== this.eventAt) {
       this.eventAt = s.event.at;

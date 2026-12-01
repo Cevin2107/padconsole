@@ -1,6 +1,6 @@
 export const kitchens = [
   { id: "little-bistro", title: "Little Bistro", hint: "Salad và súp nấm · Dễ · 2–12 đầu bếp", floor: "#edbd85", tile: "#e5ad75", trim: "#478679", menu: ["salad", "tomatoSalad", "soup"] },
-  { id: "garden-lodge", title: "Garden Lodge", hint: "Salad cà chua và súp nấm · Vừa · 2–12 đầu bếp", floor: "#bbbca7", tile: "#abb79b", trim: "#726095", menu: ["tomatoSalad", "soup", "gardenSoup"] },
+  { id: "garden-lodge", title: "Garden Lodge", hint: "Salad cà chua và súp nấm · Vừa · Bàn trung chuyển di động", floor: "#bbbca7", tile: "#abb79b", trim: "#726095", menu: ["tomatoSalad", "soup", "gardenSoup"] },
 ] as const;
 export const kitchenById = (id?: string) => kitchens.find(kitchen => kitchen.id === id) ?? kitchens[0];
 
@@ -49,6 +49,7 @@ export function layout(count: number, id?: string) {
   row(0, ["lettuce", "tomato", "mushroom", "board", "board", "stove", "stove", "extinguisher", "bin"]);
   row(rows - 1, ["dirty", "sink", "plate", "assembly", "assembly", "counter", "serve"]);
   if (count >= 4) row(id === "garden-lodge" ? 4 : 3, ["lettuce", "tomato", "mushroom", "board", "stove", "counter"]);
+  else if (id === "garden-lodge") row(3, ["board", "counter"]);
   if (count >= 6) {
     stations.push({ kind: "sink", x: tile / 2, y: 2.5 * tile }, { kind: "plate", x: tile / 2, y: 3.5 * tile },
       { kind: "serve", x: (cols - .5) * tile, y: 3.5 * tile }, { kind: "assembly", x: (cols - .5) * tile, y: 4.5 * tile });

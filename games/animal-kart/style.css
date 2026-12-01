@@ -14,7 +14,7 @@
   color: #fff7de;
   pointer-events: none;
 }
-.kart-hud > div:first-child,
+.kart-hud .kart-race-meta,
 .kart-race-clock,
 .kart-hud ol {
   background: #171c30ed;
@@ -28,7 +28,7 @@
 .kart-hud ol[data-crowded="true"] .arena-avatar {
   width: clamp(10px, 1.25vw, 20px);
 }
-.kart-hud > div:first-child {
+.kart-hud .kart-race-meta {
   justify-self: start;
 }
 .kart-hud small {
@@ -250,4 +250,58 @@
   justify-content: center;
   gap: 8px;
   margin: 14px;
+}
+.kart-hud .kart-track-alert {
+  position: absolute;
+  top: clamp(132px, 22vh, 220px);
+  left: 0;
+  min-width: 220px;
+  display: grid;
+  text-align: center;
+  background: #281c25f5;
+  border: 2px solid #ffd184;
+  color: #ffe5b0;
+  border-radius: 13px;
+  padding: 9px 18px;
+  z-index: 2;
+  box-shadow: 0 4px 18px #0a152676;
+}
+.host-invite-floating:has(+ .stage .kart-hud) {
+  top: auto;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  right: auto;
+  left: max(12px, env(safe-area-inset-left));
+}
+.host-invite-floating:has(+ .stage .kart-hud) .connect-card {
+  top: auto;
+  bottom: 100%;
+  right: auto;
+  left: 0;
+}
+.kart-track-alert span {
+  font-size: 0.74em;
+  color: #fff4db;
+}
+.kart-speedometer {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: #aaf4ff;
+}
+.kart-speedometer meter {
+  width: clamp(36px, 8vw, 83px);
+  accent-color: #7eeffb;
+}
+.kart-pad-impact {
+  color: #ffd28e;
+  animation: kart-impact 2.2s forwards;
+}
+@keyframes kart-impact {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }

@@ -79,6 +79,7 @@ export function LandscapeController({
       {(canFullscreen || fullscreen) && (
         <button
           className="secondary controller-fullscreen"
+          data-playing={playing && !rotate}
           aria-label={fullscreenLabel}
           title={fullscreenLabel}
           onClick={toggleFullscreen}

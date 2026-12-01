@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import { CapturePreview } from "../../games/crown-capture/ui";
+import { crownVenue } from "../../games/crown-capture/maps";
+import { GiftPreview } from "../../games/gift-thief/ui";
+import { giftVenue } from "../../games/gift-thief/maps";
+import { KitchenPreview } from "../../games/animal-kitchen/ui";
+import { kitchenById } from "../../games/animal-kitchen/config";
 import { TrackPreview } from "../../games/animal-kart/ui";
 import { trackById } from "../../games/animal-kart/tracks";
 import { sumoMaps } from "../../games/sumo-battle/config";
@@ -26,10 +32,13 @@ export function MapVote({
     return () => clearInterval(timer);
   }, []);
   if (!ballot || !ballot.options.length) return null;
+  const capture = room.game === "crown-capture";
+  const gift = room.game === "gift-thief";
   const kart = room.game === "animal-kart";
+  const kitchen = room.game === "animal-kitchen";
   const football = room.game === "animal-football";
   const title = (id: string) =>
-    football
+    capture ? crownVenue(id).title : gift ? giftVenue(id).title : kitchen ? kitchenById(id).title : football
       ? id === "random"
         ? "Sân ngẫu nhiên"
         : stadium(id).title
@@ -56,7 +65,7 @@ export function MapVote({
         <h1>
           {ballot.winner
             ? "Bản đồ được chọn"
-            : kart
+            : kitchen ? "Bình chọn căn bếp" : kart
               ? "Bình chọn đường đua"
               : "Bình chọn đấu trường"}
         </h1>
@@ -85,16 +94,19 @@ export function MapVote({
             <article key={id} data-map={id} data-selected={selected === id}>
               {track && <TrackPreview map={track} />}
               {football && <StadiumPreview id={id} />}
-              {!track && !football && (
+              {kitchen && <KitchenPreview map={id} count={room.kitchenMode === "battle" ? room.seats.length / 2 : room.seats.length} />}
+              {capture && <CapturePreview map={id} />}
+              {gift && <GiftPreview map={id} />}
+              {!track && !football && !kitchen && !gift && !capture && (
                 <div className="sumo-map-preview" aria-hidden="true">
                   <i />
                 </div>
               )}
               <h2>{title(id)}</h2>
               <p>
-                {id === "random"
+                {capture ? crownVenue(id).detail : gift ? giftVenue(id).detail : id === "random"
                   ? "Bốc thăm trong tám sân"
-                  : (track?.scenery ??
+                  : kitchen ? kitchenById(id).hint : (track?.scenery ??
                     venue?.hint ??
                     sumoMaps[id as MapName].hint)}
               </p>

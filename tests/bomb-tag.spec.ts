@@ -51,7 +51,7 @@ test("Bomb Tag with a phone and a bot reaches results and rematches", async ({
     });
     await expect(page.locator(".tag-winner")).toContainText("chiến thắng");
     await page.screenshot({ path: info.outputPath("results.png") });
-    await page.getByRole("button", { name: "Tái đấu", exact: true }).click();
+    await page.getByRole("button", { name: "Chơi lại", exact: true }).click();
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
     await expect(page.locator(".tag-clock")).toHaveAttribute(
       "data-urgent",

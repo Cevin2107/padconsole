@@ -5,11 +5,9 @@ import "./style.css";
 export function BombHud({
   room,
   world,
-  pause,
 }: {
   room: RoomView;
   world?: World;
-  pause: () => void;
 }) {
   const state = world?.tag;
   const alive = world?.players.filter((p) => p.alive) ?? room.seats;
@@ -34,9 +32,6 @@ export function BombHud({
         <strong>
           {alive.length}/{room.seats.length} còn sống
         </strong>
-        <button className="compact secondary" onClick={pause}>
-          Tạm dừng
-        </button>
       </div>
       <p>
         {world?.done

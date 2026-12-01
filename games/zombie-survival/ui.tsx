@@ -1,3 +1,4 @@
+import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import React, {
   useEffect,
@@ -16,13 +17,12 @@ import {
   type Seat,
   type World,
 } from "../../packages/shared/model";
-import { effect, music, unlock } from "../../packages/shared/audio";
+import { effect, music } from "../../packages/shared/audio";
 import { difficulties, maps, rules, upgrades, waves, weapons } from "./config";
 import type { ZombieHud } from "./index";
 import { arena, mapArt } from "./render";
 import "./style.css";
 
-type Command = (name: string, value?: unknown) => void;
 const pad = (n: number) => String(n).padStart(2, "0");
 const clock = (n: number) => pad(Math.floor(n / 60)) + ":" + pad(n % 60);
 const select = (stage: string, choice: number) =>
@@ -170,15 +170,11 @@ function SeatCard({
 }
 export function ZombieParty({
   room,
-  command,
 }: {
   room: RoomView;
-  command: Command;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [world, setWorld] = useState<World>();
-  const [audio, setAudio] = useState(false);
-  const audioEnabled = useRef(false);
   useEffect(() => {
     const draw = arena(canvas.current!);
     let lastUI = -1,
@@ -196,7 +192,6 @@ export function ZombieParty({
       }
       if (lastStage !== z.stage || lastWave !== z.wave) {
         if (
-          audioEnabled.current &&
           ["countdown", "boss", "battle", "upgrade"].includes(z.stage)
         )
           effect(z.stage === "boss" ? 190 : z.stage === "upgrade" ? 780 : 480);
@@ -208,7 +203,6 @@ export function ZombieParty({
         w.t - lastSound > 0.16
       ) {
         const gun = z.bolts[0]?.color;
-        if (audioEnabled.current)
           effect(
             gun === "#a4dbff"
               ? 330
@@ -239,9 +233,9 @@ export function ZombieParty({
   const boss = z?.enemies.find((e) => e.kind === 8);
   const roster = world?.players ?? room.seats;
   useEffect(() => {
-    if (audio && !room.paused && room.phase === "PLAYING")
+    if (!room.paused && room.phase === "PLAYING")
       return music(stage === "boss" || (z?.wave ?? 1) >= 6);
-  }, [audio, room.paused, room.phase, stage, z?.wave]);
+  }, [room.paused, room.phase, stage, z?.wave]);
   return (
     <main className="zi-party" data-stage={stage} style={art(map)}>
       <canvas
@@ -257,24 +251,6 @@ export function ZombieParty({
           <span>
             PHÒNG <b>{room.code}</b>
           </span>
-          <button
-            aria-label={audio ? "Tắt âm" : "Bật âm"}
-            title={audio ? "Tắt âm" : "Bật âm"}
-            onClick={() => {
-              unlock();
-              audioEnabled.current = !audio;
-              setAudio(!audio);
-            }}
-          >
-            {audio ? "Âm thanh bật" : "Bật âm"}
-          </button>
-          <button
-            aria-label="Tạm dừng"
-            disabled={room.phase !== "PLAYING"}
-            onClick={() => command("pause")}
-          >
-            Ⅱ
-          </button>
         </div>
       </Top>
       {!showBattle && (
@@ -354,9 +330,9 @@ export function ZombieParty({
                   <small>
                     {
                       [
-                        "Zombie yếu hơn",
-                        "Nhịp độ cân bằng",
-                        "Zombie khỏe và đánh đau hơn",
+                        "Ít phục kích, nhịp dễ làm quen",
+                        "Bầy hỗn hợp và phục kích từ đợt đầu",
+                        "Tấn công dồn dập, ít thời gian thở",
                       ][i]
                     }
                   </small>
@@ -514,27 +490,13 @@ export function ZombieParty({
           )}
         </>
       )}
-      {room.paused && (
-        <div className="zi-pause">
-          <section>
-            <h2>Tạm dừng</h2>
-            <button className="zi-primary" onClick={() => command("resume")}>
-              Tiếp tục
-            </button>
-            <button onClick={() => command("restart")}>Chơi lại</button>
-            <button onClick={() => command("lobby")}>Về sảnh</button>
-          </section>
-        </div>
-      )}
     </main>
   );
 }
 export function ZombieResults({
   room,
-  command,
 }: {
   room: RoomView;
-  command: Command;
 }) {
   const result = room.zombieResult!,
     won = result.outcome === "victory";
@@ -588,32 +550,9 @@ export function ZombieResults({
             );
           })}
         </div>
-        <footer className="zi-menu-footer">
-          {room.phase === "FINAL_RESULT" ? (
-            <>
-              <button
-                className="zi-primary"
-                onClick={() =>
-                  room.queue.length === 1
-                    ? socket.emit("zombieReplay", false)
-                    : command("rematch")
-                }
-              >
-                Tái đấu
-              </button>
-              {room.queue.length === 1 && (
-                <button onClick={() => socket.emit("zombieReplay", true)}>
-                  Đổi bản đồ
-                </button>
-              )}
-              <button onClick={() => command("lobby")}>Về sảnh</button>
-            </>
-          ) : (
-            <button className="zi-primary" onClick={() => command("next")}>
-              Tiếp theo
-            </button>
-          )}
-        </footer>
+        {room.phase === "FINAL_RESULT" && room.queue.length === 1 && <footer className="zi-menu-footer">
+          <button onClick={() => socket.emit("zombieReplay", true)}>Đổi bản đồ</button>
+        </footer>}
       </section>
     </main>
   );
@@ -629,9 +568,7 @@ function TouchPad({
   cool: number;
   skillTime: number;
 }) {
-  const input = useRef<Input>(neutral()),
-    stick = useRef<{ id: number; x: number; y: number } | null>(null);
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const input = useRef<Input>(neutral());
   const [held, setHeld] = useState<
     Partial<Record<"action" | "gas" | "brake", boolean>>
   >({});
@@ -646,12 +583,17 @@ function TouchPad({
       });
     }
   }
+  const joystick = useJoystick((x, y, edge) => {
+    input.current.x = x;
+    input.current.y = y;
+    send(edge);
+  });
   useControllerInput(
     () => send(),
     () => {
-      stick.current = null;
+      joystick.reset();
       input.current = neutral();
-      setKnob({ x: 0, y: 0 });
+
       setHeld({});
       send(true);
     },
@@ -664,24 +606,6 @@ function TouchPad({
       send();
     }
   }, [nearby]);
-  function point(e: PointerEvent<HTMLDivElement>) {
-    const s = stick.current;
-    if (s?.id !== e.pointerId) return;
-    const dx = e.clientX - s.x,
-      dy = e.clientY - s.y,
-      length = Math.max(42, Math.hypot(dx, dy));
-    input.current.x = dx / length;
-    input.current.y = dy / length;
-    setKnob({ x: input.current.x * 35, y: input.current.y * 35 });
-    send();
-  }
-  function release(e: PointerEvent<HTMLDivElement>) {
-    if (stick.current?.id !== e.pointerId) return;
-    stick.current = null;
-    input.current.x = input.current.y = 0;
-    setKnob({ x: 0, y: 0 });
-    send(true);
-  }
   function bind(key: "action" | "gas" | "brake") {
     function set(value: boolean) {
       input.current[key] = value;
@@ -715,30 +639,8 @@ function TouchPad({
     };
   }
   return (
-    <div className="zi-touch">
-      <div
-        className="zi-stick-area"
-        role="group"
-        aria-label="Joystick"
-        onPointerDown={(e) => {
-          if (stick.current) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          stick.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-        }}
-        onPointerMove={point}
-        onPointerUp={release}
-        onPointerCancel={release}
-        onLostPointerCapture={release}
-      >
-        <div className="zi-stick">
-          <i
-            style={{
-              transform: "translate(" + knob.x + "px," + knob.y + "px)",
-            }}
-          />
-          <span>DI CHUYỂN</span>
-        </div>
-      </div>
+    <div className="zi-touch joystick-split">
+      <Joystick {...joystick.props} />
       <div className="zi-action-area">
         <button
           className="zi-action zi-revive"

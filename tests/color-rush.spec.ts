@@ -68,7 +68,7 @@ test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
     await expect(page.locator(".paint-standing").first()).toContainText(
       "Trận 100",
     );
-    await page.getByRole("button", { name: "Tái đấu" }).click();
+    await page.getByRole("button", { name: "Chơi lại" }).click();
     await expect(page.getByRole("button", { name: "Bắt đầu" })).toBeEnabled();
     expect(errors).toEqual([]);
   } finally {

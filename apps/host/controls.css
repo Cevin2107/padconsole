@@ -1,0 +1,147 @@
+:root {
+  --host-controls-space: calc(62px + env(safe-area-inset-bottom));
+}
+.host-command-bar {
+  position: fixed;
+  z-index: 90;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 5px;
+  max-width: calc(100% - 24px);
+  padding: 5px;
+  border: 1px solid #f4e1ff2e;
+  border-radius: 12px;
+  background: #191425f5;
+  box-shadow: 0 3px 18px #0007;
+}
+.host-command-bar button {
+  position: static;
+  min-height: 36px;
+  padding: 5px 10px;
+  font-size: clamp(11px, 1.3vw, 14px);
+  white-space: nowrap;
+}
+.host-command-bar p {
+  margin: 0;
+  align-self: center;
+  font-size: 0.8rem;
+}
+.host-command-bar ~ .pause-overlay {
+  position: fixed;
+  z-index: 89;
+  background: #0c0811b8;
+}
+.host-command-bar ~ .pause-overlay .pause-panel {
+  background: #241a34;
+  border: 1px solid #9b83b46e;
+  border-radius: 18px;
+}
+.host-settings {
+  box-sizing: border-box;
+  width: min(410px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid #9b83b4;
+  border-radius: 18px;
+  background: #241a34;
+  color: #fff3ff;
+  box-shadow: 0 18px 60px #0009;
+}
+.host-settings::backdrop {
+  background: #0c0811b8;
+}
+.host-settings header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.host-settings h2 {
+  margin: 0;
+}
+.host-settings fieldset {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px;
+  border: 1px solid #9b83b46e;
+  border-radius: 10px;
+}
+.host-settings legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+.host-settings label {
+  display: grid;
+  gap: 3px;
+}
+.host-settings label span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.host-settings input {
+  margin: 0;
+  accent-color: #d6a8ff;
+}
+.host-settings label.host-settings-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.host {
+  padding-bottom: 85px;
+}
+@media (max-height: 800px) and (min-width: 761px) {
+  .host .lobby-grid .hero {
+    min-height: clamp(250px, 52dvh, 420px);
+    padding: 25px 36px;
+  }
+  .host .lobby-grid .connect-card {
+    padding: 14px;
+    gap: 9px;
+  }
+  .host .lobby-grid .qr {
+    width: clamp(130px, 26dvh, 200px);
+  }
+}
+.stage,
+.kitchen-stage,
+.symbol-party {
+  bottom: var(--host-controls-space);
+}
+.stage .canvas {
+  position: absolute;
+}
+.symbol-overlay {
+  width: min(100vw, calc((100dvh - var(--host-controls-space)) * 16 / 9));
+  height: min(calc(100dvh - var(--host-controls-space)), 56.25vw);
+}
+.zi-party,
+.card-table-page {
+  height: calc(100dvh - var(--host-controls-space));
+  min-height: 0;
+}
+.zi-results {
+  padding-bottom: var(--host-controls-space);
+}
+@media (max-width: 440px) {
+  :root {
+    --host-controls-space: calc(100px + env(safe-area-inset-bottom));
+  }
+  .host-command-bar {
+    left: 12px;
+    right: 12px;
+    justify-content: center;
+  }
+  .host-command-bar button {
+    padding-inline: 7px;
+  }
+  .host {
+    padding-bottom: 112px;
+  }
+}

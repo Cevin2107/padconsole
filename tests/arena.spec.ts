@@ -148,7 +148,7 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     }
     await expect(page.locator(".standing")).toHaveCount(10);
     await page.screenshot({ path: info.outputPath("sumo-results.png") });
-    await page.getByRole("button", { name: "Tái đấu" }).click();
+    await page.getByRole("button", { name: "Chơi lại" }).click();
     await expect(page.getByRole("button", { name: "Bắt đầu" })).toBeEnabled();
     expect(errors).toEqual([]);
   } finally {

@@ -166,3 +166,29 @@ test("eight players and 150 enemies remain finite and bounded across stress tick
     z.enemies.every((e) => Number.isFinite(e.x) && Number.isFinite(e.y)),
   ).toBe(true);
 });
+test("normal starts with mixed pressure and a telegraphed special raid", () => {
+  const w = setup();
+  zombieChoice(w, 0, 2);
+  zombieAdvance(w);
+  tick(w, zombie, new Map());
+  zombieAdvance(w, 1);
+  tick(w, zombie, new Map());
+  zombieAdvance(w);
+  tick(w, zombie, new Map());
+  tick(w, zombie, new Map(), 2.6);
+  tick(w, zombie, new Map(), 3.1);
+  const z = w.zombie!;
+  expect(z.enemies.length).toBeGreaterThanOrEqual(4);
+  expect(z.enemies.map((e) => e.kind)).toContain(3);
+  expect(
+    Math.min(
+      ...z.enemies.flatMap((e) =>
+        w.players.map((p) => Math.hypot(p.x - e.x, p.y - e.y)),
+      ),
+    ),
+  ).toBeGreaterThan(210);
+  for (const player of Object.values(z.party)) player.immune = 100;
+  for (let i = 0; i < 600; i++) tick(w, zombie, new Map());
+  expect(z.raid).toBeGreaterThan(0);
+  expect(z.enemies.some((e) => [1, 3, 6].includes(e.kind))).toBe(true);
+});

@@ -28,7 +28,7 @@ function note(
   volume: number,
   type: OscillatorType = "sine",
 ) {
-  if (!ctx || ctx.state !== "running" || volume <= 0) return;
+  if (!ctx || ctx.state !== "running" || volume <= 0 || prefs.master <= 0) return;
   const o = ctx.createOscillator(),
     g = ctx.createGain();
   o.type = type;

@@ -83,6 +83,8 @@ export interface ZombieState {
   serial: number;
   event?: number;
   eventAt: number;
+  raidAt?: number;
+  raid?: number;
   frozen: number;
   outcome?: "victory" | "defeat";
   note?: { text: string; until: number };
@@ -170,7 +172,7 @@ function applyUpgrade(p: Survivor, id: number) {
     p.hp += 20;
   }
 }
-function spawn(w: World, kind: number) {
+function spawn(w: World, kind: number, ambush = false) {
   const z = w.zombie!;
   if (z.enemies.length >= rules.maxEnemies) return;
   const alive = live(w);
@@ -178,16 +180,31 @@ function spawn(w: World, kind: number) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const vertical = random(w) < 0.5,
       side = random(w) < 0.5 ? -1 : 1;
-    const x = vertical ? z.bounds.x * side : (random(w) * 2 - 1) * z.bounds.x;
-    const y = vertical ? (random(w) * 2 - 1) * z.bounds.y : z.bounds.y * side;
+    const target =
+      ambush && attempt < 8
+        ? alive[Math.floor(random(w) * alive.length)]
+        : undefined;
+    const angle = target ? random(w) * Math.PI * 2 : 0;
+    const x = target
+      ? target.x + Math.cos(angle) * 310
+      : vertical
+        ? z.bounds.x * side
+        : (random(w) * 2 - 1) * z.bounds.x;
+    const y = target
+      ? target.y + Math.sin(angle) * 310
+      : vertical
+        ? (random(w) * 2 - 1) * z.bounds.y
+        : z.bounds.y * side;
     if (
+      Math.abs(x) > z.bounds.x ||
+      Math.abs(y) > z.bounds.y ||
       alive.some((p) => dist(p, { x, y }) < 215) ||
       walls.some((o) => dist(o, { x, y }) < o.r + 35)
     )
       continue;
     const hp = Math.round(
       bestiary[kind][0] *
-        [0.75, 1, 1.32][z.difficulty] *
+        [0.75, 1.12, 1.42][z.difficulty] *
         (kind === 8 ? 0.7 + 0.19 * alive.length : 1),
     );
     z.enemies.push({
@@ -197,7 +214,7 @@ function spawn(w: World, kind: number) {
       y,
       hp,
       max: hp,
-      attack: w.t + 2,
+      attack: w.t + (ambush ? 0.85 : 1.5),
       hit: -1,
       angle: 0,
     });
@@ -347,7 +364,14 @@ function advance(w: World) {
     case "boss":
     case "countdown":
       edge(w, "battle", waves[z.wave - 1]);
-      z.spawn = w.t + 0.65;
+      z.spawn = w.t + (z.difficulty ? 0.38 : 0.65);
+      z.raid = 0;
+      z.raidAt = w.t + [12, 5, 3.8][z.difficulty];
+      if (z.wave < 10 && z.difficulty) {
+        const opening = [1, 0, 3, 1, 0, 6];
+        for (let i = 0; i < Math.min(12, 3 + w.players.length); i++)
+          spawn(w, opening[i % opening.length], true);
+      }
       z.eventAt = w.t + 12;
       if (z.wave !== 10) note(w, "SURVIVE!");
       if (z.wave === 5) spawn(w, 7);
@@ -567,15 +591,53 @@ export const zombie: Module = {
     for (const h of z.hazards)
       if (w.t >= h.warn)
         for (const p of alive) if (dist(h, p) < h.r) hurt(w, p, h.damage);
+    if (w.t >= (z.raidAt ?? Infinity) && z.until - w.t > 2) {
+      const raid = ((z.raid ?? 0) + z.wave - 1) % 4;
+      const formations = [
+        [1, 1, 6],
+        [3, 3, 0],
+        [4, 4, 1],
+        [2, 5, 6],
+      ];
+      note(
+        w,
+        [
+          "PHỤC KÍCH · BẦY LAO TỚI",
+          "MƯA ĐỘC · TẢN RA!",
+          "BẦY CẢM TỬ · GIỮ KHOẢNG CÁCH",
+          "QUÂN TIẾP VIỆN · HẠ SCREAMER!",
+        ][raid],
+      );
+      for (
+        let i = 0;
+        i < Math.min(11, 2 + Math.ceil(w.players.length / 2) + z.difficulty);
+        i++
+      )
+        spawn(w, formations[raid][i % 3], true);
+      if (raid === 1)
+        for (const p of alive.slice(0, 5)) area(w, p, 65, 1.6, 12 + z.wave);
+      z.raid = (z.raid ?? 0) + 1;
+      z.raidAt = w.t + Math.max(6, [15, 11, 8.5][z.difficulty] - z.wave * 0.3);
+    }
     if (w.t >= z.spawn) {
-      const available = [0, 0, 1, 3, 1, 4, 5, 6, 7, 6].slice(0, z.wave);
+      const available = [0, 1, 3, 4, 6, 2, 5, 7].slice(
+        0,
+        Math.min(8, z.wave + (z.difficulty ? 2 : 0)),
+      );
       const kind =
-        random(w) < 0.52
+        random(w) < (z.difficulty ? 0.26 : 0.5)
           ? 0
           : available[Math.floor(random(w) * available.length)];
-      for (let i = 0; i < Math.ceil(w.players.length / 4); i++)
+      for (
+        let i = 0;
+        i <
+        Math.ceil(w.players.length / (z.difficulty ? 3 : 4)) +
+          (z.difficulty === 2 ? 1 : 0);
+        i++
+      )
         spawn(w, z.wave >= 6 && random(w) < 0.2 ? 2 : kind);
-      z.spawn = w.t + Math.max(0.32, 1.45 - z.wave * 0.1);
+      z.spawn =
+        w.t + Math.max(0.38, [1.65, 0.99, 0.76][z.difficulty] - z.wave * 0.055);
     }
 
     const walls = obstacles(z, w.t);
@@ -600,7 +662,7 @@ export const zombie: Module = {
       if (e.windup !== undefined && w.t >= e.windup) {
         if (e.pattern === 1 && e.target) {
           const a = Math.atan2(e.target.y - e.y, e.target.x - e.x);
-          for (let i = 0; i < 9; i++)
+          for (let i = 0; i < 9; i++) {
             moveAround(
               e,
               Math.cos(a) * 19,
@@ -609,6 +671,9 @@ export const zombie: Module = {
               z.bounds,
               walls,
             );
+            for (const p of alive)
+              if (dist(e, p) < (boss ? 59 : 41)) hurt(w, p, damage);
+          }
         }
         if (e.pattern === 3) {
           spawn(w, 0);
@@ -623,13 +688,19 @@ export const zombie: Module = {
         ? 650
         : e.kind === 5
           ? 300
-          : e.kind === 6
+          : e.kind === 6 || e.kind === 1
             ? 290
             : e.kind === 3
               ? 260
               : e.kind === 4
                 ? 84
-                : 0;
+                : e.kind === 1
+                  ? 155
+                  : e.kind === 2
+                    ? 90
+                    : e.kind === 7
+                      ? 330
+                      : 0;
       if (
         distance < specialRange &&
         w.t >= e.attack &&
@@ -644,12 +715,28 @@ export const zombie: Module = {
             ? 1
             : e.kind === 5
               ? 3
-              : 2;
+              : e.kind === 2
+                ? 0
+                : e.kind === 7
+                  ? z.serial % 3 === 0
+                    ? 3
+                    : 4
+                  : 2;
         if (e.pattern !== 3)
           area(
             w,
             e.pattern === 0 || e.kind === 4 ? e : e.target,
-            e.pattern === 4 ? 170 : boss ? 112 : e.kind === 4 ? 105 : 62,
+            e.pattern === 4
+              ? boss
+                ? 170
+                : 105
+              : boss
+                ? 112
+                : e.kind === 4
+                  ? 105
+                  : e.kind === 2
+                    ? 95
+                    : 62,
             e.kind === 3 ? 2.5 : 0.18,
             damage,
           );
@@ -673,7 +760,7 @@ export const zombie: Module = {
           (z.frozen > w.t ? 0.43 : 1) *
           (z.event === 0 ? 1.23 : 1) *
           (boss ? 1 + phase * 0.19 : 1);
-        const step = speed * factor * dt,
+        const step = speed * [1, 1.16, 1.29][z.difficulty] * factor * dt,
           ox = e.x,
           oy = e.y;
         moveAround(e, dx * step, dy * step, boss ? 32 : 15, z.bounds, walls);

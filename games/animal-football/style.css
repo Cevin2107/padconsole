@@ -196,34 +196,7 @@
 .football-pad meter {
   width: clamp(46px, 11vw, 104px);
 }
-.football-pad-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  min-height: 0;
-}
-.football-stick {
-  display: grid;
-  place-items: center;
-  background: #1926389c;
-  border-radius: 18px;
-  touch-action: none;
-}
-.football-stick > div {
-  width: clamp(70px, 22dvh, 150px);
-  aspect-ratio: 1;
-  border: 2px solid #8fa8bb;
-  background: #24334c;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.football-stick i {
-  width: 48%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #8fa8bb;
-}
+.football-pad-grid { min-height: 0; }
 .football-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -247,7 +220,6 @@
   filter: brightness(1.25);
 }
 .football-shoot {
-  grid-row: span 2;
   background: #ffd166;
 }
 .football-pass {
@@ -278,3 +250,5 @@
   color: #ffe1a1;
   font-weight: 750;
 }
+.football-actions .football-skill{background:#272245;border-color:#b8a0ff;color:#eee4ff;box-shadow:0 0 16px #a478ff33}
+.football-actions .football-skill:disabled{opacity:.56;box-shadow:none}

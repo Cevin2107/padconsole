@@ -6,12 +6,10 @@ export function TerritoryHud({
   room,
   world,
   seconds,
-  pause,
 }: {
   room: RoomView;
   world?: World;
   seconds: number;
-  pause: () => void;
 }) {
   const grid = world?.territory;
   const total = grid ? grid.rows * grid.cols : 1;
@@ -41,11 +39,6 @@ export function TerritoryHud({
         <strong data-urgent={seconds <= 10}>
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
         </strong>
-        {room.phase !== "TIME_UP" && !room.paused && (
-          <button className="compact secondary" onClick={pause}>
-            Tạm dừng
-          </button>
-        )}
       </div>
       <div className="territory-seats">
         {group(Math.ceil(room.seats.length / 2), 10)}

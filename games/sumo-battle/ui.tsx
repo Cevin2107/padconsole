@@ -15,12 +15,10 @@ export function SumoHud({
   room,
   world,
   seconds,
-  pause,
 }: {
   room: RoomView;
   world?: World;
   seconds: number;
-  pause: () => void;
 }) {
   const players = room.seats.map((seat) => ({
     ...seat,
@@ -61,11 +59,6 @@ export function SumoHud({
             .padStart(2, "0")}
           :{(seconds % 60).toString().padStart(2, "0")}
         </span>
-        {room.phase !== "TIME_UP" && !room.paused && (
-          <button className="compact secondary" onClick={pause}>
-            Tạm dừng
-          </button>
-        )}
       </div>
       <div className="sumo-flags left">{flags(players.slice(0, split))}</div>
       <div className="sumo-flags right">{flags(players.slice(split))}</div>

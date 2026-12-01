@@ -14,7 +14,18 @@ export interface FootballSetup {
   mode: FootballMode;
   replay: boolean;
 }
+export const fieldSkills = {
+  strike: { name: "SÚT SẤM", icon: "ϟ", color: 0xffd169 },
+  burst: { name: "BỨT TỐC", icon: "»", color: 0x72ebd0 },
+  raid: { name: "CƯỚP BÓNG", icon: "◎", color: 0xb6a1ff },
+} as const;
+export type FieldSkill = keyof typeof fieldSkills;
 export interface FootballPlayer {
+  skill?: FieldSkill;
+  skillHeld?: boolean;
+  skillBoost?: number;
+  skillReach?: number;
+  acquiredAt?: number;
   team: Team;
   stamina: number;
   charge: number;
@@ -56,6 +67,9 @@ type Frame = {
   balls: { x: number; y: number; r: number }[];
 };
 export interface FootballState {
+  skillDrops?: { x: number; y: number; kind: FieldSkill; until: number }[];
+  nextSkillWave?: number;
+  skillWave?: number;
   setup: FootballSetup;
   x: number;
   y: number;
@@ -86,6 +100,8 @@ export type FootballHud = {
   score: [number, number];
   remaining: number;
   label?: string;
+  skill?: FieldSkill;
+  acquiredAt?: number;
 };
 const history = new WeakMap<World, Frame[]>();
 const clamp = (n: number, lo: number, hi: number) =>
@@ -228,7 +244,10 @@ function kick(w: World, p: Body, b: Ball, pass: boolean, charge: number) {
     (pass
       ? 650
       : 490 + 700 * clamp(charge / r.charge, 0, 1) + (perfect ? 95 : 0)) *
-    (f.chaos === "Super Kick" ? 1.3 : 1);
+    (f.chaos === "Super Kick" ? 1.3 : 1) *
+    (!pass && a.skillBoost === -1 ? 1.48 : 1);
+  const thunder = !pass && a.skillBoost === -1;
+  if (thunder) a.skillBoost = 0;
   b.vx = x * speed;
   b.vy = y * speed;
   b.owner = -1;
@@ -236,7 +255,13 @@ function kick(w: World, p: Body, b: Ball, pass: boolean, charge: number) {
   b.lock = w.t + 0.23;
   b.shot = !pass;
   f.event = {
-    label: pass ? "CHUYỀN BÓNG" : perfect ? "PERFECT SHOT!" : "SÚT BÓNG",
+    label: pass
+      ? "CHUYỀN BÓNG"
+      : thunder
+        ? "SÚT SẤM!"
+        : perfect
+          ? "PERFECT SHOT!"
+          : "SÚT BÓNG",
     id: p.id,
     at: w.t,
     team: a.team,
@@ -258,6 +283,32 @@ function move(p: Body, input: Input, w: World, dt: number) {
     p.fx = input.x / length;
     p.fy = input.y / length;
   }
+  if (
+    input.footballSkill &&
+    !a.skillHeld &&
+    a.skill &&
+    (a.skill !== "strike" || possess)
+  ) {
+    const kind = a.skill;
+    a.skill = undefined;
+    if (kind === "strike") a.skillBoost = -1;
+    if (kind === "burst") {
+      a.stamina = 1;
+      a.skillBoost = w.t + 3;
+    }
+    if (kind === "raid") {
+      a.tackle = 0.42;
+      a.skillReach = w.t + 0.42;
+      p.cool = r.cooldown;
+    }
+    f.event = {
+      label: fieldSkills[kind].name,
+      id: p.id,
+      at: w.t,
+      team: a.team,
+    };
+  }
+  a.skillHeld = !!input.footballSkill;
   const press = !!input.shoot;
   if (input.cancelShot) {
     a.charge = 0;
@@ -285,7 +336,8 @@ function move(p: Body, input: Input, w: World, dt: number) {
   const speed =
     r.speed *
     (sprint ? (possess ? 1.2 : 1.46) : 1) *
-    (possess ? 0.89 : 1) *
+    (possess ? 0.8 : 1) *
+    ((a.skillBoost ?? 0) > w.t ? 1.44 : 1) *
     (a.charge ? 0.76 : 1) *
     (f.chaos === "Speed Fever" ? 1.26 : 1);
   const pre = a.tackle;
@@ -394,6 +446,44 @@ function update(w: World, dt: number) {
   }
   f.goalY = f.chaos === "Moving Goal" ? Math.sin(w.t * 1.7) * 76 : 0;
   const live = w.players.filter((p) => p.alive && p.online);
+  const drops = (f.skillDrops ??= []);
+  if (f.elapsed >= (f.nextSkillWave ?? 8)) {
+    const wave = f.skillWave ?? 0;
+    const order = ["burst", "raid", "strike"] as const;
+    const side = wave % 2 ? -1 : 1;
+    for (const [index, x] of [-f.x * 0.38, f.x * 0.38].entries())
+      drops.push({
+        x,
+        y: side * (index ? -1 : 1) * f.y * 0.53,
+        kind: order[(wave + index) % 3],
+        until: w.t + 17,
+      });
+    f.nextSkillWave = f.elapsed + 19;
+    f.skillWave = wave + 1;
+    f.event = { label: "KỸ NĂNG XUẤT HIỆN", id: -1, at: w.t };
+  }
+  f.skillDrops = drops.filter((drop) => {
+    if (drop.until <= w.t) return false;
+    const picker = live
+      .filter(
+        (p) =>
+          !f.players[p.id].skill &&
+          f.players[p.id].skillBoost !== -1 &&
+          dist(p, drop) < 43,
+      )
+      .sort((a, b) => dist(a, drop) - dist(b, drop) || a.id - b.id)[0];
+    if (!picker) return true;
+    const player = f.players[picker.id];
+    player.skill = drop.kind;
+    player.acquiredAt = w.t;
+    f.event = {
+      label: "ĐÃ NHẶT " + fieldSkills[drop.kind].name,
+      id: picker.id,
+      at: w.t,
+      team: player.team,
+    };
+    return false;
+  });
   for (let i = 0; i < live.length; i++)
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i],
@@ -418,8 +508,13 @@ function update(w: World, dt: number) {
           p.id !== b.owner &&
           !holding(f, p.id) &&
           (!owner || f.players[p.id].team !== f.players[owner.id].team) &&
-          dist(p, b) < (f.players[p.id].tackle ? 59 : 36) &&
-          (!owner || f.players[p.id].tackle > 0) &&
+          (owner
+            ? w.t >= b.lock &&
+              (f.players[p.id].tackle > 0
+                ? Math.min(dist(p, b), dist(p, owner)) <
+                  ((f.players[p.id].skillReach ?? 0) > w.t ? 118 : 73)
+                : dist(p, b) < 30 && dist(p, owner) < 64)
+            : dist(p, b) < (f.players[p.id].tackle ? 66 : 36)) &&
           (w.t >= b.lock || p.id !== b.last),
       )
       .sort(
@@ -453,6 +548,17 @@ function update(w: World, dt: number) {
         f.players[b.passer].team !== f.players[contact.id].team
       )
         b.passer = -1;
+      if (owner) {
+        b.lock = w.t + 0.42;
+        f.players[owner.id].stun = w.t + 0.23;
+        f.players[owner.id].charge = 0;
+        f.event = {
+          label: "CƯỚP BÓNG!",
+          id: contact.id,
+          at: w.t,
+          team: f.players[contact.id].team,
+        };
+      }
       b.owner = contact.id;
       b.last = contact.id;
       owner = contact;
@@ -571,6 +677,8 @@ export function footballHud(w: World, id: number): FootballHud {
     cool: w.players.find((p) => p.id === id)?.cool ?? 0,
     score: f.score,
     remaining: Math.max(0, Math.ceil((f.overtime ? 240 : 180) - f.elapsed)),
+    skill: p.skill,
+    acquiredAt: p.acquiredAt,
     label: f.event && w.t - f.event.at < 2.4 ? f.event.label : undefined,
   };
 }
@@ -616,12 +724,19 @@ export function footballBot(w: World, p: Body): Input {
     x: dx / Math.max(13, size),
     y: dy / Math.max(13, size),
     sprint: !possess && size > 110,
+    footballSkill:
+      a.skill === "strike"
+        ? possess && ahead < 440
+        : a.skill === "raid"
+          ? !possess && !teammate && dist(p, b) < 112
+          : a.skill === "burst" && size > 145,
     shoot: possess
-      ? ahead < 390 && a.charge < 0.7
-      : !teammate && size < 64 && p.cool < 0.001,
+      ? (ahead < 450 || (ahead < 540 && opponents.length > 0)) &&
+        a.charge < (opponents.length > 0 ? 0.37 : 0.7)
+      : !teammate && dist(p, b) < 78 && p.cool < 0.001,
     action:
       possess &&
-      ahead > 475 &&
+      ahead > 265 &&
       opponents.length > 0 &&
       w.players.some(
         (v) =>

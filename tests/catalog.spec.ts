@@ -99,6 +99,6 @@ test("arcade mini games from admission to result on live server", async ({
       sockets.forEach((s) => s.disconnect());
     }
   }
-  // Kart and Zombie Invasion exercise their setup flows in dedicated suites.
-  await Promise.all(playableGameIds.filter((id) => id !== "animal-kart" && id !== "animal-football" && id !== "zombie").map(run));
+  // Games with dedicated setup flows and longer rounds have separate coverage.
+  await Promise.all(playableGameIds.filter((id) => id !== "animal-kart" && id !== "animal-football" && id !== "zombie" && id !== "animal-kitchen" && id !== "gift-thief" && id !== "crown-capture" && id !== "forklift-frenzy").map(run));
 });

@@ -138,7 +138,7 @@ for (const title of titles) {
             page.getByRole("heading", { name: "Showdown" }),
           ).toBeVisible();
           await shot(page, "showdown");
-          await page.getByRole("button", { name: "Tái đấu" }).click();
+          await page.getByRole("button", { name: "Chơi lại" }).click();
           await expect(
             page.getByRole("button", { name: "Bắt đầu", exact: true }),
           ).toBeEnabled();

@@ -201,7 +201,6 @@ export function CardSetup({
         {toggle("reverse", "Ngược chiều kim đồng hồ")}
         {toggle("hints", "Gợi ý")}
         {toggle("animated", "Hiệu ứng")}
-        {toggle("sound", "Âm thanh")}
         {poker && toggle("show", "Công bố bài của người dự Showdown")}
         {tan && (
           <>
@@ -398,8 +397,8 @@ export function CardTable({ room }: { room: RoomView }) {
     "--card-y": Math.sin(seatAngle(incoming)) * 25 + "vh",
   } as CSSProperties;
   useEffect(() => {
-    if (settings.sound && state?.revision) effect(390);
-  }, [state?.revision, settings.sound]);
+    if (state?.revision) effect(390);
+  }, [state?.revision]);
   return (
     <main
       className="card-table-page"
@@ -415,11 +414,6 @@ export function CardTable({ room }: { room: RoomView }) {
           Ván {room.round}/{room.rounds} ·{" "}
           {settings.reverse ? "↺ Ngược chiều" : "↻ Thuận chiều"}
         </p>
-        <div className="card-tv-actions">
-          <button onClick={() => socket.emit("command", "lobby")}>
-            Về sảnh
-          </button>
-        </div>
       </header>
       <section className="card-table-felt" aria-label="Bàn bài chung">
         {!state ? (
@@ -477,9 +471,7 @@ export function CardTable({ room }: { room: RoomView }) {
                         : ""}
                       {p.place ? " · Hạng " + p.place : ""}
                     </small>
-                    {p.id === state.actor && (
-                      <Clock deadline={state.deadline} />
-                    )}
+                    {p.id === state.actor && !room.paused && <Clock deadline={state.deadline} />}
                   </div>
                 </article>
               );
@@ -579,17 +571,6 @@ export function CardTable({ room }: { room: RoomView }) {
                       {entry.points}
                     </div>
                   ))}
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      socket.emit(
-                        "command",
-                        room.phase === "FINAL_RESULT" ? "rematch" : "next",
-                      )
-                    }
-                  >
-                    {room.phase === "FINAL_RESULT" ? "Tái đấu" : "Ván tiếp"}
-                  </button>
                 </div>
               )}
             </div>
@@ -671,6 +652,7 @@ export function CardPhone({
   }>(undefined);
   const turn =
     online &&
+    !room.paused &&
     !!state &&
     !state.done &&
     state.actor === id &&
@@ -881,7 +863,7 @@ export function CardPhone({
         <p className="card-phone-turn" data-turn={turn}>
           {!online
             ? "Đang kết nối lại"
-            : !state
+            : room.paused ? "Tạm dừng" : !state
               ? "Đang chia bài"
               : turn
                 ? "Đến lượt bạn"

@@ -173,3 +173,40 @@ it("announces a Chaos event before it starts and keeps its effect out of Classic
   tick(classic, animalFootball, new Map());
   expect(classic.football!.pending).toBeUndefined();
 });
+it("spawns waves of field skills, preserves inventory through kick-off and spends it once", () => {
+  const w = make(2),
+    f = w.football!,
+    [p] = w.players;
+  f.elapsed = 8;
+  tick(w, animalFootball, new Map());
+  expect(f.skillDrops).toHaveLength(2);
+  const drop = f.skillDrops![0];
+  Object.assign(p, { x: drop.x, y: drop.y });
+  tick(w, animalFootball, new Map());
+  const state = f.players[p.id];
+  expect(state.skill).toBe("burst");
+  f.celebration = w.t;
+  tick(w, animalFootball, new Map());
+  expect(state.skill).toBe("burst");
+  tick(
+    w,
+    animalFootball,
+    new Map([[p.id, { ...neutral(), footballSkill: true }]]),
+  );
+  expect(state.skill).toBeUndefined();
+  expect(state.skillBoost).toBeGreaterThan(w.t);
+});
+it("allows a tackle near the dribbler and protects the new possession briefly", () => {
+  const w = make(2),
+    f = w.football!,
+    [owner, tackler] = w.players,
+    b = f.balls[0];
+  Object.assign(owner, { x: 0, y: 0 });
+  Object.assign(tackler, { x: -61, y: 0 });
+  Object.assign(b, { owner: owner.id, x: 36, y: 0 });
+  f.players[tackler.id].tackle = 0.2;
+  tick(w, animalFootball, new Map());
+  expect(b.owner).toBe(tackler.id);
+  expect(f.players[tackler.id].steals).toBe(1);
+  expect(b.lock).toBeGreaterThan(w.t);
+});

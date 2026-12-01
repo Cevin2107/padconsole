@@ -793,53 +793,7 @@
   min-height: 83px;
   animation: zi-enter 0.35s ease-out;
 }
-.zi-touch {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  touch-action: none;
-}
-.zi-stick-area {
-  display: grid;
-  place-items: center;
-  touch-action: none;
-}
-.zi-stick {
-  width: clamp(90px, 34vh, 185px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border: 2px solid #9678a5;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    #493755 28%,
-    #2b223a 30%,
-    #241a31 62%,
-    #43314e 63%,
-    #271d32 68%
-  );
-  position: relative;
-}
-.zi-stick i {
-  width: 48%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 2px solid #bd9cc9;
-  background: #664d73;
-  box-shadow: 0 5px #211829;
-}
-.zi-stick span {
-  position: absolute;
-  top: calc(100% + 5px);
-  font-size: 9px;
-  color: #d4bddf;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  white-space: nowrap;
-}
+.zi-touch { flex: 1; min-height: 0; touch-action: none; }
 .zi-action-area {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -928,9 +882,6 @@
     align-content: start;
     padding-top: 18px;
   }
-  .zi-touch {
-    align-items: center;
-  }
   .zi-team[data-crowded="true"] {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1004,7 +955,7 @@
   font-size: clamp(9px, 1vw, 13px);
 }
 .zi-callout {
-  top: clamp(137px, 19vh, 225px);
+  top: calc(clamp(68px, 10vh, 135px) + clamp(108px, 11vh, 133px));
 }
 .zi-map-info strong {
   overflow-wrap: anywhere;

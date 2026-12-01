@@ -1,6 +1,15 @@
+import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import { gameTutorial } from "../../packages/shared/game-tutorial";
 import React, { useEffect, useRef, useState } from "react";
+import { CapturePad } from "../../games/crown-capture/ui";
+import type { CaptureHud } from "../../games/crown-capture";
+import { SymbolPad } from "../../games/symbol-survival/ui";
+import type { SymbolHud } from "../../games/symbol-survival";
+import { GiftPad } from "../../games/gift-thief/ui";
+import type { GiftHud } from "../../games/gift-thief";
+import { KitchenPad } from "../../games/animal-kitchen/ui";
+import type { KitchenHud } from "../../games/animal-kitchen";
 import { ZombiePhone } from "../../games/zombie-survival/ui";
 import type { ZombieHud } from "../../games/zombie-survival";
 import { LandscapeController } from "./landscape";
@@ -25,12 +34,15 @@ import {
 } from "../../games/sumo-battle/config";
 import { Wrestler } from "../../games/sumo-battle/ui";
 import { tagRules } from "../../games/bomb-tag";
+import { ForkliftPad } from "../../games/forklift-frenzy/ui";
+import type { ForkliftHud } from "../../games/forklift-frenzy";
 import { KartPad } from "../../games/animal-kart/ui";
 import { FootballPad, FootballTeamPad } from "../../games/animal-football/ui";
 import type { FootballHud } from "../../games/animal-football";
 import { MapVote } from "../../packages/shared/map-vote";
 import type { KartHud } from "../../games/animal-kart";
 import "../../games/bomb-tag/style.css";
+import "./controls.css";
 import { CardPhone } from "../../packages/cards/ui";
 import { cardCatalog } from "../../packages/cards/catalog";
 function Pad({
@@ -51,10 +63,7 @@ function Pad({
   tag?: boolean;
 }) {
   const input = useRef<Input>(neutral()),
-    stick = useRef<{ id: number; x: number; y: number } | null>(null),
-    button = useRef(-1),
-    knob = useRef<HTMLSpanElement>(null);
-  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
+    button = useRef(-1);
   const last = useRef(-Infinity),
     fingers = useRef(new Map<number, [number, number]>());
   const send = () => {
@@ -63,6 +72,11 @@ function Pad({
       last.current = performance.now();
     }
   };
+  const joystick = useJoystick((x, y, edge) => {
+    input.current.x = x;
+    input.current.y = y;
+    if (edge) send();
+  });
   const lastCool = useRef(0);
   useEffect(() => {
     if ((territory || sumo) && lastCool.current > 0 && cool <= 0) effect(570);
@@ -71,33 +85,14 @@ function Pad({
   function reset() {
     fingers.current.clear();
     input.current = neutral();
-    stick.current = null;
+    joystick.reset();
     button.current = -1;
-    setOrigin(null);
+
     send();
   }
   useControllerInput(() => {
     if (performance.now() - last.current >= 48) send();
   }, reset);
-  function point(e: React.PointerEvent<HTMLDivElement>) {
-    const start = stick.current;
-    if (start?.id !== e.pointerId) return;
-    const x = e.clientX - start.x;
-    const y = e.clientY - start.y;
-    const scale = Math.max(42, Math.hypot(x, y));
-    input.current.x = x / scale;
-    input.current.y = y / scale;
-    if (knob.current)
-      knob.current.style.transform = `translate(${input.current.x * 30}px, ${input.current.y * 30}px)`;
-  }
-  const releaseStick = (e: React.PointerEvent) => {
-    if (e.pointerId === stick.current?.id) {
-      stick.current = null;
-      input.current.x = input.current.y = 0;
-      setOrigin(null);
-      send();
-    }
-  };
   const releaseButton = (e: React.PointerEvent) => {
     if (button.current === e.pointerId) {
       button.current = -1;
@@ -146,82 +141,52 @@ function Pad({
   );
   if (layout === "steer") return <div className="pad">{directions}</div>;
   return (
-    <div className={"pad" + (!layout ? " pad-split" : "")}>
+    <div className={"pad" + (!layout ? " pad-split joystick-split" : "")}>
       {layout === "dpad" ? (
         directions
       ) : (
-        <div
-          aria-label="Joystick"
-          className="stick"
-          onPointerDown={(e) => {
-            if (stick.current || e.button !== 0) return;
-            const bounds = e.currentTarget.getBoundingClientRect();
-            stick.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-            e.currentTarget.setPointerCapture(e.pointerId);
-            input.current.x = input.current.y = 0;
-            setOrigin({
-              x: e.clientX - bounds.left,
-              y: e.clientY - bounds.top,
-            });
-            send();
-          }}
-          onPointerMove={point}
-          onLostPointerCapture={releaseStick}
-          onPointerUp={releaseStick}
-          onPointerCancel={releaseStick}
-        >
-          <span className="stick-hint" aria-hidden="true">
-            Chạm và kéo để di chuyển
-          </span>
-          {origin && (
-            <div
-              className="stick-ring"
-              aria-hidden="true"
-              style={{ left: origin.x, top: origin.y }}
-            >
-              <span ref={knob} />
-            </div>
-          )}
-        </div>
+        <Joystick {...joystick.props} />
       )}
-      {action && (
-        <button
-          className="dash"
-          style={
-            territory || sumo || tag
-              ? ({
-                  "--dash-progress":
-                    Math.max(
-                      0,
-                      1 -
-                        cool /
-                          (tag ? tagRules.cooldown : sumo
-                            ? sumoRules.dashCooldown
-                            : colorRules.dashCooldown),
-                    ) *
-                      100 +
-                    "%",
-                } as React.CSSProperties)
-              : undefined
-          }
-          onPointerDown={(e) => {
-            if (button.current !== -1 || (tag && cool > 0.001)) return;
-            button.current = e.pointerId;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            input.current.action = true;
-            if (territory || sumo) unlock();
-            send();
-            if (cool <= 0) navigator.vibrate?.(20);
-          }}
-          onPointerUp={releaseButton}
-          onLostPointerCapture={releaseButton}
-          onPointerCancel={releaseButton}
-        >
-          {action}
-          <small>{cool > 0 ? cool.toFixed(1) + " s" : "Sẵn sàng"}</small>
-          {item}
-        </button>
-      )}
+      <div className="controller-actions">
+        {action && (
+          <button
+            className="dash"
+            style={
+              territory || sumo || tag
+                ? ({
+                    "--dash-progress":
+                      Math.max(
+                        0,
+                        1 -
+                          cool /
+                            (tag ? tagRules.cooldown : sumo
+                              ? sumoRules.dashCooldown
+                              : colorRules.dashCooldown),
+                      ) *
+                        100 +
+                      "%",
+                  } as React.CSSProperties)
+                : undefined
+            }
+            onPointerDown={(e) => {
+              if (button.current !== -1 || (tag && cool > 0.001)) return;
+              button.current = e.pointerId;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              input.current.action = true;
+              if (territory || sumo) unlock();
+              send();
+              if (cool <= 0) navigator.vibrate?.(20);
+            }}
+            onPointerUp={releaseButton}
+            onLostPointerCapture={releaseButton}
+            onPointerCancel={releaseButton}
+          >
+            {action}
+            <small>{cool > 0 ? cool.toFixed(1) + " s" : "Sẵn sàng"}</small>
+            {item}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -239,6 +204,11 @@ function App() {
     remaining?: number;
     impact?: number;
     carrying?: boolean;
+    capture?: CaptureHud;
+    symbol?: SymbolHud;
+    gift?: GiftHud;
+    kitchen?: KitchenHud;
+    forklift?: ForkliftHud;
     kart?: KartHud;
     football?: FootballHud;
     zombie?: ZombieHud;
@@ -316,11 +286,12 @@ function App() {
         preparing={
           r.phase === "GAME_SELECTION" ||
           r.phase === "TUTORIAL" ||
+          r.phase === "KITCHEN_BRIEF" ||
           r.phase === "COUNTDOWN"
         }
         playing={playing}
       >
-        {football && playing ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : playing ? (
+        {r.game === "symbol-survival" && online && !r.paused && r.phase === "PLAYING" ? <SymbolPad hud={hud.symbol} /> : r.game === "forklift-frenzy" && playing ? <ForkliftPad hud={hud.forklift} /> : r.game === "crown-capture" && playing ? <CapturePad hud={hud.capture} seat={me} /> : r.game === "gift-thief" && playing ? <GiftPad hud={hud.gift} /> : r.game === "animal-kitchen" && r.phase === "KITCHEN_BRIEF" ? <div className="phone-state"><h1>Chuẩn bị vào bếp</h1><p>Xem thực đơn và sơ đồ trên màn hình chung.</p></div> : r.game === "animal-kitchen" && playing ? <KitchenPad hud={hud.kitchen} /> : football && playing ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : playing ? (
           <>
             <div className="playing-caption">{games[r.game].title}</div>
             {tag && <div className="tag-pad-status" data-carrying={hud.carrying}>

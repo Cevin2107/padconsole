@@ -61,7 +61,7 @@ test("suggests a role and lets either device switch, validate a code and choose 
     await phone.getByRole("textbox", { name: "Mã phòng" }).fill(code);
     await phone.getByRole("button", { name: "Vào phòng" }).click();
     await page.getByRole("button", { name: "Chọn game" }).click();
-    const miniGames = page.locator(".catalog-layout .game:not(.game-card-table) strong");
+    const miniGames = page.locator(".catalog-layout .game:not(.game-card-table) > strong");
     const titles = playableGameIds.map((id) => games[id].title);
     await expect(miniGames).toHaveText(titles);
     await page.getByRole("button", { name: "Thêm bot" }).click();

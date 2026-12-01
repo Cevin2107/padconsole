@@ -1,9 +1,15 @@
 import type { Territory, TerritoryResult } from "../../games/color-rush/types";
 import type { CardSettings, PublicCards } from "../cards/protocol";
+import type { CrownState, captureResults } from "../../games/crown-capture";
+import type { ForkliftState } from "../../games/forklift-frenzy";
+import type { SymbolResult, SymbolState } from "../../games/symbol-survival";
+import type { SymbolSettings } from "../../games/symbol-survival/config";
+import type { GiftState, GiftResult } from "../../games/gift-thief";
 import type { TagState } from "../../games/bomb-tag";
 import type { Car, KartState } from "../../games/animal-kart";
 import type { FootballSetup, FootballState } from "../../games/animal-football";
-import type { KitchenState } from "../../games/animal-kitchen";
+import type { KitchenState, KitchenResult } from "../../games/animal-kitchen";
+import type { KitchenMode } from "../../games/animal-kitchen/config";
 import type { ZombieState } from "../../games/zombie-survival";
 export const roomCapacity = 12;
 export const animals = [
@@ -37,9 +43,13 @@ export type MapName = (typeof maps)[number];
 export type GameId =
   | "sumo"
   | "bomb-tag"
+  | "crown-capture"
+  | "forklift-frenzy"
+  | "symbol-survival"
+  | "gift-thief"
+  | "animal-kitchen"
   | "animal-kart"
   | "animal-football"
-  | "animal-kitchen"
   | "crown"
   | "treasure"
   | "bomb"
@@ -52,6 +62,7 @@ export type GameId =
   | "zombie"
   | "dodge";
 export const supportsBots = (game: GameId) =>
+  game === "symbol-survival" || game === "crown-capture" || game === "gift-thief" ||
   game === "color" || game === "sumo" || game === "bomb-tag" || game === "animal-kart" || game === "animal-football";
 export interface Seat {
   ping?: number;
@@ -63,12 +74,19 @@ export interface Seat {
   online: boolean;
 }
 export interface Input {
-  kitchenDash?: boolean;
+  forkUp?: boolean;
+  forkDown?: boolean;
+  forkFling?: boolean;
+  forkBoost?: boolean;
+  forkReset?: boolean;
+  giftItem?: boolean;
   kitchenWork?: boolean;
+  kitchenDash?: boolean;
   kitchenThrow?: boolean;
   quickShot?: boolean;
   cancelShot?: boolean;
   shoot?: boolean;
+  footballSkill?: boolean;
   sprint?: boolean;
   gas?: boolean;
   brake?: boolean;
@@ -116,6 +134,10 @@ export interface Entity {
   r: number;
 }
 export interface World {
+  capture?: CrownState;
+  forklift?: ForkliftState;
+  symbol?: SymbolState;
+  gift?: GiftState;
   kitchen?: KitchenState;
   football?: FootballState;
   zombie?: ZombieState;
@@ -158,9 +180,11 @@ export type Phase =
   | "GAME_SELECTION"
   | "TUTORIAL"
   | "MAP_VOTE"
+  | "KITCHEN_BRIEF"
   | "FOOTBALL_TEAMS"
   | "FOOTBALL_MODE"
   | "FOOTBALL_LINEUP"
+  | "GIFT_INTRO"
   | "COUNTDOWN"
   | "PLAYING"
   | "TIME_UP"
@@ -169,6 +193,17 @@ export type Phase =
 export const isPartyWaiting = (phase: Phase) =>
   phase === "LOBBY" || phase === "GAME_SELECTION" || phase === "TUTORIAL";
 export interface RoomView {
+  captureMap?: string;
+  captureResult?: ReturnType<typeof captureResults>;
+  kitchenPractice?: boolean;
+  symbolSettings?: SymbolSettings;
+  symbolResult?: SymbolResult;
+  giftMap?: string;
+  forkliftResult?: { id: number; rank: number; score: number; delivered: number }[];
+  giftResult?: GiftResult;
+  kitchenMap?: string;
+  kitchenMode?: KitchenMode;
+  kitchenResult?: KitchenResult;
   roundKey?: number;
   football?: FootballSetup;
   footballResult?: Pick<FootballState,"score"|"players"|"elapsed">;
