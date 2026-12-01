@@ -11,12 +11,7 @@ export function ModeSwitch({ role }: { role: "host" | "player" }) {
 export function Brand() {
   return (
     <b className="brand">
-      <i aria-hidden="true">
-        <span />
-        <span />
-        <span />
-        <span />
-      </i>
+      <img src="/party-arena-avatar.png" alt="" width={34} height={34} />
       Party<span>Arena</span>
     </b>
   );

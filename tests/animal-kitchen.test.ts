@@ -1,6 +1,21 @@
 import { expect, test } from "vitest";
-import { animalKitchen, matches, setupKitchen } from "../games/animal-kitchen";
-import { burningTime, cookingTime, fireTime, ingredients, washTime, type StationKind } from "../games/animal-kitchen/config";
+import {
+  animalKitchen,
+  matches,
+  setupKitchen,
+  stationReadout,
+} from "../games/animal-kitchen";
+import {
+  burningTime,
+  cookingTime,
+  counterHalf,
+  fireTime,
+  ingredients,
+  kitchenProjection,
+  tile,
+  washTime,
+  type StationKind,
+} from "../games/animal-kitchen/config";
 import { neutral, type Input, type World } from "../packages/shared/model";
 import { newWorld, tick } from "../packages/shared/physics";
 
@@ -20,6 +35,62 @@ const pick = (w: World, id = 0) => input(w, { action: true }, id);
 const work = (w: World, seconds: number, id = 0) => {
   for (let i = 0; i <= seconds * 60; i++) input(w, { kitchenWork: true }, id);
 };
+
+test("Dash slides across adjacent counter seams even while aimed into the row", () => {
+  const w = start(2);
+  const kitchen = w.kitchen!.kitchens[0];
+  const [chef, spare] = w.players;
+  spare.online = false;
+  const [first, next] = kitchen.stations;
+  const contact = first.y + counterHalf + 15;
+  Object.assign(chef, { x: first.x + 15, y: contact, vx: 0, vy: 0 });
+  input(w, { x: 1, y: -0.23, kitchenDash: true });
+  for (let i = 0; i < 13; i++) input(w, { x: 1, y: -0.23 });
+  expect(chef.x).toBeGreaterThan(next.x + 6);
+  expect(chef.y).toBeCloseTo(contact, 5);
+  input(w, { x: 0, y: -1 }, 0, 1);
+  expect(chef.y).toBeGreaterThanOrEqual(contact);
+});
+
+test("Dash also slides along adjacent side counters in the projected camera direction", () => {
+  const w = start(6);
+  const room = w.kitchen!.kitchens[0];
+  const [chef, ...spares] = w.players;
+  spares.forEach((p) => {
+    p.online = false;
+  });
+  const side = room.stations.filter((station) => station.x === tile / 2);
+  const contact = side[0].x + counterHalf + 15;
+  Object.assign(chef, { x: contact, y: side[0].y + 15, vx: 0, vy: 0 });
+  input(w, {
+    x: kitchenProjection.skew - 0.15,
+    y: kitchenProjection.sy,
+    kitchenDash: true,
+  });
+  for (let i = 0; i < 13; i++)
+    input(w, { x: kitchenProjection.skew - 0.15, y: kitchenProjection.sy });
+  expect(chef.y).toBeGreaterThan(side[1].y + 6);
+  expect(chef.x).toBeCloseTo(contact, 0);
+});
+
+test("station feedback reports prep and fire progress to the controller", () => {
+  const prep = stationReadout({
+    kind: "board",
+    x: 0,
+    y: 0,
+    progress: 0.5,
+    item: { id: 1, kind: "tomato", stage: "raw" },
+  });
+  expect(prep).toMatchObject({
+    label: "Thái nguyên liệu",
+    tone: "work",
+    action: "THÁI",
+  });
+  expect(prep?.progress).toBeCloseTo(0.5 / ingredients.tomato.prep);
+  expect(
+    stationReadout({ kind: "stove", x: 0, y: 0, fire: 1, extinguish: 0.65 }),
+  ).toMatchObject({ label: "Cháy bếp", progress: 0.5, tone: "danger" });
+});
 
 test("salad requires chopped produce, serves for points, and recycles the same finite plate", () => {
   const w = start();

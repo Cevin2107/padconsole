@@ -1,7 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import type { Station } from "../games/animal-kitchen";
-import type { StationKind } from "../games/animal-kitchen/config";
+import {
+  kitchenProjection,
+  type StationKind,
+} from "../games/animal-kitchen/config";
 import type { World } from "../packages/shared/model";
 
 test.use({ actionTimeout: 9000 });
@@ -38,19 +41,33 @@ function frames(page: Page) {
   return () => last;
 }
 
-test("four chefs vote, practice and complete the live cooking flow with a multitouch controller", async ({ page, browser, baseURL }, info) => {
+test("four chefs vote, practice and complete the live cooking flow with a multitouch controller", async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
   test.setTimeout(145000);
   const latest = frames(page);
-  const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
+  const phone = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+  });
   const clients: Socket[] = [];
   const errors: string[] = [];
-  for (const target of [page, phone]) target.on("pageerror", e => errors.push(e.message));
-  const shot = (target: Page, name: string) => target.screenshot({ path: info.outputPath(name + ".png"), animations: "disabled" });
+  for (const target of [page, phone])
+    target.on("pageerror", (e) => errors.push(e.message));
+  const shot = (target: Page, name: string) =>
+    target.screenshot({
+      path: info.outputPath(name + ".png"),
+      animations: "disabled",
+    });
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   try {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/");
-    const code = new URL(await page.locator("code").innerText()).searchParams.get("code")!;
+    const code = new URL(
+      await page.locator("code").innerText(),
+    ).searchParams.get("code")!;
     await phone.goto("/join?code=" + code);
     await phone.getByLabel("Tên người chơi").fill("Bếp trưởng");
     await phone.getByRole("button", { name: "Vào phòng", exact: true }).tap();
@@ -60,7 +77,9 @@ test("four chefs vote, practice and complete the live cooking flow with a multit
     await join(baseURL!, code, "Thỏ tuyết", clients);
     await start(page, 4);
     await phone.getByRole("button", { name: "Chọn", exact: true }).tap();
-    await expect(page.locator('article[data-map="little-bistro"]')).toContainText("1 phiếu");
+    await expect(
+      page.locator('article[data-map="little-bistro"]'),
+    ).toContainText("1 phiếu");
     await shot(page, "vote-1080p");
     await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
     await expect(page.getByRole("heading", { name: "Thực đơn" })).toBeVisible();
@@ -68,22 +87,53 @@ test("four chefs vote, practice and complete the live cooking flow with a multit
     await page.getByRole("button", { name: "Tập nấu không tính điểm" }).click();
     await expect(phone.locator(".kitchen-pad")).toBeVisible();
     const touch = await phone.context().newCDPSession(phone);
-    const coords = await Promise.all([phone.locator(".kitchen-pad .stick").boundingBox(), phone.locator('[data-key="kitchenWork"]').boundingBox()]);
-    const points = coords.map((box, id) => ({ id, x: box!.x + box!.width * (id ? .5 : .72), y: box!.y + box!.height / 2 }));
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: points });
-    await expect(phone.locator('[data-key="kitchenWork"]')).toHaveAttribute("data-pressed", "true");
+    const coords = await Promise.all([
+      phone.locator(".kitchen-pad .stick").boundingBox(),
+      phone.locator('[data-key="kitchenWork"]').boundingBox(),
+    ]);
+    const points = coords.map((box, id) => ({
+      id,
+      x: box!.x + box!.width * (id ? 0.5 : 0.72),
+      y: box!.y + box!.height / 2,
+    }));
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: points,
+    });
+    await expect(phone.locator('[data-key="kitchenWork"]')).toHaveAttribute(
+      "data-pressed",
+      "true",
+    );
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchMove",
       touchPoints: [{ ...points[0], x: points[0].x + 35 }, points[1]],
     });
-    await expect(phone.locator(".stick-ring span")).not.toHaveCSS("transform", "none");
-    const fullscreen = await phone.locator(".controller-fullscreen").boundingBox();
+    await expect(phone.locator(".stick-ring span")).not.toHaveCSS(
+      "transform",
+      "none",
+    );
+    const fullscreen = await phone
+      .locator(".controller-fullscreen")
+      .boundingBox();
     const pickButton = await phone.locator('[data-key="action"]').boundingBox();
-    if (fullscreen && pickButton) expect(fullscreen.y + fullscreen.height).toBeLessThanOrEqual(pickButton.y);
+    if (fullscreen && pickButton)
+      expect(fullscreen.y + fullscreen.height).toBeLessThanOrEqual(
+        pickButton.y,
+      );
     await shot(phone, "phone-multitouch");
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(phone.locator('[data-key="kitchenWork"]')).toHaveAttribute("data-pressed", "false");
-    expect(await phone.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1)).toBe(true);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(phone.locator('[data-key="kitchenWork"]')).toHaveAttribute(
+      "data-pressed",
+      "false",
+    );
+    expect(
+      await phone.evaluate(
+        () => document.documentElement.scrollHeight <= innerHeight + 1,
+      ),
+    ).toBe(true);
     await page.getByRole("button", { name: "Kết thúc tập" }).click();
     await page.getByRole("button", { name: "Vào bếp", exact: true }).click();
     await expect(page.locator(".kitchen-ticket")).toHaveCount(2);
@@ -92,25 +142,37 @@ test("four chefs vote, practice and complete the live cooking flow with a multit
     await shot(page, "four-chefs-1080p");
 
     const room = () => latest()!.kitchen!.kitchens[0];
-    const player = () => latest()!.players.find(p => p.id === chef.id)!;
+    const player = () => latest()!.players.find((p) => p.id === chef.id)!;
     const hand = () => latest()!.kitchen!.chefs[chef.id].item;
     const controls = { x: 0, y: 0, action: false, kitchenWork: false };
     const send = () => chef.socket.emit("input", controls);
+    const aimScreen = (dx: number, dy: number, strength: number) => {
+      const x = dx * kitchenProjection.sx + dy * kitchenProjection.skew;
+      const y = dy * kitchenProjection.sy;
+      const length = Math.hypot(x, y) || 1;
+      controls.x = (x / length) * strength;
+      controls.y = (y / length) * strength;
+    };
     heartbeat = setInterval(send, 87);
     async function move(x: number, y: number) {
-      await expect.poll(() => {
-        const p = player();
-        const dx = x - p.x, dy = y - p.y;
-        const distance = Math.hypot(dx, dy);
-        controls.x = dx / Math.max(39, distance);
-        controls.y = dy / Math.max(39, distance);
-        return distance;
-      }, { timeout: 8000, intervals: [50] }).toBeLessThan(6);
+      await expect
+        .poll(
+          () => {
+            const p = player();
+            const dx = x - p.x,
+              dy = y - p.y;
+            const distance = Math.hypot(dx, dy);
+            aimScreen(dx, dy, Math.min(1, distance / 39));
+            return distance;
+          },
+          { timeout: 8000, intervals: [50] },
+        )
+        .toBeLessThan(6);
       controls.x = controls.y = 0;
       send();
     }
     async function stand(kind: StationKind, via?: () => Promise<void>) {
-      const index = room().stations.findIndex(s => s.kind === kind);
+      const index = room().stations.findIndex((s) => s.kind === kind);
       const station = () => room().stations[index] as Station;
       await via?.();
       const s = station();
@@ -118,22 +180,31 @@ test("four chefs vote, practice and complete the live cooking flow with a multit
       await move(s.x, s.y + side * 80);
       await move(s.x, s.y + side * 62);
       let stable = 0;
-      await expect.poll(() => {
-        const p = player();
-        const dx = s.x - p.x, dy = s.y - p.y;
-        const distance = Math.hypot(dx, dy);
-        controls.x = .21 * dx / distance;
-        controls.y = .21 * dy / distance;
-        const aiming = p.fx * dx / distance + p.fy * dy / distance > .88;
-        stable = aiming && latest()!.kitchen!.chefs[chef.id].focus === index ? stable + 1 : 0;
-        return { kind, stable };
-      }, { timeout: 8500, intervals: [60] }).toEqual({ kind, stable: 3 });
+      await expect
+        .poll(
+          () => {
+            const p = player();
+            const dx = s.x - p.x,
+              dy = s.y - p.y;
+            const distance = Math.hypot(dx, dy);
+            aimScreen(dx, dy, 0.21);
+            const aiming =
+              (p.fx * dx) / distance + (p.fy * dy) / distance > 0.88;
+            stable =
+              aiming && latest()!.kitchen!.chefs[chef.id].focus === index
+                ? stable + 1
+                : 0;
+            return { kind, stable };
+          },
+          { timeout: 8500, intervals: [60] },
+        )
+        .toEqual({ kind, stable: 3 });
       return station;
     }
     async function pick() {
       controls.action = true;
       send();
-      await new Promise(resolve => setTimeout(resolve, 75));
+      await new Promise((resolve) => setTimeout(resolve, 75));
       controls.action = false;
       send();
     }
@@ -150,7 +221,7 @@ test("four chefs vote, practice and complete the live cooking flow with a multit
     const board = await stand("board", top);
     await pick();
     controls.kitchenWork = true;
-    await expect.poll(() => board().progress ?? 0).toBeGreaterThan(.2);
+    await expect.poll(() => board().progress ?? 0).toBeGreaterThan(0.2);
     await shot(page, "chopping-1080p");
     await expect.poll(() => board().item).toMatchObject({ stage: "cut" });
     controls.kitchenWork = false;
@@ -189,7 +260,9 @@ test("four chefs vote, practice and complete the live cooking flow with a multit
     await pick();
     await expect.poll(() => stove().progress ?? 0).toBeGreaterThan(1);
     await shot(page, "cooking-1080p");
-    await expect.poll(stove, { timeout: 24000 }).toMatchObject({ fire: expect.any(Number), item: { stage: "burnt" } });
+    await expect
+      .poll(stove, { timeout: 24000 })
+      .toMatchObject({ fire: expect.any(Number), item: { stage: "burnt" } });
     await shot(page, "fire-1080p");
     await stand("extinguisher", top);
     await pick();
@@ -199,7 +272,7 @@ test("four chefs vote, practice and complete the live cooking flow with a multit
     expect(errors).toEqual([]);
   } finally {
     if (heartbeat) clearInterval(heartbeat);
-    clients.forEach(socket => socket.disconnect());
+    clients.forEach((socket) => socket.disconnect());
     await phone.close();
   }
 });

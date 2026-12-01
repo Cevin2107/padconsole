@@ -258,12 +258,35 @@ for (const id of playableGameIds) {
             ? { symbol: { alive: true, round: 3, players: 4, warning: true } }
             : id === "bomb-tag"
               ? { carrying: true, remaining: 7 }
-              : {},
+              : id === "animal-kitchen"
+                ? {
+                    kitchen: {
+                      score: 55,
+                      time: 241,
+                      cool: 0,
+                      hint: "Thớt",
+                      station: {
+                        label: "Thái nguyên liệu",
+                        progress: 0.62,
+                        tone: "work",
+                        action: "THÁI",
+                      },
+                    },
+                  }
+                : {},
       );
       const split = page.locator(".joystick-split");
       const left = split.locator(":scope > :first-child");
       const right = split.locator(":scope > :last-child");
       const fullscreen = page.locator(".controller-fullscreen");
+      if (id === "animal-kitchen") {
+        await expect(
+          page.getByRole("progressbar", { name: "Thái nguyên liệu" }),
+        ).toBeVisible();
+        await expect(page.locator('[data-key="kitchenWork"]')).toHaveText(
+          "THÁI",
+        );
+      }
       await expect(split).toBeVisible();
       await expect(page.locator(".controller-heading strong")).toHaveText(
         games[id].title,

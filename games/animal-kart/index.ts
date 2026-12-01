@@ -22,6 +22,8 @@ export interface Car {
   previous: Point;
   speed: number;
   checkpoint: number;
+  approachedCheckpoint?: number;
+  missedLapAt?: number;
   lap: number;
   progress: number;
   rank: number;
@@ -91,7 +93,12 @@ export type KartHud = Pick<
   | "falling"
   | "finished"
   | "impact"
-> & { finalLap: boolean; trackAlert?: string; turboActive?: boolean };
+> & {
+  finalLap: boolean;
+  trackAlert?: string;
+  turboActive?: boolean;
+  missedCheckpoint?: boolean;
+};
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 const angleDelta = (a: number, b: number) =>
   Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -121,6 +128,45 @@ function crossing(
     ) < half
   );
 }
+// The visible finish line stays strict. Invisible waypoints accept the
+// shoulder of the track and a short re-entry after a wide corner.
+function crossedCheckpoint(
+  p: Body,
+  c: Car,
+  path: Point[],
+  roadWidth: number,
+  projected: ReturnType<typeof project>,
+) {
+  const index = gate(c.checkpoint);
+  if (c.checkpoint === 0)
+    return crossing(p, c.previous, path, index, roadWidth / 2 + rules.radius);
+  if (crossing(p, c.previous, path, index, roadWidth * 0.78)) return true;
+
+  const span = gate(1);
+  const offset = (sample: number) =>
+    ((sample - index + path.length * 1.5) % path.length) - path.length / 2;
+  const after = offset(projected.index + projected.t);
+  if (Math.abs(after) > span * 0.42 || projected.distance > roadWidth * 0.58)
+    return false;
+
+  const previous = project(...c.previous, path);
+  const before = offset(previous.index + previous.t);
+  if (
+    (before < 0 &&
+      before >= -span * 0.42 &&
+      previous.distance <= roadWidth * 0.58) ||
+    (after < 0 && after >= -span * 0.42)
+  ) {
+    c.approachedCheckpoint = c.checkpoint;
+  }
+  return (
+    c.approachedCheckpoint === c.checkpoint &&
+    after >= 0 &&
+    after > before &&
+    after - before <= span * 0.42
+  );
+}
+
 function notice(w: World, id: number, label: string) {
   w.kart!.event = { at: w.t, id, label };
 }
@@ -279,6 +325,7 @@ function drive(p: Body, input: Input, w: World, dt: number) {
     p.x = point[0] + Math.cos(c.angle) * offset;
     p.y = point[1] + Math.sin(c.angle) * offset;
     c.previous = [p.x, p.y];
+    c.approachedCheckpoint = undefined;
     c.falling = 0;
     c.speed = 0;
     c.shortcut = false;
@@ -542,6 +589,13 @@ function update(w: World, dt: number) {
     }
     if (obstacle && Math.hypot(p.x - obstacle[0], p.y - obstacle[1]) < 33)
       hit(w, p, 0.62, "Va chạm chướng ngại");
+    const projected = project(p.x, p.y, path);
+    if (
+      c.lap > 0 &&
+      c.checkpoint !== 0 &&
+      crossing(p, c.previous, path, 0, map.width / 2 + rules.radius)
+    )
+      c.missedLapAt = w.t;
     const shortcut = map.shortcut;
     if (
       shortcut &&
@@ -553,16 +607,16 @@ function update(w: World, dt: number) {
         map.width * 0.32
     ) {
       c.checkpoint = shortcut[1] + 1;
+      c.approachedCheckpoint = undefined;
       c.shortcut = false;
-    } else if (
-      crossing(p, c.previous, path, gate(c.checkpoint), map.width * 0.56)
-    ) {
+    } else if (crossedCheckpoint(p, c, path, map.width, projected)) {
       if (c.checkpoint === 0) {
         if (c.lap > 0) {
           const lapTime = w.t - c.lapAt;
           c.best = c.best ? Math.min(c.best, lapTime) : lapTime;
         }
         c.lapAt = w.t;
+        c.missedLapAt = undefined;
         c.lap++;
         if (c.lap === laps + 1) {
           c.finished = w.t;
@@ -571,9 +625,9 @@ function update(w: World, dt: number) {
         }
       }
       c.checkpoint = (c.checkpoint + 1) % n;
+      c.approachedCheckpoint = undefined;
     }
     const last = (c.checkpoint + n - 1) % n;
-    const projected = project(p.x, p.y, path);
     const local =
       (projected.index + projected.t - gate(last) + path.length) % path.length;
     const fraction =

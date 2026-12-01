@@ -33,7 +33,7 @@ import { forkliftHud } from "../../games/forklift-frenzy";
 import { setupKart } from "../../games/animal-kart";
 import { balancedTeams, footballHud, setupFootball, type FieldSkill } from "../../games/animal-football";
 import { stadiums, type FootballMode } from "../../games/animal-football/config";
-import { chooseTrack, votingTracks } from "../../games/animal-kart/tracks";
+import { chooseTrack, laps as kartLaps, votingTracks } from "../../games/animal-kart/tracks";
 import { cardCatalog } from "../../packages/cards/catalog";
 import { cardActionSchema, cardSettingsSchema } from "../../packages/cards/protocol";
 import {
@@ -1271,7 +1271,8 @@ export function createArena(
                   ...(r.world.kart ? {
                     kart: {
                       ...r.world.kart.cars[p.id],
-                      finalLap: r.world.kart.finalLap,
+                      finalLap: (r.world.kart.cars[p.id]?.lap ?? 0) >= kartLaps,
+                      missedCheckpoint: r.world.t - (r.world.kart.cars[p.id]?.missedLapAt ?? -Infinity) < 3,
                       turboActive: (r.world.kart.cars[p.id]?.turbo ?? 0) > r.world.t,
                       trackAlert: r.world.kart.trackAlert &&
                         r.world.t - r.world.kart.trackAlert.at < 3.6

@@ -28,11 +28,23 @@ export const recipes = {
 export type Recipe = keyof typeof recipes;
 export type StationKind = Ingredient | "board" | "stove" | "plate" | "assembly" | "serve" | "dirty" | "sink" | "bin" | "extinguisher" | "counter";
 export const stationNames: Record<StationKind, string> = {
-  lettuce: "Xả lách", tomato: "Cà chua", mushroom: "Nấm", board: "Thớt", stove: "Bếp nấu",
-  plate: "Đĩa sạch", assembly: "Bày món", serve: "Ra món", dirty: "Trả đĩa", sink: "Rửa đĩa",
-  bin: "Thùng rác", extinguisher: "Bình chữa cháy", counter: "Bàn chờ",
+  lettuce: "Xà lách",
+  tomato: "Cà chua",
+  mushroom: "Nấm",
+  board: "Thớt",
+  stove: "Bếp nấu",
+  plate: "Đĩa sạch",
+  assembly: "Bày món",
+  serve: "Ra món",
+  dirty: "Trả đĩa",
+  sink: "Rửa đĩa",
+  bin: "Thùng rác",
+  extinguisher: "Bình chữa cháy",
+  counter: "Bàn chờ",
 };
 export const tile = 76;
+export const counterHalf = tile / 2;
+export const kitchenProjection = { sx: 0.88, sy: 0.68, skew: -0.19 };
 export const cookingTime = 5;
 export const burningTime = 8;
 export const washTime = 2.2;

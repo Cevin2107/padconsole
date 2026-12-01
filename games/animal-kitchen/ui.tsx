@@ -38,20 +38,51 @@ export function KitchenPreview({ map, count = 6 }: { map?: string; count?: numbe
   return <canvas className="kitchen-preview" ref={ref} width={640} height={306} role="img" aria-label={"Sơ đồ " + kitchenById(map).title} />;
 }
 
-function RecipeCard({ id, time }: { id: Recipe; time?: number }) {
+function RecipeCard({
+  id,
+  time,
+  seconds,
+}: {
+  id: Recipe;
+  time?: number;
+  seconds?: number;
+}) {
   const recipe = recipes[id];
-  return <article className="kitchen-ticket" data-urgent={time !== undefined && time < .19}>
-    {time !== undefined && <div className="kitchen-ticket-track"><i style={{ width: (time * 100) + "%", background: time < .19 ? "#c64838" : time < .44 ? "#bd7c22" : "#3a8256" }} /></div>}
-    <Illustration recipe={id} />
-    <div className="kitchen-ticket-title"><strong>{recipe.name}</strong><span>+{recipe.points}</span></div>
-    <div className="kitchen-ticket-steps">
-      {recipe.steps.map(step => <div key={step.ingredient}>
-        <Illustration ingredient={step.ingredient} />
-        <span>{ingredients[step.ingredient].name}</span>
-        <small>{step.stage === "cut" ? "Thái" : "Thái → Nấu"}</small>
-      </div>)}
-    </div>
-  </article>;
+  return (
+    <article
+      className="kitchen-ticket"
+      data-urgent={time !== undefined && time < 0.19}
+    >
+      {time !== undefined && (
+        <div className="kitchen-ticket-track">
+          <i
+            style={{
+              width: time * 100 + "%",
+              background:
+                time < 0.19 ? "#c64838" : time < 0.44 ? "#bd7c22" : "#3a8256",
+            }}
+          />
+        </div>
+      )}
+      {seconds !== undefined && (
+        <small className="kitchen-ticket-clock">{seconds} giây</small>
+      )}
+      <Illustration recipe={id} />
+      <div className="kitchen-ticket-title">
+        <strong>{recipe.name}</strong>
+        <span>+{recipe.points}</span>
+      </div>
+      <div className="kitchen-ticket-steps">
+        {recipe.steps.map((step) => (
+          <div key={step.ingredient}>
+            <Illustration ingredient={step.ingredient} />
+            <span>{ingredients[step.ingredient].name}</span>
+            <small>{step.stage === "cut" ? "Thái" : "Thái → Nấu"}</small>
+          </div>
+        ))}
+      </div>
+    </article>
+  );
 }
 
 export function KitchenModePicker({ room, command }: { room: RoomView; command: Command }) {
@@ -81,22 +112,36 @@ export function KitchenBrief({ room, command }: { room: RoomView; command: Comma
   </section>;
 }
 
-export function KitchenParty({ room, command }: { room: RoomView; command: Command }) {
+export function KitchenParty({
+  room,
+  command,
+}: {
+  room: RoomView;
+  command: Command;
+}) {
   const [world, setWorld] = useState<World>();
   const [go, setGo] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const frames = useRef<{ before?: World; now?: World; received: number }>({ received: 0 });
+  const frames = useRef<{ before?: World; now?: World; received: number }>({
+    received: 0,
+  });
   const map = kitchenById(room.kitchenMap);
   useEffect(() => {
     frames.current = { received: 0 };
     setWorld(undefined);
     function update(w: World) {
       if (!w.kitchen || w.roundKey !== room.roundKey) return;
-      frames.current = { before: frames.current.now, now: w, received: performance.now() };
+      frames.current = {
+        before: frames.current.now,
+        now: w,
+        received: performance.now(),
+      };
       setWorld(w);
     }
     socket.on("world", update);
-    return () => { socket.off("world", update); };
+    return () => {
+      socket.off("world", update);
+    };
   }, [room.roundKey]);
   useEffect(() => {
     const element = canvas.current;
@@ -114,26 +159,44 @@ export function KitchenParty({ room, command }: { room: RoomView; command: Comma
         element.width = width;
         element.height = height;
       }
-      renderKitchen(c, width, height, map.id, room.seats.length, now, before, Math.min(1, (performance.now() - received) / 34));
+      renderKitchen(
+        c,
+        width,
+        height,
+        map.id,
+        room.seats.length,
+        now,
+        before,
+        Math.min(1, (performance.now() - received) / 34),
+      );
       handle = requestAnimationFrame(draw);
     }
     handle = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(handle);
   }, [map.id, room.seats.length]);
   const practice = !!room.kitchenPractice;
-  const mode = practice ? "coop" : room.kitchenMode ?? "coop";
-  const time = (practice || mode === "endless") ? Math.floor(world?.t ?? 0) : Math.max(0, Math.ceil((world?.limit ?? 300) - (world?.t ?? 0)));
+  const mode = practice ? "coop" : (room.kitchenMode ?? "coop");
+  const time =
+    practice || mode === "endless"
+      ? Math.floor(world?.t ?? 0)
+      : Math.max(0, Math.ceil((world?.limit ?? 300) - (world?.t ?? 0)));
   const urgent = !practice && mode !== "endless" && time <= 30;
   const state = world?.kitchen;
-  const cue = state?.kitchens.map(kitchen => kitchen.notice?.at ?? -1).join(",");
+  const cue = state?.kitchens
+    .map((kitchen) => kitchen.notice?.at ?? -1)
+    .join(",");
   useEffect(() => {
     if (room.phase === "PLAYING" && !room.paused) return music(urgent);
   }, [room.phase, room.paused, urgent]);
   useEffect(() => {
-    if (urgent && time > 0 && time <= 10 && !room.paused) effect(time <= 3 ? 740 : 510);
+    if (urgent && time > 0 && time <= 10 && !room.paused)
+      effect(time <= 3 ? 740 : 510);
   }, [time, urgent, room.paused]);
   useEffect(() => {
-    const notice = frames.current.now?.kitchen?.kitchens.map(kitchen => kitchen.notice).filter(n => n !== undefined).sort((a, b) => b.at - a.at)[0];
+    const notice = frames.current.now?.kitchen?.kitchens
+      .map((kitchen) => kitchen.notice)
+      .filter((n) => n !== undefined)
+      .sort((a, b) => b.at - a.at)[0];
     if (notice) effect(notice.kind === "good" ? 880 : 275);
   }, [cue]);
   useEffect(() => {
@@ -146,49 +209,136 @@ export function KitchenParty({ room, command }: { room: RoomView; command: Comma
       return () => clearTimeout(timeout);
     }
   }, [room.phase, room.count]);
-  return <main className="kitchen-stage" data-urgent={urgent}>
-    <header className="kitchen-orders">
-      {(state?.kitchens ?? [undefined]).map((kitchen, index) => <div className="kitchen-order-lane" key={index}>
-        <div className="kitchen-lane-title">{mode === "battle" ? "Bếp " + (index + 1) : map.title}<span>{mode === "battle" ? (kitchen?.stats.score ?? 0) + " điểm" : practice ? "Tập nấu" : modes[mode]}</span></div>
-        <div className="kitchen-tickets">{kitchen?.orders.map(order => <RecipeCard id={order.recipe} key={order.id} time={Math.max(0, (order.due - (world?.t ?? 0)) / order.life)} />)}</div>
-      </div>)}
-    </header>
-    <div className="kitchen-floor">
-      <canvas ref={canvas} aria-label="Căn bếp và các đầu bếp" role="img" />
-      <div className="kitchen-notice-row">{state?.kitchens.map((kitchen, i) => <div key={i}>
-        {kitchen.notice && (world?.t ?? 0) - kitchen.notice.at < 3 && <strong key={kitchen.notice.at} data-kind={kitchen.notice.kind}>{kitchen.notice.text}</strong>}
-      </div>)}</div>
-    </div>
-    <footer className="kitchen-scorebar">
-      <div><small>{mode === "battle" ? "Điểm hai bếp" : "Điểm đội"}</small><b>{state?.kitchens.map(k => k.stats.score).join(" : ") ?? 0}</b>
-        {mode === "endless" ? <span>Lỡ {state?.kitchens[0].stats.missed ?? 0}/5 đơn</span> : mode !== "battle" && <span>Combo ×{state?.kitchens[0].stats.combo ?? 0}</span>}</div>
-      <div><small>{practice || mode === "endless" ? "Đã chơi" : "Còn lại"}</small><b>{clock(time)}</b>
-        {practice && <button onClick={() => command("kitchenExitPractice")}>Kết thúc tập</button>}</div>
-    </footer>
-    {(!room.paused && (room.phase === "COUNTDOWN" || room.phase === "TIME_UP" || go)) && <div className="kitchen-stage-overlay">
-      <strong>{room.phase === "TIME_UP" ? (mode === "endless" ? "Hết lượt" : "Hết giờ!") : room.phase === "COUNTDOWN" ? room.count : "Vào bếp!"}</strong>
-    </div>}
-  </main>;
+  return (
+    <main className="kitchen-stage" data-urgent={urgent} data-theme={map.id} data-mode={mode}>
+      <header className="kitchen-orders">
+        {(state?.kitchens ?? [undefined]).map((kitchen, index) => (
+          <div className="kitchen-order-lane" key={index}>
+            <div className="kitchen-lane-title">
+              <div>
+                <small>{practice ? "Tập nấu" : "Đơn món"}</small>
+                <strong>
+                  {mode === "battle" ? "Bếp " + (index + 1) : map.title}
+                </strong>
+              </div>
+              <span>{kitchen?.orders.length ?? 0} đơn đang chờ</span>
+            </div>
+            <div className="kitchen-tickets">
+              {kitchen?.orders.map((order) => {
+                const left = Math.max(0, order.due - (world?.t ?? 0));
+                return (
+                  <RecipeCard
+                    id={order.recipe}
+                    key={order.id}
+                    time={left / order.life}
+                    seconds={Math.ceil(left)}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </header>
+      <div className="kitchen-floor">
+        <canvas ref={canvas} aria-label="Căn bếp và các đầu bếp" role="img" />
+        <div className="kitchen-notice-row">
+          {state?.kitchens.map((kitchen, i) => (
+            <div key={i}>
+              {kitchen.notice && (world?.t ?? 0) - kitchen.notice.at < 3 && (
+                <strong key={kitchen.notice.at} data-kind={kitchen.notice.kind}>
+                  {kitchen.notice.text}
+                </strong>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <footer className="kitchen-scorebar">
+        <div>
+          <small>{mode === "battle" ? "Điểm hai bếp" : "Điểm đội"}</small>
+          <b>{state?.kitchens.map((k) => k.stats.score).join(" : ") ?? 0}</b>
+          {mode === "endless" ? (
+            <span>Lỡ {state?.kitchens[0].stats.missed ?? 0}/5 đơn</span>
+          ) : (
+            mode !== "battle" && (
+              <span>Combo ×{state?.kitchens[0].stats.combo ?? 0}</span>
+            )
+          )}
+          <span className="kitchen-served">
+            {state?.kitchens.reduce(
+              (sum, kitchen) => sum + kitchen.stats.served,
+              0,
+            ) ?? 0}{" "}
+            món đã ra
+          </span>
+        </div>
+        <div>
+          <small>
+            {practice || mode === "endless" ? "Đã chơi" : "Còn lại"}
+          </small>
+          <b>{clock(time)}</b>
+          {practice && (
+            <button onClick={() => command("kitchenExitPractice")}>
+              Kết thúc tập
+            </button>
+          )}
+        </div>
+      </footer>
+      {!room.paused &&
+        (room.phase === "COUNTDOWN" || room.phase === "TIME_UP" || go) && (
+          <div className="kitchen-stage-overlay">
+            <strong>
+              {room.phase === "TIME_UP"
+                ? mode === "endless"
+                  ? "Hết lượt"
+                  : "Hết giờ!"
+                : room.phase === "COUNTDOWN"
+                  ? room.count
+                  : "Vào bếp!"}
+            </strong>
+          </div>
+        )}
+    </main>
+  );
 }
 
 export function KitchenPad({ hud }: { hud?: KitchenHud }) {
   const input = useRef<Input>(neutral());
   const held = useRef(new Map<string, number>());
   const [pressed, setPressed] = useState<string[]>([]);
-  const send = () => { if (socket.connected) socket.volatile.emit("input", { ...input.current, seq: nextInputSequence() }); };
-  const joystick = useJoystick((x, y, edge) => { input.current.x = x; input.current.y = y; if (edge) send(); });
-  useControllerInput(send, () => {
-    joystick.reset();
-    held.current.clear();
-    input.current = neutral();
-    setPressed([]);
-    send();
-  }, 67);
+  const send = () => {
+    if (socket.connected)
+      socket.volatile.emit("input", {
+        ...input.current,
+        seq: nextInputSequence(),
+      });
+  };
+  const joystick = useJoystick((x, y, edge) => {
+    input.current.x = x;
+    input.current.y = y;
+    if (edge) send();
+  });
+  useControllerInput(
+    send,
+    () => {
+      joystick.reset();
+      held.current.clear();
+      input.current = neutral();
+      setPressed([]);
+      send();
+    },
+    67,
+  );
   const cue = hud?.feedback?.at;
   useEffect(() => {
-    if (cue !== undefined) navigator.vibrate?.(hud?.feedback?.kind === "warn" ? [24, 34, 24] : 18);
+    if (cue !== undefined)
+      navigator.vibrate?.(hud?.feedback?.kind === "warn" ? [24, 34, 24] : 18);
   }, [cue, hud?.feedback?.kind]);
-  function button(key: "action" | "kitchenWork" | "drift" | "sprint", label: string, title: string) {
+  function button(
+    key: "action" | "kitchenWork" | "drift" | "sprint",
+    label: string,
+    title: string,
+  ) {
     const set = (event: PointerEvent<HTMLButtonElement>, down: boolean) => {
       event.preventDefault();
       if (down) {
@@ -203,31 +353,90 @@ export function KitchenPad({ hud }: { hud?: KitchenHud }) {
       setPressed([...held.current.keys()]);
       send();
     };
-    return <button type="button" data-key={key} data-pressed={pressed.includes(key)} aria-label={title}
-      style={key === "sprint" ? { "--cool": Math.min(1, (hud?.cool ?? 0) / 1.5) } as CSSProperties : undefined}
-      onPointerDown={e => set(e, true)} onPointerUp={e => set(e, false)} onPointerCancel={e => set(e, false)} onLostPointerCapture={e => set(e, false)}
-      onKeyDown={e => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); input.current[key] = true; send(); } }}
-      onKeyUp={e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); input.current[key] = false; send(); } }}>
-      {label}
-    </button>;
+    return (
+      <button
+        type="button"
+        data-key={key}
+        data-pressed={pressed.includes(key)}
+        aria-label={title}
+        style={
+          key === "sprint"
+            ? ({
+                "--cool": Math.min(1, (hud?.cool ?? 0) / 1.5),
+              } as CSSProperties)
+            : undefined
+        }
+        onPointerDown={(e) => set(e, true)}
+        onPointerUp={(e) => set(e, false)}
+        onPointerCancel={(e) => set(e, false)}
+        onLostPointerCapture={(e) => set(e, false)}
+        onKeyDown={(e) => {
+          if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+            e.preventDefault();
+            input.current[key] = true;
+            send();
+          }
+        }}
+        onKeyUp={(e) => {
+          if (e.key === " " || e.key === "Enter") {
+            e.preventDefault();
+            input.current[key] = false;
+            send();
+          }
+        }}
+      >
+        {label}
+      </button>
+    );
   }
-  return <div className="kitchen-pad joystick-split">
-    <Joystick {...joystick.props} />
-    <div className="kitchen-control-panel">
-    <div className="kitchen-hand">
-      <div><b>{hud?.score ?? 0} điểm</b><b>{clock(hud?.time ?? 300)}</b></div>
-      <Illustration item={hud?.item} />
-      <strong title={itemName(hud?.item)}>{itemName(hud?.item)}</strong>
-      <small>{hud?.hint ?? "Hướng về một trạm"}</small>
+  return (
+    <div className="kitchen-pad joystick-split">
+      <Joystick {...joystick.props} />
+      <div className="kitchen-control-panel">
+        <div className="kitchen-hand">
+          <div className="kitchen-hand-stats">
+            <b>{hud?.score ?? 0} điểm</b>
+            <b>{clock(hud?.time ?? 300)}</b>
+          </div>
+          <div className="kitchen-held-item">
+            <Illustration item={hud?.item} />
+            <strong title={itemName(hud?.item)}>{itemName(hud?.item)}</strong>
+          </div>
+          {hud?.station ? (
+            <div className="kitchen-readout" data-tone={hud.station.tone}>
+              <b>{hud.station.label}</b>
+              <progress
+                max={1}
+                value={Math.max(0, Math.min(1, hud.station.progress))}
+                aria-label={hud.station.label}
+              />
+            </div>
+          ) : (
+            <small>{hud?.hint ?? "Hướng về một trạm"}</small>
+          )}
+          {hud?.feedback && (
+            <span
+              className="kitchen-pad-feedback"
+              data-kind={hud.feedback.kind}
+              key={hud.feedback.at}
+            >
+              {hud.feedback.text}
+            </span>
+          )}
+        </div>
+        <div className="kitchen-buttons">
+          {button("drift", "NÉM", "Ném nguyên liệu")}
+          {button("sprint", "LƯỚT", "Lướt nhanh")}
+          {button(
+            "kitchenWork",
+            hud?.station?.action ?? "LÀM",
+            "Giữ để thái, rửa hoặc dập lửa",
+          )}
+          {button("action", hud?.item ? "ĐẶT" : "NHẶT", "Nhặt hoặc đặt")}
+        </div>
+      </div>
     </div>
-    <div className="kitchen-buttons">
-      {button("drift", "NÉM", "Ném nguyên liệu")}
-      {button("sprint", "LƯỚT", "Lướt nhanh")}
-      {button("kitchenWork", "LÀM", "Giữ để thái, rửa hoặc dập lửa")}
-      {button("action", hud?.item ? "ĐẶT" : "NHẶT", "Nhặt hoặc đặt")}
-    </div>
-    </div>
-  </div>;
+  );
 }
 
 export function KitchenResults({ room, command }: { room: RoomView; command: Command }) {

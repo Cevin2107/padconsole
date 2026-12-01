@@ -81,7 +81,74 @@ describe("Animal Kart", () => {
     expect(car.checkpoint).toBe(1);
     moveAcross(gate(2), 1);
     expect(car.checkpoint).toBe(1);
+    moveAcross(0, 1);
+    expect(car.lap).toBe(1);
+    expect(car.missedLapAt).toBe(w.t);
   });
+  it("credits a phone-driven lap across the shoulder and the edge of the painted finish", () => {
+    const w = make(2, "sunny");
+    const [driver, spare] = w.players;
+    const car = w.kart!.cars[driver.id];
+    const path = courses.sunny,
+      map = tracks[0];
+    Object.assign(spare, { x: 950, y: 540, online: false });
+    for (let node = 0; node <= map.nodes.length; node++) {
+      const index = gate(node % map.nodes.length);
+      const [x, y] = path[index];
+      const a = path[(index + path.length - 1) % path.length],
+        b = path[(index + 1) % path.length];
+      const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      const dx = Math.cos(angle),
+        dy = Math.sin(angle);
+      const shoulder = index === 0 ? map.width / 2 + 9 : map.width * 0.69;
+      Object.assign(driver, {
+        x: x - dx * 3 - dy * shoulder,
+        y: y - dy * 3 + dx * shoulder,
+        vx: dx * 230,
+        vy: dy * 230,
+      });
+      Object.assign(car, { angle, speed: 230 });
+      const input = { x: 0, y: 0, gas: true, action: false };
+      for (let frame = 0; frame < 5; frame++)
+        tick(w, animalKart, new Map([[driver.id, input]]));
+      expect(car.checkpoint).toBe((node + 1) % map.nodes.length);
+    }
+    expect(car.lap).toBe(2);
+    expect(car.best).toBeGreaterThan(0);
+  });
+
+  it("recognizes re-entry just past an approached checkpoint, without giving credit for a missed sector", () => {
+    const w = make(2, "sunny");
+    const p = w.players[0],
+      c = w.kart!.cars[p.id];
+    const path = courses.sunny;
+    c.checkpoint = 4;
+    c.lap = 1;
+    const index = gate(4);
+    const [x, y] = path[index];
+    const a = path[index - 1],
+      b = path[index + 1];
+    const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const position = (along: number, lateral: number): [number, number] => [
+      x + dx * along - dy * lateral,
+      y + dy * along + dx * lateral,
+    ];
+    const move = (from: [number, number], to: [number, number]) => {
+      c.previous = from;
+      [p.x, p.y] = to;
+      animalKart.update(w, 1 / 60);
+    };
+    move(position(16, 115), position(23, 30));
+    expect(c.checkpoint).toBe(4);
+    move(position(-38, 30), position(-30, 33));
+    move(position(-8, 110), position(8, 110));
+    expect(c.checkpoint).toBe(4);
+    move(position(12, 90), position(23, 55));
+    expect(c.checkpoint).toBe(5);
+  });
+
   it("drifts, releases turbo, brakes into reverse and clears input offline", () => {
     const w = make(2, "sunny"),
       p = w.players[0],

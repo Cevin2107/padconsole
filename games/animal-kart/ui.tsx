@@ -316,14 +316,16 @@ export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
         ? "Đang trở về checkpoint"
         : hud && hud.wrong > 0.72
           ? "WRONG WAY · Quay đầu"
-          : hud?.finalLap
-            ? "FINAL LAP"
-            : (hud?.trackAlert ??
-              (hud?.turboActive
-                ? "ĐANG TĂNG TỐC"
-                : (hud?.drift ?? 0) >= kartRules.driftCharge
-                  ? "Nhả Drift để tăng tốc"
-                  : "Đang đua"));
+          : hud?.missedCheckpoint
+            ? "Chưa tính vòng · Bạn đã bỏ qua điểm kiểm tra"
+            : hud?.finalLap
+              ? "FINAL LAP"
+              : (hud?.trackAlert ??
+                (hud?.turboActive
+                  ? "ĐANG TĂNG TỐC"
+                  : (hud?.drift ?? 0) >= kartRules.driftCharge
+                    ? "Nhả Drift để tăng tốc"
+                    : "Đang đua"));
   return (
     <section
       className="kart-pad"

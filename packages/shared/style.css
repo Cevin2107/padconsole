@@ -148,24 +148,10 @@ label {
 .brand > span {
   color: var(--accent);
 }
-.brand i {
-  display: grid;
-  grid-template-columns: repeat(2, 5px);
-  gap: 3px;
-  align-content: center;
-  justify-content: center;
-  width: 31px;
-  height: 31px;
-  border-radius: 11px;
-  background: var(--accent);
+.brand img {
+  display: block;
+  flex: none;
   margin-right: 8px;
-  transform: rotate(-9deg);
-}
-.brand i span {
-  width: 5px;
-  height: 5px;
-  background: #251933;
-  border-radius: 1px;
 }
 .top-actions {
   display: flex;
