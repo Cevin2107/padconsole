@@ -100,7 +100,26 @@ for (const game of catalog) {
         if (votes.includes(game.id)) {
           const finish = button(page, "Kết thúc bình chọn");
           await expect(finish).toBeVisible();
-          if (game.id === "crown-capture") await shot(page, "05-map-vote");
+          await phone.setViewportSize({ width: 667, height: 320 });
+          await expect(button(phone, "Chọn")).toBeInViewport({ ratio: 1 });
+          await expect(
+            phone.getByRole("button", { name: "Trái" }),
+          ).toBeInViewport({ ratio: 1 });
+          await expect(
+            phone.getByRole("button", { name: "Phải" }),
+          ).toBeInViewport({ ratio: 1 });
+          expect(
+            await phone.evaluate(() => document.documentElement.scrollHeight),
+          ).toBeLessThanOrEqual(321);
+          await shot(phone, "phone-map-landscape");
+          await phone.setViewportSize({ width: 844, height: 390 });
+          if (game.id === "crown-capture") {
+            const cards = page.locator(".map-vote-grid article");
+            await expect(cards).toHaveCount(8);
+            await expect(cards.last()).toBeInViewport({ ratio: 1 });
+            await expect(finish).toBeInViewport({ ratio: 1 });
+            await shot(page, "05-map-vote");
+          }
           await finish.click();
         }
         if (game.id === "animal-football") await button(page, "Ra sân").click();

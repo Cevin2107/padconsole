@@ -1,12 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { newWorld, tick } from "../packages/shared/physics";
 import { maps, neutral } from "../packages/shared/model";
-import { giftBot, giftResults, giftThief, supplyTimes } from "../games/gift-thief";
+import { baseRadius, giftBot, giftResults, giftThief, supplyTimes } from "../games/gift-thief";
 
 function match(count = 2) {
   return newWorld(Array.from({ length: count }, (_, id) => ({ id, name: "P" + id, online: true, ready: true })), maps[0], 2405, giftThief);
 }
 describe("Gift Thief", () => {
+  it.each(Array.from({ length: 11 }, (_, index) => index + 2))("keeps %i tents apart and clear of the crossings", count => {
+    const w = match(count), field = w.gift!;
+    const tents = w.players.map(p => field.runners[p.id].base);
+    for (const [i, tent] of tents.entries()) {
+      expect(w.players[i]).toMatchObject(tent);
+      expect(Math.abs(tent.x)).toBeGreaterThan(field.width * .45);
+      expect(Math.abs(tent.x)).toBeLessThanOrEqual(field.width - baseRadius);
+      expect(Math.abs(tent.y)).toBeLessThanOrEqual(field.height - baseRadius);
+      for (const other of tents.slice(i + 1)) {
+        expect(Math.hypot(tent.x - other.x, tent.y - other.y)).toBeGreaterThanOrEqual(230);
+      }
+      if (i % 2) expect(tent).toEqual({ x: -tents[i - 1].x, y: tents[i - 1].y });
+    }
+  });
   it.each([[2, 2], [8, 4], [12, 6]])("telegraphs randomized supply on both banks for %i seats", (count, drops) => {
     const w = match(count), s = w.gift!;
     w.t = 8.95;

@@ -23,7 +23,7 @@ import { KartParty, KartResults, TrackPreview } from "../../games/animal-kart/ui
 import { tracks } from "../../games/animal-kart/tracks";
 import { SumoHud, SumoResults, SumoTutorial } from "../../games/sumo-battle/ui";
 import { MapVote } from "../../packages/shared/map-vote";
-import { CardSetup, CardTable } from "../../packages/cards/ui";
+import { CardFan, CardSetup, CardTable } from "../../packages/cards/ui";
 import { cardCatalog } from "../../packages/cards/catalog";
 import { TempleScene } from "../../games/color-rush/temple-scene";
 import { TerritoryHud, TerritoryResults } from "../../games/color-rush/ui";
@@ -240,7 +240,7 @@ function Selection({ r }: { r: RoomView }) {
       <div className="catalog-layout">
         <Roster r={r} />
         <div className="cards">
-          {Object.entries(cardCatalog).map(([key, entry], index) => {
+          {Object.entries(cardCatalog).map(([key, entry]) => {
             const id = key as keyof typeof cardCatalog;
             return (
               <button
@@ -252,8 +252,8 @@ function Selection({ r }: { r: RoomView }) {
                 aria-pressed={cardGame === id}
                 onClick={() => setCardGame(id)}
               >
-                <span className="game-art game-card-art" aria-hidden="true">
-                  {["♠", "♥", "♦", "♣"][index]}
+                <span className="game-art game-card-art" data-game={id}>
+                  <CardFan game={id} />
                 </span>
                 <strong>{entry.title}</strong>
                 <small>Tú lơ khơ · 2–{entry.max} người</small>
@@ -672,7 +672,8 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
       {r.phase === "KITCHEN_BRIEF" && <KitchenBrief room={r} command={cmd} />}
       {r.football && ["FOOTBALL_TEAMS","FOOTBALL_MODE","FOOTBALL_LINEUP"].includes(r.phase) && <FootballSetupScreen room={r} command={cmd} />}
       {r.phase === "TUTORIAL" && r.cardSettings && (
-        <section className="brief">
+        <section className="brief card-lobby" data-game={r.cardSettings.game}>
+          <CardFan game={r.cardSettings.game} />
           <h1>{cardCatalog[r.cardSettings.game].title}</h1>
           <p>{cardCatalog[r.cardSettings.game].hint}</p>
           <p>

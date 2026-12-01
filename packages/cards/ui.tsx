@@ -41,6 +41,23 @@ const names = {
   pairRun: "Đôi thông",
 };
 
+const gameSuits: Record<CardSettings["game"], string> = {
+  "poker-holdem": "♠",
+  "tien-len-south": "♥",
+  "tien-len-north": "♦",
+  "vietnamese-tan": "♣",
+};
+
+export function CardFan({ game }: { game: CardSettings["game"] }) {
+  return (
+    <span className="card-fan" aria-hidden="true">
+      <span>♣</span>
+      <span>♦</span>
+      <span>{gameSuits[game]}</span>
+    </span>
+  );
+}
+
 export function CardSetup({
   room,
   gameId,
@@ -104,9 +121,14 @@ export function CardSetup({
     </label>
   );
   return (
-    <section className="card-setup">
-      <h2>{game.title}</h2>
-      <p>{game.hint}</p>
+    <section className="card-setup" data-game={gameId}>
+      <header className="card-setup-hero">
+        <CardFan game={gameId} />
+        <div>
+          <h2>{game.title}</h2>
+          <p>{game.hint}</p>
+        </div>
+      </header>
       <div className="card-settings">
         <label>
           Số ván
@@ -406,6 +428,9 @@ export function CardTable({ room }: { room: RoomView }) {
       data-animated={settings.animated}
     >
       <header className="card-table-header">
+        <span className="card-emblem" aria-hidden="true">
+          {gameSuits[settings.game]}
+        </span>
         <div>
           <small>PARTY ARENA · {room.code}</small>
           <h1>{cardCatalog[settings.game].title}</h1>
@@ -415,39 +440,26 @@ export function CardTable({ room }: { room: RoomView }) {
           {settings.reverse ? "↺ Ngược chiều" : "↻ Thuận chiều"}
         </p>
       </header>
-      <section className="card-table-felt" aria-label="Bàn bài chung">
-        {!state ? (
-          <div className="card-table-center">
-            <span className="deck-back" aria-hidden="true">
-              ♠
-            </span>
-            <h2>Đang xáo và chia bài</h2>
-          </div>
-        ) : (
-          <>
-            {state.players.map((p) => {
-              const angle = seatAngle(p.id);
-              const poker = state.poker;
-              const badge = poker
-                ? [
-                    poker.dealer === p.id && "D",
-                    poker.sb === p.id && "SB",
-                    poker.bb === p.id && "BB",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : "";
-              return (
-                <article
-                  className="card-seat"
-                  data-turn={p.id === state.actor}
+      {result && state && (
+        <section className="card-scoreboard" aria-label="Kết quả ván bài">
+          <header>
+            <h2>{state.phase}</h2>
+            {state.poker && state.board.length > 0 && (
+              <div className="public-cards" aria-label="Bài chung">
+                {state.board.map((card) => (
+                  <Face key={card} card={card} />
+                ))}
+              </div>
+            )}
+          </header>
+          <div className="card-results">
+            {[...state.players]
+              .sort((a, b) => (room.match[b.id] ?? 0) - (room.match[a.id] ?? 0))
+              .map((p) => (
+                <div
+                  className="card-result-player"
                   key={p.id}
-                  style={
-                    {
-                      "--seat-x": 50 + 43 * Math.cos(angle) + "%",
-                      "--seat-y": 50 + 42 * Math.sin(angle) + "%",
-                    } as CSSProperties
-                  }
+                  data-winner={!!p.won || p.place === 1}
                 >
                   <Avatar
                     id={
@@ -455,160 +467,207 @@ export function CardTable({ room }: { room: RoomView }) {
                       p.id
                     }
                   />
-                  <div>
-                    <strong>{seatName(room, p.id)}</strong>
-                    {badge && <small>{badge}</small>}
+                  <div className="card-result-identity">
+                    <b>{seatName(room, p.id)}</b>
                     <small>
-                      {p.stack !== undefined
-                        ? p.stack +
-                          " chip" +
-                          (p.bet ? " · Đã đặt " + p.bet : "")
-                        : "Còn " + p.count + " lá"}
-                      {p.folded
-                        ? state.poker
-                          ? " · Đã bỏ bài"
-                          : " · Đã bỏ lượt"
-                        : ""}
-                      {p.place ? " · Hạng " + p.place : ""}
+                      {[
+                        p.place && "Hạng " + p.place,
+                        p.handName,
+                        p.won && "+" + p.won + " chip",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </small>
-                    {p.id === state.actor && !room.paused && <Clock deadline={state.deadline} />}
                   </div>
-                </article>
-              );
-            })}
-            <div className="card-table-center" style={arriving}>
-              <h2>{state.phase}</h2>
-              {!result && (
-                <p className="card-turn-chip">
-                  Tới lượt <strong>{seatName(room, state.actor)}</strong>
-                </p>
-              )}
-              {state.poker && (
-                <p className="card-context">
-                  {state.done
-                    ? "Kết quả ván"
-                    : state.board.length
-                      ? "Bài chung · " + state.board.length + "/5 lá"
-                      : "Vòng cược trước khi mở bài chung"}
-                </p>
-              )}
-              {state.tan ? (
-                <>
-                  <p>
-                    {seatName(room, state.tan.attacker)} tấn{" "}
-                    {seatName(room, state.tan.defender)} · Chủ{" "}
-                    <b>{cardLabel(state.tan.trump)}</b> · Nọc {state.tan.deck} ·
-                    Bỏ {state.tan.discard}
-                  </p>
-                  <TableCards room={room} slots={state.tan.slots} />
-                  <small>
-                    Đã đỡ{" "}
-                    {
-                      state.tan.slots.filter((slot) => slot.defense !== null)
-                        .length
-                    }
-                    /{state.tan.slots.length} · Còn tấn tối đa{" "}
-                    {state.tan.max - state.tan.slots.length} lá · Số được tấn
-                    thêm{" "}
-                    {state.tan.ranks.map((n) => ranks[n - 2]).join(", ") || "—"}
-                  </small>
-                </>
-              ) : (
-                <div className="public-cards" key={state.revision}>
-                  {state.board.map((card) => (
-                    <Face key={card} card={card} />
-                  ))}
-                  {state.poker &&
-                    Array.from({ length: 5 - state.board.length }, (_, i) => (
-                      <span className="deck-back" aria-hidden="true" key={i}>
-                        ♠
-                      </span>
-                    ))}
+                  <strong>
+                    {room.match[p.id] ?? 0}
+                    <small>{state.poker ? "chip" : "điểm"}</small>
+                  </strong>
+                  {p.shown && (
+                    <span className="shown-cards">
+                      {p.shown.map((card) => (
+                        <mark key={card} data-best={p.best?.includes(card)}>
+                          {cardLabel(card)}
+                        </mark>
+                      ))}
+                    </span>
+                  )}
                 </div>
-              )}
-              {state.poker && (
-                <p>
-                  {state.poker.pots
-                    .map(
-                      (amount, i) =>
-                        (i ? "Pot phụ " + i : "Pot chính") + " · " + amount,
-                    )
-                    .join(" / ") || "Chờ cược"}{" "}
-                </p>
-              )}
-              {result && (
-                <div className="card-results">
-                  {[...state.players]
-                    .sort(
-                      (a, b) =>
-                        (room.match[b.id] ?? 0) - (room.match[a.id] ?? 0),
-                    )
-                    .map((p) => (
-                      <div key={p.id}>
-                        <b>{seatName(room, p.id)}</b> · {room.match[p.id] ?? 0}{" "}
-                        {state.poker ? "chip" : "điểm"}
-                        {p.place && <span> · Hạng {p.place}</span>}
-                        {p.handName && <span> · {p.handName}</span>}
-                        {!!p.won && <span> · +{p.won} chip</span>}
-                        {p.shown && (
-                          <span className="shown-cards">
-                            {p.shown.map((card) => (
-                              <mark
-                                key={card}
-                                data-best={p.best?.includes(card)}
-                              >
-                                {cardLabel(card)}
-                              </mark>
-                            ))}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  {state.results?.map((entry, i) => (
-                    <div key={i}>
-                      {seatName(room, entry.id)} · {entry.note} ·{" "}
-                      {entry.points > 0 ? "+" : ""}
-                      {entry.points}
+              ))}
+            {state.results?.map((entry, i) => (
+              <div key={i}>
+                {seatName(room, entry.id)} · {entry.note} ·{" "}
+                {entry.points > 0 ? "+" : ""}
+                {entry.points}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {!result && (
+        <section className="card-table-felt" aria-label="Bàn bài chung">
+          {!state ? (
+            <div className="card-table-center card-deal">
+              <CardFan game={settings.game} />
+              <h2>Đang xáo và chia bài</h2>
+            </div>
+          ) : (
+            <>
+              {state.players.map((p) => {
+                const angle = seatAngle(p.id);
+                const poker = state.poker;
+                const badge = poker
+                  ? [
+                      poker.dealer === p.id && "D",
+                      poker.sb === p.id && "SB",
+                      poker.bb === p.id && "BB",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : "";
+                return (
+                  <article
+                    className="card-seat"
+                    data-turn={p.id === state.actor}
+                    key={p.id}
+                    style={
+                      {
+                        "--seat-x": 50 + 43 * Math.cos(angle) + "%",
+                        "--seat-y": 50 + 42 * Math.sin(angle) + "%",
+                      } as CSSProperties
+                    }
+                  >
+                    <Avatar
+                      id={
+                        room.seats.find((seat) => seat.id === p.id)?.avatar ??
+                        p.id
+                      }
+                    />
+                    <div>
+                      <strong>{seatName(room, p.id)}</strong>
+                      {badge && <small>{badge}</small>}
+                      <small>
+                        {p.stack !== undefined
+                          ? p.stack +
+                            " chip" +
+                            (p.bet ? " · Đã đặt " + p.bet : "")
+                          : "Còn " + p.count + " lá"}
+                        {p.folded
+                          ? state.poker
+                            ? " · Đã bỏ bài"
+                            : " · Đã bỏ lượt"
+                          : ""}
+                        {p.place ? " · Hạng " + p.place : ""}
+                      </small>
+                      {p.id === state.actor && !room.paused && (
+                        <Clock deadline={state.deadline} />
+                      )}
                     </div>
+                  </article>
+                );
+              })}
+              <div className="card-table-center" style={arriving}>
+                <h2>{state.phase}</h2>
+                {!result && (
+                  <p className="card-turn-chip">
+                    Tới lượt <strong>{seatName(room, state.actor)}</strong>
+                  </p>
+                )}
+                {state.poker && (
+                  <p className="card-context">
+                    {state.done
+                      ? "Kết quả ván"
+                      : state.board.length
+                        ? "Bài chung · " + state.board.length + "/5 lá"
+                        : "Vòng cược trước khi mở bài chung"}
+                  </p>
+                )}
+                {state.tan ? (
+                  <>
+                    <p>
+                      {seatName(room, state.tan.attacker)} tấn{" "}
+                      {seatName(room, state.tan.defender)} · Chủ{" "}
+                      <b>{cardLabel(state.tan.trump)}</b> · Nọc {state.tan.deck}{" "}
+                      · Bỏ {state.tan.discard}
+                    </p>
+                    <TableCards room={room} slots={state.tan.slots} />
+                    <small>
+                      Đã đỡ{" "}
+                      {
+                        state.tan.slots.filter((slot) => slot.defense !== null)
+                          .length
+                      }
+                      /{state.tan.slots.length} · Còn tấn tối đa{" "}
+                      {state.tan.max - state.tan.slots.length} lá · Số được tấn
+                      thêm{" "}
+                      {state.tan.ranks.map((n) => ranks[n - 2]).join(", ") ||
+                        "—"}
+                    </small>
+                  </>
+                ) : (
+                  <div className="public-cards" key={state.round}>
+                    {state.board.map((card) => (
+                      <Face key={card} card={card} />
+                    ))}
+                    {state.poker &&
+                      Array.from({ length: 5 - state.board.length }, (_, i) => (
+                        <span
+                          className="deck-back"
+                          aria-hidden="true"
+                          key={"back-" + i}
+                        >
+                          ♠
+                        </span>
+                      ))}
+                  </div>
+                )}
+                {state.poker && (
+                  <p className="card-pot">
+                    {state.poker.pots
+                      .map(
+                        (amount, i) =>
+                          (i ? "Pot phụ " + i : "Pot chính") + " · " + amount,
+                      )
+                      .join(" / ") || "Chờ cược"}{" "}
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+          {resolution && (
+            <div
+              className="bout-outcome"
+              key={state!.round + resolution.bout}
+              style={
+                {
+                  "--target-x":
+                    resolution.taker === null
+                      ? "19vw"
+                      : Math.cos(seatAngle(resolution.taker)) * 17 + "vw",
+                  "--target-y":
+                    resolution.taker === null
+                      ? "0px"
+                      : Math.sin(seatAngle(resolution.taker)) * 25 + "vh",
+                } as CSSProperties
+              }
+            >
+              <span>
+                {resolution.taker === null
+                  ? "Đỡ thành công · Bỏ bài"
+                  : seatName(room, resolution.taker) + " ôm bài"}{" "}
+                · Bốc bù
+              </span>
+              {settings.animated && (
+                <div className="public-cards" aria-hidden="true">
+                  {resolution.cards.map((card) => (
+                    <Face key={card} card={card} />
                   ))}
                 </div>
               )}
             </div>
-          </>
-        )}
-        {resolution && (
-          <div
-            className="bout-outcome"
-            key={state!.round + resolution.bout}
-            style={
-              {
-                "--target-x":
-                  resolution.taker === null
-                    ? "19vw"
-                    : Math.cos(seatAngle(resolution.taker)) * 17 + "vw",
-                "--target-y":
-                  resolution.taker === null
-                    ? "0px"
-                    : Math.sin(seatAngle(resolution.taker)) * 25 + "vh",
-              } as CSSProperties
-            }
-          >
-            <span>
-              {resolution.taker === null
-                ? "Đỡ thành công · Bỏ bài"
-                : seatName(room, resolution.taker) + " ôm bài"}{" "}
-              · Bốc bù
-            </span>
-            {settings.animated && (
-              <div className="public-cards" aria-hidden="true">
-                {resolution.cards.map((card) => (
-                  <Face key={card} card={card} />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </section>
+          )}
+        </section>
+      )}
       {state && (
         <ol className="card-history" aria-label="Nước đi gần nhất">
           <li className="card-history-label">Nước đi gần nhất</li>
@@ -856,20 +915,27 @@ export function CardPhone({
       data-animated={settings.animated}
     >
       <header>
-        <h1>{cardCatalog[settings.game].title}</h1>
+        <div className="card-phone-identity">
+          <span className="card-emblem" aria-hidden="true">
+            {gameSuits[settings.game]}
+          </span>
+          <h1>{cardCatalog[settings.game].title}</h1>
+        </div>
         <p className="card-phone-meta">
           {seatName(room, id)} · Ván {room.round}/{room.rounds}
         </p>
         <p className="card-phone-turn" data-turn={turn}>
           {!online
             ? "Đang kết nối lại"
-            : room.paused ? "Tạm dừng" : !state
-              ? "Đang chia bài"
-              : turn
-                ? "Đến lượt bạn"
-                : state.done
-                  ? "Ván kết thúc"
-                  : "Đang chờ " + seatName(room, state.actor)}
+            : room.paused
+              ? "Tạm dừng"
+              : !state
+                ? "Đang chia bài"
+                : turn
+                  ? "Đến lượt bạn"
+                  : state.done
+                    ? "Ván kết thúc"
+                    : "Đang chờ " + seatName(room, state.actor)}
         </p>
         {turn && <Clock deadline={state?.deadline ?? 0} />}
       </header>
@@ -940,11 +1006,16 @@ export function CardPhone({
           Bài của bạn <strong>{cards.length} lá</strong>
         </p>
         <div className="private-cards" aria-label="Bài của bạn">
-          {cards.map((card) => (
+          {cards.map((card, index) => (
             <button
               type="button"
               key={card}
               data-card-id={card}
+              style={
+                {
+                  "--deal-delay": Math.min(index, 10) * 24 + "ms",
+                } as CSSProperties
+              }
               data-trump={tan && suit(tan.trump) === suit(card)}
               aria-pressed={selected.includes(card)}
               onPointerDown={(e) => press(e, card)}

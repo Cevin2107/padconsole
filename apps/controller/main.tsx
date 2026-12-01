@@ -190,6 +190,19 @@ function Pad({
     </div>
   );
 }
+const controllerSubtitles: Partial<Record<keyof typeof games, string>> = {
+  "symbol-survival": "Nhìn màn hình chung để tìm ký hiệu",
+  "forklift-frenzy": "Nâng pallet và đưa vào ô giao hàng",
+  "crown-capture": "Giữ vương miện để ghi điểm",
+  "gift-thief": "Mang quà về kho của bạn",
+  sumo: "Trụ lại trên võ đài",
+  color: "Di chuyển để chiếm ô",
+  "bomb-tag": "Giữ khoảng cách với người cầm bom",
+  "animal-kart": "Lái, tăng tốc và ôm cua",
+  "animal-football": "Phối hợp để ghi bàn",
+  "animal-kitchen": "Chuẩn bị món theo đơn",
+};
+
 function App() {
   const { room: r, id, online, ms, hint, error, exitNotice, hand } = useRoom("player");
   const [packet, setHud] = useState<{
@@ -240,19 +253,33 @@ function App() {
   if (r.cardSettings && ["COUNTDOWN", "PLAYING", "ROUND_RESULT", "FINAL_RESULT"].includes(r.phase))
     return <CardPhone room={r} hand={hand} id={id} online={online} />;
   if (r.game === "zombie" && ["COUNTDOWN","PLAYING","TIME_UP","ROUND_RESULT","FINAL_RESULT"].includes(r.phase))
-    return <LandscapeController preparing={false} playing={online && !r.paused && r.phase === "PLAYING" && hud.zombie?.stage === "battle" && hud.zombie.state.hp > 0}><ZombiePhone room={r} me={me} hud={hud.zombie} time={hud.t ?? 0} cool={hud.cool} online={online} /></LandscapeController>;
+    return <LandscapeController preparing={r.phase === "COUNTDOWN"} playing={online && !r.paused && (r.phase === "COUNTDOWN" || (r.phase === "PLAYING" && ["countdown", "battle"].includes(hud.zombie?.stage ?? "") && (hud.zombie?.state.hp ?? 100) > 0))}><ZombiePhone room={r} me={me} hud={hud.zombie} time={hud.t ?? 0} cool={hud.cool} online={online} /></LandscapeController>;
   const kart = r.game === "animal-kart";
   const football = r.game === "animal-football";
   const driving = kart && online && !r.paused && (r.phase === "COUNTDOWN" || r.phase === "PLAYING");
+  const controllerActive =
+    online &&
+    !r.paused &&
+    (r.phase === "COUNTDOWN" || (r.phase === "PLAYING" && hud.alive));
   const playing = driving || (r.phase === "PLAYING" && !r.paused && online && hud.alive);
   const territory = r.game === "color";
   const sumo = r.game === "sumo";
   const tag = r.game === "bomb-tag";
   const ready = isPartyWaiting(r.phase);
   const tutorial = gameTutorial(r);
+  const urgent = (tag && hud.carrying) || hud.symbol?.warning || Boolean(hud.gift?.alert) || hud.forklift?.unstable;
+  const subtitle = r.phase === "COUNTDOWN" ? "Chuẩn bị vào trận"
+    : tag && hud.carrying ? "Đang giữ bom · chạm đối thủ để chuyền"
+    : hud.symbol?.warning ? "Sắp sập sàn"
+    : hud.gift?.alert ? "Kho quà đang bị cướp"
+    : hud.forklift?.unstable ? "Xe mất thăng bằng"
+    : hud.capture?.carrying ? "Bạn đang giữ vương miện"
+    : hud.kart?.finalLap ? "Vòng đua cuối"
+    : controllerSubtitles[r.game];
   return (
     <main
-      className={"phone " + (playing ? "active-phone" : "waiting-phone")}
+      className={"phone " + (controllerActive ? "active-phone" : "waiting-phone")}
+      data-game={controllerActive ? r.game : undefined}
       data-tag-carrying={tag && playing && hud.carrying}
       style={
         {
@@ -277,10 +304,14 @@ function App() {
             {me.name}
           </b>
         </div>
+        {controllerActive && subtitle && <div className="controller-heading" data-urgent={!!urgent}>
+          <strong>{games[r.game].title}</strong>
+          <span>{subtitle}</span>
+        </div>}
         <Connection online={online}>
           {online ? (ms ? ms + " ms" : "Đã kết nối") : "Đang kết nối lại"}
         </Connection>
-        {!playing && <ModeSwitch role="player" />}
+        {!controllerActive && <ModeSwitch role="player" />}
       </header>
       <LandscapeController
         preparing={
@@ -289,11 +320,11 @@ function App() {
           r.phase === "KITCHEN_BRIEF" ||
           r.phase === "COUNTDOWN"
         }
-        playing={playing}
+        playing={controllerActive}
       >
-        {r.game === "symbol-survival" && online && !r.paused && r.phase === "PLAYING" ? <SymbolPad hud={hud.symbol} /> : r.game === "forklift-frenzy" && playing ? <ForkliftPad hud={hud.forklift} /> : r.game === "crown-capture" && playing ? <CapturePad hud={hud.capture} seat={me} /> : r.game === "gift-thief" && playing ? <GiftPad hud={hud.gift} /> : r.game === "animal-kitchen" && r.phase === "KITCHEN_BRIEF" ? <div className="phone-state"><h1>Chuẩn bị vào bếp</h1><p>Xem thực đơn và sơ đồ trên màn hình chung.</p></div> : r.game === "animal-kitchen" && playing ? <KitchenPad hud={hud.kitchen} /> : football && playing ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : playing ? (
+        {r.game === "symbol-survival" && controllerActive ? <SymbolPad hud={hud.symbol} /> : r.game === "forklift-frenzy" && controllerActive ? <ForkliftPad hud={hud.forklift} /> : r.game === "crown-capture" && controllerActive ? <CapturePad hud={hud.capture} /> : r.game === "gift-thief" && controllerActive ? <GiftPad hud={hud.gift} /> : r.game === "animal-kitchen" && r.phase === "KITCHEN_BRIEF" ? <div className="phone-state"><h1>Chuẩn bị vào bếp</h1><p>Xem thực đơn và sơ đồ trên màn hình chung.</p></div> : r.game === "animal-kitchen" && controllerActive ? <KitchenPad hud={hud.kitchen} /> : football && controllerActive ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : controllerActive ? (
           <>
-            <div className="playing-caption">{games[r.game].title}</div>
+            {!subtitle && <div className="playing-caption">{games[r.game].title}</div>}
             {tag && <div className="tag-pad-status" data-carrying={hud.carrying}>
               {hud.carrying ? "BẠN ĐANG GIỮ BOM!" : hud.remaining ? "Né người đang giữ bom" : "Chuẩn bị vòng tiếp theo"}
               {!!hud.remaining && " · " + hud.remaining + " giây"}
@@ -349,14 +380,14 @@ function App() {
                         : r.phase === "TIME_UP"
                           ? "Hết giờ"
                           : r.phase === "TUTORIAL"
-                            ? r.cardSettings ? cardCatalog[r.cardSettings.game].title : games[r.game].title
+                            ? r.cardSettings ? cardCatalog[r.cardSettings.game]?.title : games[r.game]?.title
                             : r.phase === "GAME_SELECTION"
                               ? "Chủ phòng đang chọn game"
                               : "Đã vào phòng"}
             </h1>
             <p>
               {r.phase === "TUTORIAL"
-                ? r.cardSettings ? cardCatalog[r.cardSettings.game].hint : tutorial?.goal ?? games[r.game].description
+                ? r.cardSettings ? cardCatalog[r.cardSettings.game]?.hint : tutorial?.goal ?? games[r.game]?.description
                 : "Ghế " + (id + 1) + " · Phòng " + r.code}
             </p>
             {r.phase === "TUTORIAL" && !r.cardSettings && tutorial && <><ul className="game-control-guide">{tutorial.controls.map(control => <li key={control}>{control}</li>)}</ul>{tutorial.setup && <p>{tutorial.setup}</p>}</>}
@@ -390,4 +421,34 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+class ControllerErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <main className="phone waiting-phone">
+          <section className="brief phone-state">
+            <h1>Đã xảy ra lỗi hiển thị</h1>
+            <p>Vui lòng tải lại trang để tiếp tục điều khiển.</p>
+            <button className="primary wide" onClick={() => location.reload()}>
+              Tải lại trang
+            </button>
+          </section>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+createRoot(document.getElementById("root")!).render(
+  <ControllerErrorBoundary>
+    <App />
+  </ControllerErrorBoundary>,
+);

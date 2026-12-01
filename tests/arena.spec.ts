@@ -87,6 +87,7 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 18000 });
     await expect(page.locator("canvas")).toBeVisible();
     await expect(page.locator(".sumo-flag")).toHaveCount(10);
+    await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();
     await expect(page.getByText("GO!", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("sumo-island.png") });
     await phones[0].screenshot({
@@ -141,7 +142,7 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     );
     try {
       await expect(
-        page.getByRole("heading", { name: "Tổng kết giải" }),
+        page.getByRole("heading", { name: "Kết quả trận" }),
       ).toBeVisible({ timeout: 18000 });
     } finally {
       clearInterval(timer);

@@ -122,10 +122,31 @@ export function createGift3D(parent: HTMLElement) {
     for (const side of [-1, 1]) mesh(g, "sphere", ribbon, side * 6, 32, 0, 7, 4, 4).rotation.z = side * .4;
     return g;
   }
-  function tent(x: number, z: number, color: string, h: number) {
+  function snowFootprint(field: GiftState, x: number, z: number, rx: number, rz: number) {
+    let low = terrainHeight(field, x, z), high = low;
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      const y = terrainHeight(field, x + Math.cos(angle) * rx, z + Math.sin(angle) * rz);
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+    return { low, high };
+  }
+
+  function tent(x: number, z: number, color: string, h: number, snowFoundation?: number) {
     const home = new T.Group();
     home.position.set(x, h, z);
     staticWorld.add(home);
+    if (snowFoundation !== undefined) {
+      // Bury the stone skirt at the downhill edge and keep the wooden deck level.
+      const depth = h - snowFoundation + 5;
+      mesh(home, "cylinder", 0x515c73, 0, 1 - depth / 2, 0, 77, depth, 74);
+      mesh(home, "cylinder", 0x926957, 0, .5, 0, 79, 6, 76);
+      mesh(home, "cylinder", 0xdec7a8, 0, 4, 0, 77, 4, 74);
+      for (const side of [-1, 1]) {
+        mesh(home, "sphere", 0xe0ecf8, side * 66, 2, 26, 9, 3, 29).rotation.y = side * .2;
+      }
+    }
     shadow(home, 6, 3, 11, 211, 178);
     mesh(home, "cylinder", 0x3c4361, 0, 1, 0, 78, 8, 75);
     mesh(home, "cylinder", color, 0, 5, 0, 72, 3, 68);
@@ -139,6 +160,10 @@ export function createGift3D(parent: HTMLElement) {
     opening.moveTo(-22, 0); opening.lineTo(0, 50); opening.lineTo(22, 0); opening.closePath();
     const flap = new T.Mesh(new T.ShapeGeometry(opening), material(0x29273f, true));
     flap.position.set(0, 1.5, 83); hut.add(flap);
+    if (snowFoundation !== undefined) for (const side of [-1, 1]) {
+      const cap = mesh(hut, "box", 0xecf5fc, side * 24, 55, 39, 90, 4.3, 84);
+      cap.rotation.z = -side * Math.atan2(86, 60);
+    }
     mesh(hut, "box", 0xfce3b5, 0, 86, 39, 8, 7, 88);
     mesh(home, "box", 0x8b614b, 58, 32, 20, 5, 61, 5);
     mesh(home, "box", color, 68, 55, 20, 21, 16, 4);
@@ -180,7 +205,9 @@ export function createGift3D(parent: HTMLElement) {
   let built = false;
   function build(w: World, field: GiftState) {
     const theme = giftVenue(field.map), snow = field.map === "christmas";
-    const land = new T.PlaneGeometry(field.width * 2 + 145, field.height * 2 + 147, 100, 68);
+    const landWidth = field.width * 2 + (snow ? 220 : 145);
+    const landDepth = field.height * 2 + (snow ? 220 : 147);
+    const land = new T.PlaneGeometry(landWidth, landDepth, 100, 68);
     land.rotateX(-Math.PI / 2);
     const positions = land.attributes.position, tint: number[] = [], color = new T.Color(), base = new T.Color(theme.path);
     for (let i = 0; i < positions.count; i++) {
@@ -198,8 +225,8 @@ export function createGift3D(parent: HTMLElement) {
     let seed = 901;
     const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     if (snow) {
-      mesh(staticWorld, "box", 0x206884, 0, -24, 0, 126, 4, field.height * 2 + 143);
-      for (let i = 0; i < 58; i++) mesh(staticWorld, "box", i % 3 ? 0x4c8ea3 : 0x7dbdd0, (next() - .5) * 86, -21, (next() - .5) * (field.height * 2 + 135), 6 + next() * 29, 1, 2.5);
+      mesh(staticWorld, "box", 0x206884, 0, -24, 0, 126, 4, landDepth - 4);
+      for (let i = 0; i < 58; i++) mesh(staticWorld, "box", i % 3 ? 0x4c8ea3 : 0x7dbdd0, (next() - .5) * 86, -21, (next() - .5) * (landDepth - 12), 6 + next() * 29, 1, 2.5);
       for (const side of [-1, 1]) {
         const bridge = side * field.height * .48;
         for (let x = -91; x <= 91; x += 14) {
@@ -220,7 +247,16 @@ export function createGift3D(parent: HTMLElement) {
     for (const side of [-1, 1]) for (let z = -field.height + 15; z < field.height - 10; z += 38)
       for (let lane = 0; lane < 3; lane++) {
         const x = side * (143 + lane * 32 + Math.sin(z / 89) * 29 + next() * 13);
-        mesh(staticWorld, "rock", snow ? [0x657b9e, 0x89a0bb, 0x788dad][lane] : theme.ground, x, terrainHeight(field, x, z) + 2, z + (lane % 2) * 13, 17, 5, 18).rotation.y = next();
+        const rockZ = z + (lane % 2) * 13;
+        const angle = next();
+        if (snow) {
+          const { high } = snowFootprint(field, x, rockZ, 11, 12);
+          const height = 9 + (lane === 0 ? 8 : 1) + Math.cos(z / 48) * 3;
+          mesh(staticWorld, "rock", [0x536681, 0x7487a0, 0x667b97][lane], x, high + height * .24, rockZ, 17, height, 18).rotation.y = angle;
+          mesh(staticWorld, "rock", 0xdfeafa, x - 1.4, high + height * .83, rockZ + 1, 13.1, height * .38, 14.5).rotation.y = angle;
+        } else {
+          mesh(staticWorld, "rock", theme.ground, x, terrainHeight(field, x, z) + 2, rockZ, 17, 5, 18).rotation.y = angle;
+        }
       }
     for (let i = 0; i < 58; i++) {
       const side = i % 2 ? 1 : -1, east = i % 3 === 0;
@@ -228,10 +264,15 @@ export function createGift3D(parent: HTMLElement) {
       const z = east ? (next() * 2 - 1) * field.height : side * (field.height + 32 + next() * 65);
       if (snow && Math.abs(x) < 96) continue;
       const y = terrainHeight(field, x, z), scale = 48 + next() * 74;
-      shadow(staticWorld, x + 17, y + 3, z + 13, scale * 1.2, scale * .87);
-      mesh(staticWorld, "cylinder", 0x755644, x, y + 16, z, 6, 37, 6);
+      const ground = snow ? snowFootprint(field, x, z, 9, 9) : { low: y, high: y };
+      const crownY = snow ? ground.high + 7 : y;
+      const shadowY = snow ? terrainHeight(field, x + 17, z + 13) : y;
+      shadow(staticWorld, x + 17, shadowY + 3, z + 13, scale * 1.2, scale * .87);
+      const trunkBase = ground.low - 2.5;
+      const trunkTop = crownY + 34.5;
+      mesh(staticWorld, "cylinder", 0x755644, x, (trunkBase + trunkTop) / 2, z, snow ? 8 : 6, trunkTop - trunkBase, snow ? 8 : 6);
       for (let layer = 0; layer < 3; layer++) {
-        const level = y + scale * (.4 + layer * .23), reach = scale * (.43 - layer * .085);
+        const level = crownY + scale * (.4 + layer * .23), reach = scale * (.43 - layer * .085);
         mesh(staticWorld, "cone", layer % 2 ? 0x39746c : 0x275459, x, level, z, reach, scale * .53, reach);
         if (snow) mesh(staticWorld, "cone", 0xd8edfb, x - 1, level + scale * .09, z, reach * .79, scale * .44, reach * .79);
       }
@@ -294,8 +335,9 @@ export function createGift3D(parent: HTMLElement) {
     }
     for (const p of w.players) {
       const { base } = field.runners[p.id];
-      const y = terrainHeight(field, base.x, base.y);
-      stations.set(p.id, tent(base.x, base.y, colors[p.id % colors.length], y));
+      const footprint = snow ? snowFootprint(field, base.x, base.y, 79, 79) : undefined;
+      const y = footprint ? footprint.high + 3 : terrainHeight(field, base.x, base.y);
+      stations.set(p.id, tent(base.x, base.y, colors[p.id % colors.length], y, footprint?.low));
       players.set(p.id, animal(p.id, p.avatar ?? p.id));
     }
     built = true;

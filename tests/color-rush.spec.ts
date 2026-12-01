@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
   browser,
   page,
@@ -9,7 +9,7 @@ test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
   await page.goto("/");
   const link = await page.locator("code").innerText();
   const code = new URL(link).searchParams.get("code");
-  const phones = [];
+  const phones: Page[] = [];
   try {
     for (const name of ["Lan", "Minh"]) {
       const phone = await browser.newPage({
@@ -33,6 +33,12 @@ test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
     await page.getByLabel("Thời gian Color Rush").selectOption("30");
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu" }).click();
+    await expect
+      .poll(async () => ({
+        controls: await phones[0].locator(".pad").isVisible(),
+        countdown: await page.locator(".count").isVisible(),
+      }))
+      .toEqual({ controls: true, countdown: true });
     await expect(phones[0].getByLabel("Joystick")).toBeVisible({
       timeout: 12000,
     });

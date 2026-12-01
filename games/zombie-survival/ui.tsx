@@ -714,18 +714,20 @@ export function ZombiePhone({
   const result = room.phase.endsWith("RESULT")
     ? room.zombieResult?.outcome
     : undefined;
-  const liveBattle =
-    room.phase === "PLAYING" &&
+  const showControls =
     !room.paused &&
     online &&
-    stage === "battle" &&
-    hp > 0;
+    hp > 0 &&
+    (room.phase === "COUNTDOWN" ||
+      (room.phase === "PLAYING" &&
+        (stage === "countdown" || stage === "battle")));
   useEffect(() => {
     if (down === 20) navigator.vibrate?.([30, 40, 25]);
   }, [down]);
   return (
     <main
       className="zi-phone"
+      data-game={showControls ? "zombie" : undefined}
       data-low={hp / max < 0.3}
       data-stage={stage}
       style={art(map)}
@@ -742,7 +744,11 @@ export function ZombiePhone({
           </div>
         </div>
         <div className="zi-phone-wave">
-          <span>WAVE {pad(hud?.wave ?? 1)} / 10</span>
+          {showControls && <div className="controller-heading" data-urgent={hp / max < .3}>
+            <strong>Zombie Invasion</strong>
+            <span>{hp / max < .3 ? "Máu thấp · tìm đồng đội" : "Trụ vững trước đàn zombie"}</span>
+          </div>}
+          <span>Đợt {pad(hud?.wave ?? 1)} / 10</span>
           <b>{clock(remaining)}</b>
         </div>
         <div className="zi-phone-link">
@@ -750,7 +756,7 @@ export function ZombiePhone({
           {room.code}
         </div>
       </header>
-      {liveBattle ? (
+      {showControls ? (
         <TouchPad
           nearby={!!hud?.nearby}
           skill={weapon.skill}

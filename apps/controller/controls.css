@@ -76,3 +76,246 @@
     padding-left: 8px;
   }
 }
+/* Game colors also frame the shared movement field and the live title. */
+[data-game="symbol-survival"] {
+  --pad-accent: #79e7eb;
+  --pad-shadow: #101e28;
+  --pad-panel: #213b47;
+  --pad-pattern: repeating-linear-gradient(
+    0deg,
+    #afe8ee0a 0 1px,
+    transparent 1px 7px
+  );
+}
+[data-game="forklift-frenzy"] {
+  --pad-accent: #ffc574;
+  --pad-shadow: #19252a;
+  --pad-panel: #393b2b;
+  --pad-pattern: repeating-linear-gradient(
+    135deg,
+    #f9bf6313 0 7px,
+    transparent 7px 19px
+  );
+}
+[data-game="crown-capture"] {
+  --pad-accent: #ffd17f;
+  --pad-shadow: #21182e;
+  --pad-panel: #4a3253;
+  --pad-pattern: repeating-linear-gradient(
+    135deg,
+    #d3a6f210 0 1px,
+    transparent 1px 23px
+  );
+}
+[data-game="gift-thief"] {
+  --pad-accent: #a0edd2;
+  --pad-shadow: #162936;
+  --pad-panel: #31535a;
+  --pad-pattern: repeating-linear-gradient(
+    90deg,
+    #b9e8d80e 0 2px,
+    transparent 2px 44px
+  );
+}
+[data-game="sumo"] {
+  --pad-accent: #ffbb8d;
+  --pad-shadow: #2b171d;
+  --pad-panel: #583b35;
+  --pad-pattern: radial-gradient(
+    ellipse at 40% 55%,
+    transparent 50%,
+    #ffd9aa17 51%,
+    transparent 53%
+  );
+}
+[data-game="color"] {
+  --pad-accent: #8ff3e7;
+  --pad-shadow: #161a36;
+  --pad-panel: #353563;
+  --pad-pattern: repeating-conic-gradient(#d4dcff10 0% 25%, transparent 0% 50%)
+    0 0 / 32px 32px;
+}
+[data-game="bomb-tag"] {
+  --pad-accent: #ffc472;
+  --pad-shadow: #291820;
+  --pad-panel: #4b3431;
+  --pad-pattern: repeating-linear-gradient(
+    135deg,
+    #feb46413 0 6px,
+    transparent 6px 18px
+  );
+}
+[data-game="animal-kart"] {
+  --pad-accent: #98edd6;
+  --pad-shadow: #111d31;
+  --pad-panel: #2e3d53;
+  --pad-pattern: repeating-linear-gradient(
+    112deg,
+    #abd4e414 0 2px,
+    transparent 2px 16px
+  );
+}
+[data-game="animal-football"] {
+  --pad-accent: #a8edaa;
+  --pad-shadow: #102621;
+  --pad-panel: #255044;
+  --pad-pattern: repeating-linear-gradient(
+    90deg,
+    #a8edaa10 0 48px,
+    transparent 48px 96px
+  );
+}
+[data-game="animal-kitchen"] {
+  --pad-accent: #ffd59b;
+  --pad-shadow: #30202a;
+  --pad-panel: #514039;
+  --pad-pattern: repeating-conic-gradient(#ffdcbd0a 0% 25%, transparent 0% 50%)
+    0 0 / 34px 34px;
+}
+[data-game="zombie"] {
+  --pad-accent: #d4bcfa;
+  --pad-shadow: #1c182a;
+  --pad-panel: #39334c;
+  --pad-pattern: repeating-linear-gradient(
+    160deg,
+    #cec0eb19 0 1px,
+    transparent 1px 31px
+  );
+}
+
+@media (orientation: landscape) {
+  .active-phone[data-game],
+  .zi-phone[data-game] {
+    --action-key: clamp(66px, 12vw, 112px);
+    --action-gap: clamp(5px, 1.4vw, 13px);
+    background: linear-gradient(
+      155deg,
+      var(--pad-panel),
+      var(--pad-shadow) 62%
+    );
+  }
+
+  .active-phone[data-game] > .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .active-phone[data-game] > .topbar > :last-child {
+    justify-self: end;
+  }
+
+  .controller-heading {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    min-width: 0;
+    line-height: 1.2;
+  }
+
+  .controller-heading strong {
+    color: var(--pad-accent, #edf6ff);
+    font-size: clamp(13px, 2.3vw, 21px);
+    overflow-wrap: anywhere;
+  }
+
+  .controller-heading span {
+    color: #e0e7ed;
+    font-size: clamp(9px, 1.48vw, 13px);
+  }
+
+  .controller-heading[data-urgent="true"] span {
+    color: #ffd6a0;
+    font-weight: 750;
+  }
+
+  .zi-phone-wave .controller-heading {
+    margin-bottom: 2px;
+  }
+
+  [data-game] .joystick-split > .stick {
+    background:
+      var(--pad-pattern),
+      radial-gradient(
+        ellipse at 32% 44%,
+        var(--pad-panel),
+        var(--pad-shadow) 77%
+      );
+    border-right-color: color-mix(in srgb, var(--pad-accent) 34%, transparent);
+  }
+
+  [data-game] .stick-hint {
+    color: #ebf3f8cf;
+  }
+
+  [data-game] .stick-ring {
+    border-color: color-mix(in srgb, var(--pad-accent) 64%, var(--pad-shadow));
+  }
+
+  [data-game] .joystick-split > :last-child:not(.stick) {
+    background: linear-gradient(
+      105deg,
+      transparent,
+      color-mix(in srgb, var(--pad-panel) 58%, transparent)
+    );
+    padding-right: max(9px, env(safe-area-inset-right));
+  }
+
+  .joystick-split > .controller-actions {
+    justify-items: end;
+    padding-right: max(14px, calc(env(safe-area-inset-right) + 5px));
+  }
+
+  .joystick-split
+    > :is(
+      .symbol-actions,
+      .capture-actions,
+      .gift-actions,
+      .football-actions,
+      .fork-actions,
+      .kart-actions,
+      .zi-action-area
+    ),
+  .joystick-split .kitchen-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, var(--action-key)));
+    justify-content: end;
+    align-content: center;
+    gap: var(--action-gap);
+  }
+
+  .joystick-split .controller-actions > .dash {
+    justify-self: end;
+  }
+
+  .joystick-split > .symbol-actions {
+    grid-template-columns: repeat(2, minmax(0, clamp(75px, 14vw, 126px)));
+  }
+
+  .joystick-split > :is(.gift-actions, .football-actions, .fork-actions) {
+    grid-template-rows: repeat(2, auto);
+  }
+
+  .joystick-split
+    > :is(.gift-actions, .football-actions, .fork-actions, .kart-actions)
+    button,
+  .joystick-split .kitchen-buttons button {
+    min-width: 0;
+    min-height: clamp(48px, 18svh, 83px);
+    overflow-wrap: anywhere;
+  }
+
+  .joystick-split > .symbol-actions button {
+    min-width: 0;
+    min-height: clamp(62px, 24svh, 106px);
+    box-shadow:
+      inset 0 1px 0 #c3eff833,
+      0 5px 0 #091218;
+  }
+
+  .joystick-split > .kart-steering {
+    background:
+      var(--pad-pattern),
+      linear-gradient(95deg, var(--pad-panel), var(--pad-shadow));
+  }
+}

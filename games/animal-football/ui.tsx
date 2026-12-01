@@ -95,6 +95,9 @@ export function FootballSetupScreen({
             />{" "}
             Phát lại bàn thắng
           </label>
+          <button className="primary" onClick={() => command("footballPlay")}>
+            Ra sân
+          </button>
         </>
       ) : (
         <>
@@ -425,9 +428,6 @@ export function FootballResults({
       </dl>
       {room.phase === "FINAL_RESULT" && room.queue.length === 1 && (
         <div className="football-controls">
-          <button className="primary" onClick={() => command("footballPlay")}>
-            Đá lại
-          </button>
           <button onClick={() => command("footballShuffle")}>
             Xáo trộn đội
           </button>

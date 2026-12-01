@@ -197,13 +197,25 @@ for (const id of playableGameIds) {
                 remaining: 20,
               },
             }
-          : {},
+          : id === "symbol-survival"
+            ? { symbol: { alive: true, round: 3, players: 4, warning: true } }
+            : id === "bomb-tag"
+              ? { carrying: true, remaining: 7 }
+              : {},
       );
       const split = page.locator(".joystick-split");
       const left = split.locator(":scope > :first-child");
       const right = split.locator(":scope > :last-child");
       const fullscreen = page.locator(".controller-fullscreen");
       await expect(split).toBeVisible();
+      await expect(page.locator(".controller-heading strong")).toHaveText(
+        games[id].title,
+      );
+      const subtitle = page.locator(".controller-heading span");
+      await expect(subtitle).not.toBeEmpty();
+      if (id === "symbol-survival")
+        await expect(subtitle).toHaveText("Sắp sập sàn");
+      if (id === "bomb-tag") await expect(subtitle).toHaveText(/Đang giữ bom/);
       for (const viewport of [
         { width: 844, height: 390 },
         { width: 568, height: 320 },
@@ -218,6 +230,19 @@ for (const id of playableGameIds) {
         expect(movement?.width).toBeCloseTo(viewport.width / 2, 0);
         expect(actions?.x).toBeCloseTo(viewport.width / 2, 0);
         expect(actions?.width).toBeCloseTo(viewport.width / 2, 0);
+        const reachable = await right.locator("button").evaluateAll((buttons) =>
+          buttons
+            .map((button) => button.getBoundingClientRect())
+            .filter((rect) => rect.width > 0)
+            .map((rect) => [rect.left, rect.right]),
+        );
+        expect(reachable.length).toBeGreaterThan(0);
+        expect(
+          Math.max(...reachable.map(([, edge]) => edge)),
+        ).toBeGreaterThanOrEqual(viewport.width - 26);
+        expect(
+          Math.min(...reachable.map(([edge]) => edge)),
+        ).toBeGreaterThanOrEqual(viewport.width * 0.61);
         expect(movement!.y + movement!.height).toBeLessThanOrEqual(
           viewport.height + 1,
         );
@@ -239,10 +264,7 @@ for (const id of playableGameIds) {
         await page.mouse.up();
         await expect(left.locator(".stick-ring")).toHaveCount(0);
       }
-      if (id === "symbol-survival")
-        await page.screenshot({
-          path: info.outputPath("tay-cam-san-ky-hieu.png"),
-        });
+      await page.screenshot({ path: info.outputPath(id + "-phone.png") });
     },
   );
 }

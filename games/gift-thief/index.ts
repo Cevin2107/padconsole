@@ -39,15 +39,25 @@ function spawn(w: World, initial = false) {
   s.ground.push(gift);
   if (kind === "gold" || kind === "giant") s.event = { x: gift.x, y: gift.y, id: ++s.serial, at: w.t, kind: "gold" };
 }
+// Offsets measured from the middle of each bank. Opposing seats share the same
+// layout, and busy banks open a second lane instead of closing up the gaps.
+const tentLayouts: readonly (readonly (readonly [number, number])[])[] = [
+  [[.73, 0]],
+  [[.73, -.56], [.73, .56]],
+  [[.82, -.69], [.82, .69], [.54, 0]],
+  [[.83, -.68], [.83, .68], [.49, -.40], [.49, .40]],
+  [[.83, -.73], [.83, .73], [.49, -.52], [.49, .52], [.83, 0]],
+  [[.83, -.75], [.83, .75], [.49, -.69], [.49, .69], [.83, 0], [.49, 0]],
+];
+
 export function setupGift(w: World, map?: string) {
   const size = w.players.length <= 3 ? .76 : w.players.length <= 5 ? .86 : w.players.length <= 8 ? .94 : 1;
   const s: GiftState = { map: giftMaps.find(m => m.id === map)?.id ?? giftMaps[0].id, width: 855 * size, height: 400 * size, nextGift: 1, serial: 0, ground: [], powers: [], supply: { wave: 0, arrives: supplyTimes[0], expires: 0, beacons: [] }, runners: {} };
   w.gift = s;
+  const slots = tentLayouts[Math.ceil(w.players.length / 2) - 1];
   w.players.forEach((p, i) => {
-    const side = i % 2;
-    const count = Math.floor((w.players.length + 1 - side) / 2);
-    const angle = count === 1 ? 0 : (i >> 1) / (count - 1) * 2.54 - 1.27;
-    const base = { x: (side ? 1 : -1) * Math.cos(angle) * (s.width - 86), y: Math.sin(angle) * (s.height - 83) };
+    const [depth, row] = slots[i >> 1];
+    const base = { x: (i % 2 ? 1 : -1) * depth * s.width, y: row * s.height };
     Object.assign(p, base);
     s.runners[p.id] = { base, hand: [], stock: [], punch: 0, stun: 0, guard: 0, boost: 0, magnet: 0, lock: 0, alert: 0, super: false, stolen: 0, collected: 0, drops: 0, lowRank: 1 };
   });

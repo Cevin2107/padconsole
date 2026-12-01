@@ -65,7 +65,8 @@ test("Crown Capture votes, renders a full twelve-player 3D arena and reconnects 
     expect(world?.capture?.map).toBe("courtyard");
     await page.screenshot({ path: info.outputPath("royal-courtyard.png") });
     await phone.reload();
-    await expect(phone.locator(".capture-pad")).toContainText("Cáo hoàng gia");
+    await expect(phone.locator(".capture-pad")).toBeVisible();
+    await expect(phone.locator(".phone-player")).toContainText("Cáo hoàng gia");
     await expect(page.getByText("ROYAL FRENZY · ×2")).toBeVisible({
       timeout: 135_000,
     });

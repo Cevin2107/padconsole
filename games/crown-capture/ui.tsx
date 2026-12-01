@@ -8,7 +8,6 @@ import {
   colors,
   type Input,
   type RoomView,
-  type Seat,
   type World,
 } from "../../packages/shared/model";
 import { captureResults, type CaptureHud } from "./index";
@@ -131,7 +130,7 @@ export function CaptureParty({
   );
 }
 
-export function CapturePad({ hud, seat }: { hud?: CaptureHud; seat: Seat }) {
+export function CapturePad({ hud }: { hud?: CaptureHud }) {
   const input = useRef<Input>(neutral());
   const send = () => {
     if (socket.connected) socket.volatile.emit("input", input.current);
@@ -178,8 +177,6 @@ export function CapturePad({ hud, seat }: { hud?: CaptureHud; seat: Seat }) {
   return (
     <section className="capture-pad" data-carrying={!!hud?.carrying}>
       <div className="capture-phone-stats">
-        <Avatar id={seat.avatar ?? seat.id} />
-        <b>{seat.name}</b>
         <span>
           {hud?.score ?? 0} điểm · Hạng {hud?.place ?? "–"}
         </span>

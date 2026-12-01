@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 for (const [game, bots, handSize] of [
   ["Poker Texas Hold’em", 1, 2],
   ["Poker Texas Hold’em", 3, 2],
+  ["Poker Texas Hold’em", 9, 2],
   ["Tiến lên miền Nam", 3, 13],
   ["Tiến lên miền Bắc", 3, 13],
   ["Tấn", 3, 8],
@@ -48,6 +49,14 @@ for (const [game, bots, handSize] of [
       await expect(phone.locator(".private-cards button")).toHaveCount(
         handSize,
       );
+      if (bots === 9) {
+        await expect(page.locator(".card-seat")).toHaveCount(10);
+        const center = page.locator(".card-table-center");
+        await expect(center).toHaveCSS("overflow-y", "visible");
+        expect(
+          await center.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+        ).toBe(true);
+      }
       if (bots === 1) {
         await phone.getByRole("button", { name: /^Call / }).click();
         await expect(

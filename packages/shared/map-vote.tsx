@@ -38,13 +38,19 @@ export function MapVote({
   const kitchen = room.game === "animal-kitchen";
   const football = room.game === "animal-football";
   const title = (id: string) =>
-    capture ? crownVenue(id).title : gift ? giftVenue(id).title : kitchen ? kitchenById(id).title : football
-      ? id === "random"
-        ? "Sân ngẫu nhiên"
-        : stadium(id).title
-      : kart
-        ? trackById(id).title
-        : sumoMaps[id as MapName].title;
+    capture
+      ? crownVenue(id).title
+      : gift
+        ? giftVenue(id).title
+        : kitchen
+          ? kitchenById(id).title
+          : football
+            ? id === "random"
+              ? "Sân ngẫu nhiên"
+              : stadium(id).title
+            : kart
+              ? trackById(id).title
+              : sumoMaps[id as MapName].title;
   const phone = player !== undefined;
   const selected = phone ? ballot.votes[player] : undefined;
   const remaining = Math.max(0, Math.ceil((ballot.until - now) / 1000));
@@ -65,12 +71,25 @@ export function MapVote({
         <h1>
           {ballot.winner
             ? "Bản đồ được chọn"
-            : kitchen ? "Bình chọn căn bếp" : kart
-              ? "Bình chọn đường đua"
-              : "Bình chọn đấu trường"}
+            : kitchen
+              ? "Bình chọn căn bếp"
+              : kart
+                ? "Bình chọn đường đua"
+                : "Bình chọn đấu trường"}
         </h1>
         {!ballot.winner && (
-          <strong className="map-vote-clock">{remaining}s</strong>
+          <div className="map-vote-header-actions">
+            <strong className="map-vote-clock">{remaining}s</strong>
+            {!phone && (
+              <button
+                className="primary map-vote-finish"
+                disabled={!remaining}
+                onClick={() => socket.emit("command", "finishMapVote")}
+              >
+                Kết thúc bình chọn
+              </button>
+            )}
+          </div>
         )}
       </header>
       {!phone && !ballot.winner && (
@@ -86,55 +105,71 @@ export function MapVote({
           đã bình chọn · Chọn trên điện thoại
         </p>
       )}
-      <div className="map-vote-grid">
+      <div className="map-vote-grid" data-many={!phone && options.length >= 7}>
         {options.map((id) => {
           const track = kart ? trackById(id) : undefined;
           const venue = football ? stadium(id) : undefined;
           return (
             <article key={id} data-map={id} data-selected={selected === id}>
-              {track && <TrackPreview map={track} />}
-              {football && <StadiumPreview id={id} />}
-              {kitchen && <KitchenPreview map={id} count={room.kitchenMode === "battle" ? room.seats.length / 2 : room.seats.length} />}
-              {capture && <CapturePreview map={id} />}
-              {gift && <GiftPreview map={id} />}
-              {!track && !football && !kitchen && !gift && !capture && (
-                <div className="sumo-map-preview" aria-hidden="true">
-                  <i />
+              <div className="map-vote-preview">
+                {track && <TrackPreview map={track} />}
+                {football && <StadiumPreview id={id} />}
+                {kitchen && (
+                  <KitchenPreview
+                    map={id}
+                    count={
+                      room.kitchenMode === "battle"
+                        ? room.seats.length / 2
+                        : room.seats.length
+                    }
+                  />
+                )}
+                {capture && <CapturePreview map={id} />}
+                {gift && <GiftPreview map={id} />}
+                {!track && !football && !kitchen && !gift && !capture && (
+                  <div className="sumo-map-preview" aria-hidden="true">
+                    <i />
+                  </div>
+                )}
+              </div>
+              <div className="map-vote-summary">
+                {phone && !ballot.winner && (
+                  <small className="map-vote-index">
+                    {(index % ballot.options.length) + 1} /{" "}
+                    {ballot.options.length}
+                  </small>
+                )}
+                <h2>{title(id)}</h2>
+                <p>
+                  {capture
+                    ? crownVenue(id).detail
+                    : gift
+                      ? giftVenue(id).detail
+                      : id === "random"
+                        ? "Bốc thăm trong tám sân"
+                        : kitchen
+                          ? kitchenById(id).hint
+                          : (track?.scenery ??
+                            venue?.hint ??
+                            sumoMaps[id as MapName].hint)}
+                </p>
+                <strong>
+                  {votes.filter((vote) => vote === id).length} phiếu
+                </strong>
+                <div className="map-voters">
+                  {room.seats
+                    .filter((p) => ballot.votes[p.id] === id)
+                    .map((p) => (
+                      <span key={p.id} title={p.name}>
+                        <Avatar id={p.avatar ?? p.id} />
+                      </span>
+                    ))}
                 </div>
-              )}
-              <h2>{title(id)}</h2>
-              <p>
-                {capture ? crownVenue(id).detail : gift ? giftVenue(id).detail : id === "random"
-                  ? "Bốc thăm trong tám sân"
-                  : kitchen ? kitchenById(id).hint : (track?.scenery ??
-                    venue?.hint ??
-                    sumoMaps[id as MapName].hint)}
-              </p>
-              <strong>
-                {votes.filter((vote) => vote === id).length} phiếu
-              </strong>
-              <div className="map-voters">
-                {room.seats
-                  .filter((p) => ballot.votes[p.id] === id)
-                  .map((p) => (
-                    <span key={p.id} title={p.name}>
-                      <Avatar id={p.avatar ?? p.id} />
-                    </span>
-                  ))}
               </div>
             </article>
           );
         })}
       </div>
-      {!phone && !ballot.winner && (
-        <button
-          className="primary map-vote-finish"
-          disabled={!remaining}
-          onClick={() => socket.emit("command", "finishMapVote")}
-        >
-          Kết thúc bình chọn
-        </button>
-      )}
       {phone && !ballot.winner && (
         <>
           <div className="map-vote-controls">
@@ -168,7 +203,7 @@ export function MapVote({
               ? "Đang kết nối lại"
               : selected
                 ? `Đã chọn ${title(selected)}`
-                : "Dùng trái và phải để xem map, rồi bấm Chọn."}
+                : "Chưa bình chọn"}
           </p>
         </>
       )}

@@ -75,6 +75,7 @@ for (const title of titles) {
           .click();
         await page.getByLabel("Số ván").fill("1");
         await page.getByLabel("Thời gian suy nghĩ").selectOption("0");
+        await shot(page, "card-lobby");
         await page.getByRole("button", { name: "Mở bàn bài" }).click();
         await shot(page, "tutorial");
         await page
@@ -93,6 +94,11 @@ for (const title of titles) {
         await expect(hand(players[0])).toHaveCount(count);
         expect(await cards(players[0])).toEqual(initial[0]);
         await shot(page, poker ? "pre-flop" : "table");
+        const table = page.locator(".card-table-center");
+        await expect(table).toHaveCSS("overflow-y", "visible");
+        expect(
+          await table.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+        ).toBe(true);
         await shot(players[0], "phone");
         const fullscreen = page.getByRole("button", {
           name: "Toàn màn hình",
@@ -137,6 +143,10 @@ for (const title of titles) {
           await expect(
             page.getByRole("heading", { name: "Showdown" }),
           ).toBeVisible();
+          await expect(page.locator(".card-table-center")).toHaveCount(0);
+          await expect(
+            page.locator(".card-scoreboard .playing-card"),
+          ).toHaveCount(5);
           await shot(page, "showdown");
           await page.getByRole("button", { name: "Chơi lại" }).click();
           await expect(

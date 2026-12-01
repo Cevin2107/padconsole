@@ -40,6 +40,12 @@ test("Sumo invites a player from the tutorial and loads the voted map after the 
       page.getByRole("heading", { name: "Bình chọn đấu trường" }),
     ).toBeVisible();
     await expect(page.locator(".host-invite")).not.toHaveAttribute("open");
+    await phone.setViewportSize({ width: 667, height: 320 });
+    const vote = phone.getByRole("button", { name: "Chọn", exact: true });
+    await expect(vote).toBeInViewport({ ratio: 1 });
+    expect(
+      await phone.evaluate(() => document.documentElement.scrollHeight),
+    ).toBeLessThanOrEqual(321);
     await phone.getByRole("button", { name: "Trái" }).tap();
     await phone.getByRole("button", { name: "Phải" }).tap();
     await phone.getByRole("button", { name: "Phải" }).tap();

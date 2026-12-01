@@ -31,6 +31,7 @@ test("Bomb Tag with a phone and a bot reaches results and rematches", async ({
     });
     if (await fullscreen.isVisible()) await fullscreen.tap();
     await expect(phone.locator(".stick")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();
     await expect(page.getByText("GO!", { exact: true })).toHaveCount(0);
     expect(
       await phone.evaluate(
