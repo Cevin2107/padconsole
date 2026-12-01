@@ -3,6 +3,7 @@ import type { CardSettings, PublicCards } from "../cards/protocol";
 import type { TagState } from "../../games/bomb-tag";
 import type { Car, KartState } from "../../games/animal-kart";
 import type { FootballSetup, FootballState } from "../../games/animal-football";
+import type { KitchenState } from "../../games/animal-kitchen";
 import type { ZombieState } from "../../games/zombie-survival";
 export const roomCapacity = 12;
 export const animals = [
@@ -38,6 +39,7 @@ export type GameId =
   | "bomb-tag"
   | "animal-kart"
   | "animal-football"
+  | "animal-kitchen"
   | "crown"
   | "treasure"
   | "bomb"
@@ -61,6 +63,9 @@ export interface Seat {
   online: boolean;
 }
 export interface Input {
+  kitchenDash?: boolean;
+  kitchenWork?: boolean;
+  kitchenThrow?: boolean;
   quickShot?: boolean;
   cancelShot?: boolean;
   shoot?: boolean;
@@ -111,6 +116,7 @@ export interface Entity {
   r: number;
 }
 export interface World {
+  kitchen?: KitchenState;
   football?: FootballState;
   zombie?: ZombieState;
   kart?: KartState;

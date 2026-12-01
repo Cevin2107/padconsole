@@ -8,6 +8,7 @@ import { lava } from "../../games/floor-is-lava/index";
 import { tank } from "../../games/tank-battle/index";
 import { football } from "../../games/mini-football/index";
 import { animalFootball } from "../../games/animal-football";
+import { animalKitchen } from "../../games/animal-kitchen";
 import { racing } from "../../games/mini-racing/index";
 import { snake } from "../../games/snake-battle/index";
 import { color } from "../../games/color-rush/index";
@@ -24,6 +25,7 @@ export const games = {
   tank,
   football,
   "animal-football": animalFootball,
+  "animal-kitchen": animalKitchen,
   racing,
   snake,
   color,
