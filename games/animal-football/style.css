@@ -252,3 +252,91 @@
 }
 .football-actions .football-skill{background:#272245;border-color:#b8a0ff;color:#eee4ff;box-shadow:0 0 16px #a478ff33}
 .football-actions .football-skill:disabled{opacity:.56;box-shadow:none}
+.football-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(18px, 4vw, 50px);
+  background: radial-gradient(ellipse at 100% 100%, #2d654d75, transparent 65%), #112737;
+  border-color: #527a6b;
+}
+.football-start .football-preview { border: 1px solid #a5ccac66; }
+.football-start-copy h1 { margin-bottom: 8px; color: #e3f6db; }
+.football-start-copy > p { color: #d6e7dd; line-height: 1.5; }
+.football-start .football-start-status { margin-top: 12px; font-size: .85rem; color: #b7d0c8; }
+.football-match-setup {
+  background: linear-gradient(148deg, #263c4d, #111f2e 65%);
+  border-color: #497085;
+}
+.football-setup-step {
+  color: #b7e4c7;
+  font-size: .8rem;
+  font-weight: 800;
+}
+.football-match-setup .football-team-grid article {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--team-color), #18293a 82%), #1b2b3a 85%);
+  border-color: color-mix(in srgb, var(--team-color) 68%, #263b4e);
+}
+.football-match-setup .football-team-grid article > div > span {
+  min-width: 96px;
+  padding: .35rem;
+  background: #0b182563;
+  border-radius: .6rem;
+}
+.football-match-setup .football-mode-venue {
+  display: grid;
+  grid-template-columns: minmax(108px, 240px) 1fr;
+  align-items: center;
+  gap: 15px;
+  max-width: none;
+  padding: 10px;
+  border-radius: 12px;
+  background: #29465366;
+}
+.football-mode-venue p { margin-top: 3px; color: #c3d9d0; font-size: .9rem; }
+.football-match-setup .football-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.football-match-setup .football-mode-grid button {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  text-align: left;
+  color: #e9fbf3;
+  border-color: #54707f;
+  background: #213a4b;
+}
+.football-match-setup .football-mode-grid button[aria-pressed="true"] {
+  color: #f0ffef;
+  background: #2f614e;
+  border-color: #90dfab;
+}
+.football-mode-grid small { font-size: .77rem; font-weight: 580; }
+.football-match-setup .football-controls p { align-self: center; color: #ffdcaa; }
+.football-tv .football-venue-caption {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  padding: .45rem .72rem;
+  width: fit-content;
+  border: 1px solid #adc9b44d;
+  border-radius: 10px;
+  background: #152735df;
+  box-shadow: 0 4px 9px #10182755;
+}
+.football-venue-caption small { color: #cce0c8; font-size: clamp(8px, .88vw, 14px); }
+.football-tv .football-match-state {
+  justify-self: end;
+  padding: .4rem .75rem;
+  border: 1px solid #adc9b44d;
+  border-radius: 8px;
+  font-size: clamp(10px, 1vw, 16px);
+  background: #112a37e6;
+  color: #d2edda;
+}
+.football-match-state[data-urgent="true"] { color: #ffdda0; }
+@media (max-width: 700px) {
+  .football-start { grid-template-columns: 1fr; }
+  .football-match-setup .football-mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

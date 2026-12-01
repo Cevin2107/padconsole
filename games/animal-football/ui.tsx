@@ -48,6 +48,12 @@ export function StadiumPreview({ id }: { id: string }) {
     />
   );
 }
+const modeDetails = {
+  classic: "Đá 3 phút. Hòa thì đá thêm.",
+  five: "Đội ghi đủ 5 bàn trước sẽ thắng.",
+  golden: "Một bàn quyết định cả trận.",
+  chaos: "Luật sân thay đổi ngay trong trận.",
+};
 export function FootballSetupScreen({
   room,
   command,
@@ -62,7 +68,14 @@ export function FootballSetupScreen({
   const balanced = Math.abs(teams[0].length - teams[1].length) <= 1;
   const ready = room.seats.every((p) => p.online && p.ready);
   return (
-    <section className="football-setup">
+    <section className="football-setup football-match-setup">
+      <p className="football-setup-step">
+        {room.phase === "FOOTBALL_TEAMS"
+          ? "1 / 3 · Đội hình"
+          : room.phase === "FOOTBALL_MODE"
+            ? "3 / 3 · Luật thi đấu"
+            : "Chuẩn bị giao bóng"}
+      </p>
       <h1>
         {room.phase === "FOOTBALL_TEAMS"
           ? "Chia đội"
@@ -74,16 +87,21 @@ export function FootballSetupScreen({
         <>
           <div className="football-mode-venue">
             <StadiumPreview id={setup.stadium!} />
-            <strong>{stadium(setup.stadium).title}</strong>
+            <div>
+              <strong>{stadium(setup.stadium).title}</strong>
+              <p>{stadium(setup.stadium).hint}</p>
+            </div>
           </div>
           <div className="football-mode-grid">
             {Object.entries(modes).map(([id, label]) => (
               <button
                 aria-pressed={id === setup.mode}
+                aria-label={label}
                 onClick={() => command("footballMode", id)}
                 key={id}
               >
-                {label}
+                <b>{label}</b>
+                <small>{modeDetails[id as keyof typeof modeDetails]}</small>
               </button>
             ))}
           </div>
@@ -143,6 +161,16 @@ export function FootballSetupScreen({
                 Bình chọn sân
               </button>
               {!balanced && <p>Hai đội chỉ được chênh tối đa một người.</p>}
+              {balanced && !ready && (
+                <p>
+                  Chờ{" "}
+                  {room.seats
+                    .filter((p) => !p.ready || !p.online)
+                    .map((p) => p.name)
+                    .join(", ")}{" "}
+                  xác nhận sẵn sàng.
+                </p>
+              )}
             </div>
           )}
         </>
@@ -201,7 +229,12 @@ export function FootballParty({
   return (
     <div className="football-tv">
       <header>
-        <span>{stadium(f?.setup.stadium ?? room.football?.stadium).title}</span>
+        <span className="football-venue-caption">
+          {stadium(f?.setup.stadium ?? room.football?.stadium).title}
+          <small>
+            {world?.players.length ?? room.seats.length} cầu thủ trên sân
+          </small>
+        </span>
         <div className="football-score" data-urgent={left <= 30}>
           <b style={{ background: teamColors[0] }}>{f?.score[0] ?? 0}</b>
           <div>
@@ -214,6 +247,17 @@ export function FootballParty({
           </div>
           <b style={{ background: teamColors[1] }}>{f?.score[1] ?? 0}</b>
         </div>
+        <span
+          className="football-match-state"
+          data-urgent={!!f?.chaos || !!f?.overtime}
+        >
+          {f?.chaos ??
+            (f?.overtime
+              ? "Hiệp phụ"
+              : room.phase === "COUNTDOWN"
+                ? "Sắp giao bóng"
+                : "Đang thi đấu")}
+        </span>
       </header>
       {replay ? (
         <p className="football-callout">

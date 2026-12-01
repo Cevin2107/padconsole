@@ -38,7 +38,9 @@ test("Animal Football plays a 4v4 match through teams, stadium, replay and remat
     await page
       .getByRole("button", { name: "Xem hướng dẫn", exact: true })
       .click();
-    await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Tùy chỉnh trận", exact: true })
+      .click();
     await expect(page.getByRole("heading", { name: "Chia đội" })).toBeVisible();
     await expect(page.locator(".football-team-grid article h2")).toHaveText([
       "Đội xanh · 4",
@@ -70,7 +72,9 @@ test("Animal Football plays a 4v4 match through teams, stadium, replay and remat
     await expect(phone.locator(".football-pad")).toBeVisible({
       timeout: 11000,
     });
-    await expect(page.locator("canvas")).toBeVisible();
+    await expect(
+      page.locator('canvas[data-football-renderer="3d"]'),
+    ).toBeVisible();
     await shot(phone, "controller");
     const session = await phone.context().newCDPSession(phone);
     const coords = await Promise.all([
@@ -190,7 +194,9 @@ test("scoreless regulation opens overtime and a charged goal wins it", async ({
     await page
       .getByRole("button", { name: "Xem hướng dẫn", exact: true })
       .click();
-    await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Tùy chỉnh trận", exact: true })
+      .click();
     await page
       .getByRole("button", { name: "Bình chọn sân", exact: true })
       .click();
@@ -249,5 +255,52 @@ test("scoreless regulation opens overtime and a charged goal wins it", async ({
   } finally {
     if (timer) clearInterval(timer);
     for (const p of players) p.socket.close();
+  }
+});
+
+test("Bắt đầu adds an opponent for a single connected player before ready confirmation", async ({
+  page,
+  browser,
+}, info) => {
+  const phone = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+  });
+  const errors: string[] = [];
+  for (const p of [page, phone])
+    p.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto("/");
+    const code = new URL(
+      await page.locator("code").innerText(),
+    ).searchParams.get("code");
+    await phone.goto("/join?code=" + code);
+    await phone.getByLabel("Tên người chơi").fill("Tiền đạo");
+    await phone.getByRole("button", { name: "Vào phòng", exact: true }).tap();
+    await page.getByRole("button", { name: "Chọn game", exact: true }).click();
+    await page.getByRole("button", { name: /^Animal Football/ }).click();
+    await page
+      .getByRole("button", { name: "Xem hướng dẫn", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Tùy chỉnh trận", exact: true }),
+    ).toBeDisabled();
+    await page.screenshot({ path: info.outputPath("football-start.png") });
+    await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
+    await expect(
+      page.locator('canvas[data-football-renderer="3d"]'),
+    ).toBeVisible();
+    await expect(phone.locator(".football-pad")).toBeVisible();
+    await expect(page.locator(".football-venue-caption")).toContainText(
+      "2 cầu thủ",
+    );
+    await expect(page.locator(".football-match-state")).toHaveText(
+      "Đang thi đấu",
+    );
+    await page.screenshot({ path: info.outputPath("football-stadium-3d.png") });
+    expect(errors).toEqual([]);
+  } finally {
+    await phone.close();
   }
 });

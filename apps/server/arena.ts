@@ -150,6 +150,30 @@ export function createArena(
     });
   }
   const rooms = new Map<string, Room>();
+  function addRoomBot(r: Room) {
+    let id = 0;
+    while (r.members.some((m) => m.id === id)) id++;
+    let name = "Bot " + (id + 1);
+    while (
+      r.members.some((m) => m.name.toLowerCase() === name.toLowerCase())
+    )
+      name += "•";
+    r.members.push({
+      id,
+      name,
+      bot: true,
+      brain: createBrain(randomInt(0x7fffffff)),
+      online: true,
+      ready: true,
+      token: randomUUID(),
+      socket: "",
+      away: 0,
+      input: neutral(),
+      seen: 0,
+      edges: [],
+      held: false,
+    });
+  }
   function announce(r: Room) {
     r.pingChanged = false;
     r.view.seats = r.members.map(({ id, name, ready, online, bot, avatar, ping }) => ({
@@ -768,6 +792,7 @@ export function createArena(
           "footballMode",
           "footballReplay",
           "footballPlay",
+          "footballQuickStart",
           "finishMapVote",
           "giftChange",
           "symbolSettings",
@@ -802,28 +827,7 @@ export function createArena(
           const maxSeats = v.phase === "TUTORIAL" ? configuredCapacity(v) : roomCapacity;
           if (r.members.length >= maxSeats)
             return problem(s, `Phòng đã đủ ${maxSeats} người.`);
-          let id = 0;
-          while (r.members.some((m) => m.id === id)) id++;
-          let name = "Bot " + (id + 1);
-          while (
-            r.members.some((m) => m.name.toLowerCase() === name.toLowerCase())
-          )
-            name += "•";
-          r.members.push({
-            id,
-            name,
-            bot: true,
-            brain: createBrain(randomInt(0x7fffffff)),
-            online: true,
-            ready: true,
-            token: randomUUID(),
-            socket: "",
-            away: 0,
-            input: neutral(),
-            seen: 0,
-            edges: [],
-            held: false,
-          });
+          addRoomBot(r);
           break;
         }
         case "removeBot":
@@ -871,6 +875,17 @@ export function createArena(
           Object.assign(v, { cardSettings: settings.data, rounds: settings.data.rounds, phase: "TUTORIAL", round: 1, match: {} });
           break;
         }
+        case "footballQuickStart":
+          if (v.phase !== "TUTORIAL" || v.game !== "animal-football" || v.cardSettings) return;
+          if (!r.members.length || r.members.some(member => !member.online))
+            return problem(s, "Cần ít nhất một cầu thủ đang kết nối và chờ những người mất kết nối quay lại.");
+          if (r.members.length === 1) {
+            addRoomBot(r);
+            announce(r);
+          }
+          v.football = { teams: balancedTeams(r.members.map(member => member.id)), stadium: stadiums[0].id, mode: "classic", replay: true };
+          fresh(r);
+          break;
         case "start":
           if (v.phase !== "TUTORIAL") return;
           if (

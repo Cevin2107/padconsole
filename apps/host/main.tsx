@@ -18,6 +18,7 @@ import { BombTagScene } from "../../games/bomb-tag/scene";
 import { BombHud, BombResults } from "../../games/bomb-tag/ui";
 import { KartScene } from "../../games/animal-kart/scene";
 import { FootballScene } from "../../games/animal-football/scene";
+import { createFootball3D } from "../../games/animal-football/three-scene";
 import { FootballParty, FootballResults, FootballSetupScreen, StadiumPreview } from "../../games/animal-football/ui";
 import { KartParty, KartResults, TrackPreview } from "../../games/animal-kart/ui";
 import { tracks } from "../../games/animal-kart/tracks";
@@ -90,10 +91,11 @@ function Board({ r }: { r: RoomView }) {
     const forklift3d = forklift && parent.current ? createForklift3D(parent.current) : undefined;
     const gift3d = gift && parent.current ? createGift3D(parent.current) : undefined;
     const capture3d = capture && parent.current ? createCapture3D(parent.current) : undefined;
+    const football3d = football && parent.current ? createFootball3D(parent.current) : undefined;
     const scene = color
       ? new TempleScene(() => socket.emit("syncTiles"))
       : gift ? new GiftScene() : tag ? new BombTagScene() : kart ? new KartScene() : football ? new FootballScene() : new ArenaScene(r.game);
-    const game = forklift3d || gift3d || capture3d ? undefined : new Phaser.Game({
+    const game = forklift3d || gift3d || capture3d || football3d ? undefined : new Phaser.Game({
       type: sumo ? Phaser.CANVAS : Phaser.AUTO,
       width: 1920,
       height: 1080,
@@ -107,6 +109,7 @@ function Board({ r }: { r: RoomView }) {
       if (forklift3d) forklift3d.snapshot(w);
       else if (capture3d) capture3d.snapshot(w);
       else if (gift3d) gift3d.snapshot(w);
+      else if (football3d) football3d.snapshot(w);
       else scene.snapshot(w);
       if (forklift || capture || gift || tag || kart || football) setTv(w);
       if (color)
@@ -141,6 +144,7 @@ function Board({ r }: { r: RoomView }) {
       forklift3d?.destroy();
       gift3d?.destroy();
       capture3d?.destroy();
+      football3d?.destroy();
     };
   }, [r.round, r.leg, r.game]);
   const delivery = tv?.forklift?.event?.t;
@@ -699,7 +703,24 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
           </button>
         </section>
       )}
-      {r.phase === "TUTORIAL" && !r.cardSettings && (
+      {r.phase === "TUTORIAL" && !r.cardSettings && r.game === "animal-football" && (
+        <section className="football-setup football-start">
+          <div className="football-start-copy">
+            <h1>Animal Football</h1>
+            <p>Đá bóng đồng đội. Chuyền, giữ để sút và dùng kỹ năng nhặt trên sân.</p>
+            <div className="football-controls">
+              <button className="primary" disabled={!r.seats.length || r.seats.some(player => !player.online)} onClick={() => cmd("footballQuickStart")}>Bắt đầu</button>
+              <button className="secondary" disabled={r.seats.length < 2 || r.seats.some(player => !player.online || !player.ready)} onClick={() => cmd("start")}>Tùy chỉnh trận</button>
+            </div>
+            <p className="football-start-status">{!r.seats.length ? "Kết nối một tay cầm để bắt đầu."
+              : r.seats.some(player => !player.online) ? "Đang chờ cầu thủ kết nối lại."
+              : r.seats.length === 1 ? "Game sẽ tự thêm một bot làm đối thủ."
+              : "Bắt đầu ngay với hai đội cân bằng trên Sunny Stadium. Để tùy chỉnh, tất cả cầu thủ cần xác nhận sẵn sàng."}</p>
+          </div>
+          <StadiumPreview id="sunny-stadium" />
+        </section>
+      )}
+      {r.phase === "TUTORIAL" && !r.cardSettings && r.game !== "animal-football" && (
         <section className="brief">
           <img src={"/art/" + game.icon + ".svg"} alt="" />
           <h1>{game.title}</h1>
