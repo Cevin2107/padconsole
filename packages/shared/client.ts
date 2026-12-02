@@ -5,7 +5,6 @@ import { createInputBuffer } from "./input-buffer";
 import type { PrivateCards } from "../cards/protocol";
 export const socket = io({ autoConnect: false, timeout: 7000, reconnection: true, reconnectionDelay: 350, reconnectionDelayMax: 2000, transports: ["websocket"] });
 let inputSequence = 0;
-let inputPing = 0;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
 const controls = createInputBuffer(
@@ -34,12 +33,11 @@ export function clearControllerBuffer() {
 
 socket.on("disconnect", () => {
   clearControllerBuffer();
-  inputPing = 0;
 });
 socket.on("roomLeft", clearControllerBuffer);
 
 export function sendControllerInput(input: Input, force = false) {
-  if (socket.connected) retryControls(controls.push(input, force, performance.now(), inputPing));
+  if (socket.connected) retryControls(controls.push(input, force, performance.now()));
 }
 
 export function useRoom(role: "host" | "player") {
@@ -118,7 +116,6 @@ export function useRoom(role: "host" | "player") {
           const ping = Math.round(performance.now() - t);
           setMs(ping);
           if (role === "player") {
-            inputPing = ping;
             socket.volatile.emit("reportPing", ping);
           }
         });

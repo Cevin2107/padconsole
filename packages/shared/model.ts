@@ -65,6 +65,7 @@ export type GameId =
   | "zombie"
   | "dodge";
 export const supportsBots = (game: GameId) =>
+  game === "animal-park" ||
   game === "symbol-survival" || game === "crown-capture" || game === "gift-thief" ||
   game === "forklift-frenzy" || game === "animal-kitchen" || game === "zombie" ||
   game === "color" || game === "sumo" || game === "bomb-tag" || game === "animal-kart" || game === "animal-football";

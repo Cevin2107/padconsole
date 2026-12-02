@@ -30,7 +30,7 @@ export function createInputBuffer(send: (input: Input) => void, ready: () => boo
   }
 
   return {
-    push(input: Input, force: boolean, now: number, ping: number) {
+    push(input: Input, force: boolean, now: number) {
       const state = {
         ...input,
         x: Math.round(input.x * 256) / 256,
@@ -38,7 +38,9 @@ export function createInputBuffer(send: (input: Input) => void, ready: () => boo
       };
       const moving = !!(state.x || state.y);
       const changed = buttons.some(key => !!state[key] !== !!observed?.[key]);
-      const stopped = !moving && !!(observed?.x || observed?.y);
+      const wasMoving = !!(observed?.x || observed?.y);
+      const stopped = !moving && wasMoving;
+      const started = moving && !wasMoving;
       const urgent = force || changed || stopped;
       const active = moving || buttons.some(key => state[key]);
       observed = state;
@@ -47,7 +49,7 @@ export function createInputBuffer(send: (input: Input) => void, ready: () => boo
         edges.push(latest);
         // Keep a quick press/release pair and the newest transition under congestion.
         if (edges.length > 3) edges.shift();
-      } else if (now - sentAt >= (active ? (ping >= 300 ? 75 : ping >= 180 ? 55 : 40) : 200)) {
+      } else if (started || now - sentAt >= (active ? 40 : 200)) {
         latest = { input: state, at: now };
       }
       flush(now);

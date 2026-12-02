@@ -13,6 +13,8 @@
 .park-picker button .park-preview{aspect-ratio:16/7;height:auto;max-height:105px}
 .park-picker button span{display:grid;gap:.12rem;padding:.1rem .25rem .25rem}
 .park-picker button small{font-size:.7rem;opacity:.84}
+.phone .park-picker{max-width:640px}
+@media(max-width:540px){.phone .park-picker .park-levels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .park-hud{position:absolute;inset:0;pointer-events:none;color:#344054;font-size:clamp(12px,1.5vw,23px)}
 .park-hud header,.park-objectives,.park-hint{position:absolute;top:7%;background:#fff5e6;border:2px solid #fff;box-shadow:0 5px #496b634a;border-radius:22px;padding:.6em .9em}
 .park-hud header{left:3%;display:grid;gap:.12em}

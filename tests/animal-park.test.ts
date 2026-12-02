@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { newWorld, tick } from "../packages/shared/physics";
 import { maps, neutral } from "../packages/shared/model";
 import { animalPark, setupPark, slabs } from "../games/animal-park";
+import { parkBot } from "../games/animal-park/bot";
 
 const field = (count: number, index = 0) => {
   const w = newWorld(Array.from({ length: count }, (_, id) => ({ id, name: "P" + id, ready: true, online: true })),
@@ -9,6 +10,20 @@ const field = (count: number, index = 0) => {
   setupPark(w, index);
   return w;
 };
+
+it("a bot collects the first key and finishes the meadow stage with a player", () => {
+  const w = field(2), s = w.park!, [player, bot] = w.players;
+  bot.bot = true;
+  for (let i = 0; i < 1000 && !s.transition; i++) {
+    const jump = player.x > 575 && player.x < 782;
+    tick(w, animalPark, new Map([
+      [player.id, { ...neutral(), x: player.x < 1430 ? 1 : 0, action: jump, shoot: jump }],
+      [bot.id, parkBot(w, bot)],
+    ]));
+  }
+  expect(s.keys[0].owner).toBe(bot.id);
+  expect(s.transition?.kind).toBe("clear");
+});
 
 it.each([2, 8])("clears the first meadow stage with %i players using physics inputs", count => {
   const w = field(count), initial = w.park!;

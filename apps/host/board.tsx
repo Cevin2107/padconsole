@@ -103,12 +103,20 @@ export default function Board({ r }: { r: RoomView }) {
     let active = true;
     let renderer: Renderer | undefined;
     let latest: World | undefined;
+    let lastHudAt = -Infinity;
     setRendererStatus("loading");
 
     function update(w: World) {
+      const changedRound = latest?.roundKey !== w.roundKey || !latest;
       latest = w;
       renderer?.snapshot(w);
-      if (park || forklift || capture || gift || tag || kart || football) setTv(w);
+      if (park || forklift || capture || gift || tag || kart || football) {
+        const now = performance.now();
+        if (changedRound || w.done || now - lastHudAt >= 60) {
+          lastHudAt = now;
+          setTv(w);
+        }
+      }
       if (color)
         setTv((old) =>
           old?.territory?.revision === w.territory?.revision &&

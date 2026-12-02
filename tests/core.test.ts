@@ -1,4 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+import { createArena } from "../apps/server/arena";
+import type { World } from "../packages/shared/model";
 import { games } from "../packages/shared/registry";
 import { maps, award, dist, neutral } from "../packages/shared/model";
 import { newWorld, tick } from "../packages/shared/physics";
@@ -12,8 +14,8 @@ describe("controller input on a slow link", () => {
     let writable = false;
     const sent: number[] = [];
     const buffer = createInputBuffer(input => sent.push(input.x), () => writable);
-    buffer.push({ ...neutral(), x: .25 }, false, 0, 320);
-    buffer.push({ ...neutral(), x: .75 }, false, 50, 320);
+    buffer.push({ ...neutral(), x: .25 }, false, 0);
+    buffer.push({ ...neutral(), x: .75 }, false, 50);
     expect(sent).toEqual([]);
     writable = true;
     expect(buffer.flush(90)).toBe(false);
@@ -24,8 +26,8 @@ describe("controller input on a slow link", () => {
     let writable = false;
     const sent: boolean[] = [];
     const buffer = createInputBuffer(input => sent.push(!!input.brake), () => writable);
-    buffer.push({ ...neutral(), brake: true }, true, 0, 240);
-    buffer.push(neutral(), true, 35, 240);
+    buffer.push({ ...neutral(), brake: true }, true, 0);
+    buffer.push(neutral(), true, 35);
     writable = true;
     expect(buffer.flush(70)).toBe(true);
     expect(buffer.flush(95)).toBe(false);
@@ -36,25 +38,68 @@ describe("controller input on a slow link", () => {
     let writable = false;
     const sent: boolean[] = [];
     const buffer = createInputBuffer(input => sent.push(input.action), () => writable);
-    buffer.push({ ...neutral(), action: true }, true, 0, 300);
+    buffer.push({ ...neutral(), action: true }, true, 0);
     writable = true;
     expect(buffer.flush(200)).toBe(false);
     writable = false;
-    buffer.push({ ...neutral(), action: true }, true, 210, 300);
+    buffer.push({ ...neutral(), action: true }, true, 210);
     buffer.clear();
     writable = true;
     expect(buffer.flush(230)).toBe(false);
     expect(sent).toEqual([]);
   });
 
-  it("paces active input more slowly when the measured ping is high", () => {
+  it("sends the first motion immediately after a recent idle sample", () => {
     const sent: number[] = [];
     const buffer = createInputBuffer(input => sent.push(input.x), () => true);
-    buffer.push({ ...neutral(), x: .25 }, false, 0, 350);
-    buffer.push({ ...neutral(), x: .5 }, false, 55, 350);
-    buffer.push({ ...neutral(), x: .75 }, false, 75, 350);
-    expect(sent).toEqual([.25, .75]);
+    buffer.push(neutral(), false, 0);
+    buffer.push({ ...neutral(), x: .25 }, false, 10);
+    buffer.push({ ...neutral(), x: .5 }, false, 35);
+    buffer.push({ ...neutral(), x: .75 }, false, 50);
+    expect(sent).toEqual([0, .25, .75]);
   });
+});
+
+it("catches up simulation ticks without sending a burst of old world frames", () => {
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  try {
+    const frames: number[] = [];
+    const handlers = new Map<string, (...args: unknown[]) => void>();
+    const emit = (event: string, payload: unknown) => {
+      if (event === "world") frames.push((payload as World).t);
+    };
+    const arena = createArena({
+      to: () => ({ emit, volatile: { emit } }),
+      on: (_, connect) => connect({
+        id: "host",
+        on: (event, handler) => handlers.set(event, handler),
+        emit,
+        join: () => {},
+        leave: () => {},
+      }),
+    }, code => "/join?code=" + code);
+    const command = handlers.get("command")!;
+    handlers.get("hello")!({ role: "host" });
+    command("select");
+    command("addBot");
+    command("addBot");
+    command("configure", { queue: ["bomb-tag"], rounds: 1 });
+    command("start");
+    for (let i = 0; i < 200; i++) {
+      now += 1000 / 60;
+      arena.advance();
+    }
+    const previous = frames.at(-1)!;
+    expect(previous).toBeGreaterThan(0);
+    frames.length = 0;
+    now += 150;
+    arena.advance();
+    expect(frames).toHaveLength(1);
+    expect(frames[0] - previous).toBeGreaterThanOrEqual(.13);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 const seats = (n: number) =>

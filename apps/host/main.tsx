@@ -40,7 +40,6 @@ import "./controls.css";
 const loadBoard = () => import("./board");
 const Board = lazy(loadBoard);
 const MapVote = lazy(() => import("../../packages/shared/map-vote").then(m => ({ default: m.MapVote })));
-const ParkPreview = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkPreview })));
 const ParkSelection = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkSelection })));
 const ParkResults = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkResults })));
 const CapturePreview = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CapturePreview })));
@@ -177,7 +176,7 @@ function Selection({ r }: { r: RoomView }) {
             >
               <span className={"game-art " + (id === "bomb-tag" ? "tag-cover" : "")} aria-hidden="true">
                 <Suspense fallback={null}>
-                {id === "animal-park" ? <ParkPreview /> : id === "symbol-survival" ? <SymbolPreview /> : id === "forklift-frenzy" ? <ForkliftPreview /> : id === "crown-capture" ? <CapturePreview /> : id === "gift-thief" ? <GiftPreview /> : id === "animal-kitchen" ? <KitchenPreview /> : id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
+                {id === "animal-park" ? <img className="game-cover" src="/art/animal-park.svg" alt="" /> : id === "symbol-survival" ? <SymbolPreview /> : id === "forklift-frenzy" ? <ForkliftPreview /> : id === "crown-capture" ? <CapturePreview /> : id === "gift-thief" ? <GiftPreview /> : id === "animal-kitchen" ? <KitchenPreview /> : id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
                   className="game-cover"
                   src={"/covers/" + id + ".webp"}
                   alt=""
@@ -650,12 +649,12 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
           {r.game === "animal-kitchen" && <KitchenModePicker room={r} command={cmd} />}
           <p className="ready-hint">
             {r.seats.filter((p) => p.ready && p.online).length}/{r.seats.length}{" "}
-            người sẵn sàng{r.seats.length < 2 && " · Cần ít nhất 2 người"}
+            người sẵn sàng{r.seats.length < 2 && (r.game === "animal-park" && r.seats.length === 1 ? " · Tự thêm một bot khi bắt đầu" : " · Cần ít nhất 2 người")}
           </p>
           <button
             className="primary"
             disabled={
-              r.seats.length < 2 || r.seats.some((p) => !p.ready || !p.online)
+              r.seats.length < (r.game === "animal-park" ? 1 : 2) || r.seats.some((p) => !p.ready || !p.online)
             }
             onClick={() => cmd("start")}
           >

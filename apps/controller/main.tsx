@@ -38,6 +38,7 @@ import "./controls.css";
 import { cardCatalog } from "../../packages/cards/catalog";
 const MapVote = lazy(() => import("../../packages/shared/map-vote").then(m => ({ default: m.MapVote })));
 const ParkPad = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkPad })));
+const ParkSelection = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkSelection })));
 const CapturePad = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CapturePad })));
 const SymbolPad = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolPad })));
 const GiftPad = lazy(() => import("../../games/gift-thief/ui").then(m => ({ default: m.GiftPad })));
@@ -401,6 +402,7 @@ function App() {
                 : "Ghế " + (id + 1) + " · Phòng " + r.code}
             </p>
             {r.phase === "TUTORIAL" && !r.cardSettings && tutorial && <><ul className="game-control-guide">{tutorial.controls.map(control => <li key={control}>{control}</li>)}</ul>{tutorial.setup && <p>{tutorial.setup}</p>}</>}
+            {r.phase === "TUTORIAL" && !r.cardSettings && r.game === "animal-park" && <ParkSelection room={r} player={id} />}
             {ready && online && (
               <button
                 className={(me.ready ? "secondary" : "primary") + " wide"}

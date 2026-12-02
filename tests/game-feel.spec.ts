@@ -269,7 +269,7 @@ test("Football renders field pickups and the held skill on the controller", asyn
   }
 });
 
-for (const id of playableGameIds) {
+for (const id of playableGameIds.filter(id => id !== "animal-park")) {
   test(
     id + " uses the left half for movement and the right half for actions",
     async ({ page }, info) => {

@@ -110,6 +110,7 @@ export function createArena(
     countdown: number;
     idle: number;
     tileSent?: number;
+    tileKeyframe?: number;
     roundKey?: number;
     endAt?: number;
     shortSince?: number;
@@ -149,12 +150,9 @@ export function createArena(
       channel.emit("world", world);
       return;
     }
-    tileUpdate(
-      r,
-      Math.floor(world.t / colorRules.keyframeSeconds) !==
-        Math.floor((world.t - 1 / 30) / colorRules.keyframeSeconds) &&
-        world.t > 0,
-    );
+    const keyframe = Math.floor(world.t / colorRules.keyframeSeconds);
+    tileUpdate(r, keyframe !== r.tileKeyframe && keyframe > 0);
+    r.tileKeyframe = keyframe;
     channel.emit("world", {
       ...world,
       territory: { ...world.territory, tiles: [] },
@@ -696,6 +694,18 @@ export function createArena(
       member.ready = false;
       announce(room);
     });
+    s.on("parkPick", (raw) => {
+      if (!room || !member?.online || member.socket !== s.id || room.view.game !== "animal-park" ||
+        room.view.phase !== "TUTORIAL" || room.members.find(m => m.online && !m.bot)?.id !== member.id) return;
+      const selection = z.object({ world: z.string(), stage: z.number().int().optional() }).safeParse(raw);
+      if (!selection.success) return;
+      const chapter = parkWorlds.find(world => world.id === selection.data.world);
+      const stage = selection.data.stage ?? 0;
+      if (!chapter || stage < 0 || stage >= chapter.levels.length) return;
+      room.view.parkWorld = chapter.id;
+      room.view.parkStart = stage;
+      announce(room);
+    });
     s.on("mapVote", (raw) => {
       if (!room || !member || member.socket !== s.id || !member.online || room.view.phase !== "MAP_VOTE") return;
       const ballot = room.view.mapVote;
@@ -826,24 +836,10 @@ export function createArena(
           "finishMapVote",
           "giftChange",
           "symbolSettings",
-          "parkSelect",
-          "parkWorld",
         ])
         .safeParse(raw);
       if (!cmd.success) return;
       switch (cmd.data) {
-        case "parkWorld": {
-          const chapter = parkWorlds.find(world => world.id === payload);
-          if (!chapter || v.game !== "animal-park" || v.phase !== "TUTORIAL") return;
-          v.parkWorld = chapter.id;
-          v.parkStart = 0;
-          break;
-        }
-        case "parkSelect":
-          if (v.game !== "animal-park" || v.phase !== "TUTORIAL" || typeof payload !== "number" ||
-            !Number.isInteger(payload) || payload < 0 || payload >= parkWorld(v.parkWorld).levels.length) return;
-          v.parkStart = payload;
-          break;
         case "symbolSettings": {
           if (v.game !== "symbol-survival" || v.phase !== "TUTORIAL") return;
           const settings = z.object({ map: z.string(), difficulty: z.string(), controllerSymbol: z.boolean() }).safeParse(payload);
@@ -932,14 +928,19 @@ export function createArena(
           break;
         case "start":
           if (v.phase !== "TUTORIAL") return;
+          if (v.game === "animal-park" && !v.cardSettings && r.members.length === 1 &&
+            r.members[0].online && r.members[0].ready && !r.members[0].bot) {
+            addRoomBot(r);
+            announce(r);
+          }
           if (
             r.members.length < 2 ||
             !r.members.every((m) => m.online && m.ready)
           )
             return problem(s, "Cần ít nhất 2 người online và tất cả đã sẵn sàng.");
           if (v.cardSettings) startCards(r);
-          else if (v.game === "animal-park" && (r.members.length > 8 || r.members.some(m => m.bot)))
-            return problem(s, "Animal Park cần 2–8 người chơi. Hãy bỏ bot khỏi phòng.");
+          else if (v.game === "animal-park" && (r.members.length > 8 || !r.members.some(m => !m.bot)))
+            return problem(s, "Animal Park cần 2–8 ghế và ít nhất một người chơi.");
           else if (v.game === "animal-football") {
             const randomized = r.members.map(m=>m.id).sort((a,b)=>a-b);
             for(let i=randomized.length-1;i>0;i--){const j=randomInt(i+1);[randomized[i],randomized[j]]=[randomized[j],randomized[i]];}
@@ -1140,9 +1141,14 @@ export function createArena(
     const now = performance.now();
     acc += Math.min((now - last) / 1000, 0.2);
     last = now;
+    const previousStep = step;
     while (acc >= 1 / 60) {
       acc -= 1 / 60;
       step++;
+      const finalStep = acc < 1 / 60;
+      // Catch up physics without transmitting several old frames in one burst.
+      const due = (period: number) => finalStep &&
+        Math.floor(step / period) !== Math.floor(previousStep / period);
       for (const [code, r] of rooms) {
         const v = r.view;
         if (step % 60 === 0) {
@@ -1227,7 +1233,7 @@ export function createArena(
         }
         if (v.phase === "GIFT_INTRO") {
           if (Date.now() >= (r.lineupAt ?? 0)) { v.phase = "COUNTDOWN"; announce(r); }
-          if (r.world && step % 2 === 0) snapshot(r);
+          if (r.world && due(2)) snapshot(r);
           continue;
         }
         if(v.phase==="FOOTBALL_LINEUP"){
@@ -1256,11 +1262,11 @@ export function createArena(
           continue;
         }
         if (v.paused) {
-          if (r.world && step % 30 === 0) snapshot(r);
+          if (r.world && due(30)) snapshot(r);
           continue;
         }
         if (v.phase === "COUNTDOWN") {
-          if (r.world && step % 2 === 0) snapshot(r);
+          if (r.world && due(2)) snapshot(r);
           r.countdown -= 1 / 60;
           const n = Math.max(0, Math.ceil(r.countdown));
           if (v.count !== n) {
@@ -1310,8 +1316,8 @@ export function createArena(
             m.input.cancelShot = false;
           }
           const zombie = world.zombie;
-          if (step % (zombie ? 3 : 2) === 0 || world.done) snapshot(r);
-          if (step % (zombie ? 4 : 2) === 0 || world.done) {
+          if (due(zombie ? 3 : 2) || world.done) snapshot(r);
+          if (due(zombie ? 4 : 2) || world.done) {
             const current = r.world.territory ? ranks(r.world) : undefined;
             for (const p of r.world.players) {
               const m = r.members.find((m) => m.id === p.id);

@@ -1,3 +1,4 @@
+import { parkBot } from "../../games/animal-park/bot";
 import type { Body, GameId, Input, World } from "../../packages/shared/model";
 import { neutral, supportsBots } from "../../packages/shared/model";
 import { captureBot } from "../../games/crown-capture";
@@ -116,6 +117,7 @@ function paintTiles(w: World, p: Body, brain: Brain) {
 }
 
 export function botInput(game: GameId, w: World, p: Body, brain: Brain): Input {
+  if (w.park) return parkBot(w, p);
   if (w.capture) return captureBot(w, p);
   if (w.symbol) return symbolBot(w, p);
   if (w.gift) return giftBot(w, p, p.id % 7);

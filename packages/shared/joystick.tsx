@@ -1,7 +1,7 @@
 import { useRef, useState, type PointerEvent } from "react";
 
 export function useJoystick(change: (x: number, y: number, edge: boolean) => void) {
-  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const touch = useRef<{ id: number; x: number; y: number; started: boolean } | null>(null);
   const knob = useRef<HTMLSpanElement>(null);
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
   function reset() {
@@ -21,7 +21,7 @@ export function useJoystick(change: (x: number, y: number, edge: boolean) => voi
       onPointerDown(e: PointerEvent<HTMLDivElement>) {
         if (touch.current || e.button !== 0) return;
         const bounds = e.currentTarget.getBoundingClientRect();
-        touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        touch.current = { id: e.pointerId, x: e.clientX, y: e.clientY, started: false };
         e.currentTarget.setPointerCapture(e.pointerId);
         setOrigin({ x: e.clientX - bounds.left, y: e.clientY - bounds.top });
         change(0, 0, true);
@@ -33,7 +33,9 @@ export function useJoystick(change: (x: number, y: number, edge: boolean) => voi
         const range = Math.max(42, Math.hypot(dx, dy));
         const x = dx / range, y = dy / range;
         if (knob.current) knob.current.style.transform = `translate(${x * 30}px, ${y * 30}px)`;
-        change(x, y, false);
+        const started = !start.started && Math.hypot(x, y) >= .08;
+        if (started) start.started = true;
+        change(x, y, started);
       },
       onPointerUp: release,
       onPointerCancel: release,
