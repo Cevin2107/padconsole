@@ -6,6 +6,7 @@ import { games } from "../../packages/shared/registry";
 import type { GameId, RoomView, World } from "../../packages/shared/model";
 import { rules as colorRules } from "../../games/color-rush/config";
 import { CaptureParty } from "../../games/crown-capture/ui";
+import { ParkParty } from "../../games/animal-park/ui";
 import { ForkliftParty } from "../../games/forklift-frenzy/ui";
 import { GiftParty } from "../../games/gift-thief/ui";
 import { BombHud } from "../../games/bomb-tag/ui";
@@ -24,6 +25,8 @@ type MountRenderer = (parent: HTMLElement) => Renderer | Promise<Renderer>;
 
 export async function loadRenderer(id: GameId): Promise<MountRenderer> {
   switch (id) {
+    case "animal-park":
+      return (await import("../../games/animal-park/scene")).createParkRenderer;
     case "forklift-frenzy":
       return (await import("../../games/forklift-frenzy/scene")).createForklift3D;
     case "crown-capture":
@@ -84,6 +87,7 @@ export default function Board({ r }: { r: RoomView }) {
   const color = r.game === "color";
   const sumo = r.game === "sumo";
   const capture = r.game === "crown-capture";
+  const park = r.game === "animal-park";
   const gift = r.game === "gift-thief";
   const forklift = r.game === "forklift-frenzy";
   const tag = r.game === "bomb-tag";
@@ -104,7 +108,7 @@ export default function Board({ r }: { r: RoomView }) {
     function update(w: World) {
       latest = w;
       renderer?.snapshot(w);
-      if (forklift || capture || gift || tag || kart || football) setTv(w);
+      if (park || forklift || capture || gift || tag || kart || football) setTv(w);
       if (color)
         setTv((old) =>
           old?.territory?.revision === w.territory?.revision &&
@@ -176,7 +180,7 @@ export default function Board({ r }: { r: RoomView }) {
         <p>Không tải được sân chơi.</p>
         <button className="primary" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
       </div>}
-      {forklift ? <ForkliftParty room={r} world={tv} /> : capture ? <CaptureParty room={r} world={tv} /> : gift ? <GiftParty room={r} world={tv} /> : football ? <FootballParty room={r} world={tv} /> : kart ? <KartParty room={r} world={tv} /> : tag ? <BombHud room={r} world={tv} /> : sumo ? (
+      {park ? <ParkParty world={tv} /> : forklift ? <ForkliftParty room={r} world={tv} /> : capture ? <CaptureParty room={r} world={tv} /> : gift ? <GiftParty room={r} world={tv} /> : football ? <FootballParty room={r} world={tv} /> : kart ? <KartParty room={r} world={tv} /> : tag ? <BombHud room={r} world={tv} /> : sumo ? (
         <SumoHud
           room={r}
           world={tv}

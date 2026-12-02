@@ -40,6 +40,9 @@ import "./controls.css";
 const loadBoard = () => import("./board");
 const Board = lazy(loadBoard);
 const MapVote = lazy(() => import("../../packages/shared/map-vote").then(m => ({ default: m.MapVote })));
+const ParkPreview = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkPreview })));
+const ParkSelection = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkSelection })));
+const ParkResults = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkResults })));
 const CapturePreview = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CapturePreview })));
 const CaptureResults = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CaptureResults })));
 const ZombieParty = lazy(() => import("../../games/zombie-survival/ui").then(m => ({ default: m.ZombieParty })));
@@ -59,6 +62,7 @@ const CardTable = lazy(() => import("../../packages/cards/ui").then(m => ({ defa
 
 const hues: Record<PlayableGameId, string> = {
   "forklift-frenzy": "174",
+  "animal-park": "125",
   "crown-capture": "42",
   sumo: "145",
   color: "293",
@@ -94,7 +98,7 @@ function Selection({ r }: { r: RoomView }) {
   );
   const hasColor = queue.includes("color");
   const maxPlayers = Math.min(...queue.map(id => games[id].max));
-  const singleTag = queue.length === 1 && (queue[0] === "symbol-survival" || queue[0] === "forklift-frenzy" || queue[0] === "crown-capture" || queue[0] === "gift-thief" || queue[0] === "bomb-tag" || queue[0] === "animal-kart" || queue[0] === "animal-football" || queue[0] === "zombie" || queue[0] === "animal-kitchen");
+  const singleTag = queue.length === 1 && (queue[0] === "animal-park" || queue[0] === "symbol-survival" || queue[0] === "forklift-frenzy" || queue[0] === "crown-capture" || queue[0] === "gift-thief" || queue[0] === "bomb-tag" || queue[0] === "animal-kart" || queue[0] === "animal-football" || queue[0] === "zombie" || queue[0] === "animal-kitchen");
   const roundOptions = singleTag ? [1] : hasColor ? colorRules.rounds : [1, 2, 3];
   const selectedRounds = singleTag ? 1 : roundOptions.some((n) => n === rounds) ? rounds : 3;
   const randomize = (size: number) => {
@@ -173,7 +177,7 @@ function Selection({ r }: { r: RoomView }) {
             >
               <span className={"game-art " + (id === "bomb-tag" ? "tag-cover" : "")} aria-hidden="true">
                 <Suspense fallback={null}>
-                {id === "symbol-survival" ? <SymbolPreview /> : id === "forklift-frenzy" ? <ForkliftPreview /> : id === "crown-capture" ? <CapturePreview /> : id === "gift-thief" ? <GiftPreview /> : id === "animal-kitchen" ? <KitchenPreview /> : id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
+                {id === "animal-park" ? <ParkPreview /> : id === "symbol-survival" ? <SymbolPreview /> : id === "forklift-frenzy" ? <ForkliftPreview /> : id === "crown-capture" ? <CapturePreview /> : id === "gift-thief" ? <GiftPreview /> : id === "animal-kitchen" ? <KitchenPreview /> : id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
                   className="game-cover"
                   src={"/covers/" + id + ".webp"}
                   alt=""
@@ -641,6 +645,7 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
             {tutorial.setup && <p>{tutorial.setup}</p>}
             {tutorial.format && <p>{tutorial.format}</p>}
           </> : <p>{game.description}</p>}
+          {r.game === "animal-park" && <ParkSelection room={r} />}
           {r.game === "sumo" && <SumoTutorial />}
           {r.game === "animal-kitchen" && <KitchenModePicker room={r} command={cmd} />}
           <p className="ready-hint">
@@ -668,7 +673,7 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
           <p>
             Chặng {r.leg + 1}/{r.queue.length} · {game.title}
           </p>
-          {r.game === "symbol-survival" && r.symbolResult ? <SymbolResults room={r} /> : r.game === "forklift-frenzy" && r.forkliftResult ? <ForkliftResults room={r} /> : r.game === "crown-capture" && r.captureResult ? <CaptureResults room={r} /> : r.game === "gift-thief" && r.giftResult ? <GiftResults room={r} /> : r.game === "animal-kitchen" && r.kitchenResult ? <KitchenResults room={r} command={cmd} /> : r.game === "animal-football" && r.footballResult ? <FootballResults room={r} command={cmd} /> : r.game === "animal-kart" && r.kartResult ? <KartResults room={r} command={cmd} /> : r.game === "bomb-tag" && r.tagResult ? <BombResults room={r} /> : r.game === "sumo" && r.sumoResult ? (
+          {r.game === "animal-park" && r.parkResult ? <ParkResults room={r} /> : r.game === "symbol-survival" && r.symbolResult ? <SymbolResults room={r} /> : r.game === "forklift-frenzy" && r.forkliftResult ? <ForkliftResults room={r} /> : r.game === "crown-capture" && r.captureResult ? <CaptureResults room={r} /> : r.game === "gift-thief" && r.giftResult ? <GiftResults room={r} /> : r.game === "animal-kitchen" && r.kitchenResult ? <KitchenResults room={r} command={cmd} /> : r.game === "animal-football" && r.footballResult ? <FootballResults room={r} command={cmd} /> : r.game === "animal-kart" && r.kartResult ? <KartResults room={r} command={cmd} /> : r.game === "bomb-tag" && r.tagResult ? <BombResults room={r} /> : r.game === "sumo" && r.sumoResult ? (
             <SumoResults room={r} />
           ) : r.game === "color" && r.territoryResult ? (
             <TerritoryResults room={r} />

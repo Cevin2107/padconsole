@@ -17,8 +17,10 @@ import { animalKitchen } from "../../games/animal-kitchen";
 import { symbolSurvival } from "../../games/symbol-survival";
 import { giftThief } from "../../games/gift-thief";
 import { crownCapture } from "../../games/crown-capture";
+import { animalPark } from "../../games/animal-park";
 import { forkliftFrenzy } from "../../games/forklift-frenzy";
 export const games = {
+  "animal-park": animalPark,
   "symbol-survival": symbolSurvival,
   "forklift-frenzy": forkliftFrenzy,
   "crown-capture": crownCapture,
@@ -42,6 +44,7 @@ export const games = {
 };
 
 export const playableGameIds = [
+  "animal-park",
   "symbol-survival",
   "forklift-frenzy",
   "crown-capture",

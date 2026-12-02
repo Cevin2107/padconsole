@@ -132,7 +132,7 @@ export function MatchAudio({
   return (
     <audio
       ref={player}
-      src={track ? "/audio/music/" + track + ".mp3" : undefined}
+      src={track ? "/audio/music/" + (track === "animal-park" ? "animal-kitchen" : track) + ".mp3" : undefined}
       preload={track ? "metadata" : "none"}
       loop
       data-match-music={track}

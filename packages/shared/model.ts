@@ -1,5 +1,7 @@
 import type { Territory, TerritoryResult } from "../../games/color-rush/types";
 import type { CardSettings, PublicCards } from "../cards/protocol";
+import type { ParkState } from "../../games/animal-park";
+import type { ParkWorldId } from "../../games/animal-park/levels";
 import type { CrownState, captureResults } from "../../games/crown-capture";
 import type { ForkliftState } from "../../games/forklift-frenzy";
 import type { SymbolResult, SymbolState } from "../../games/symbol-survival";
@@ -44,6 +46,7 @@ export type GameId =
   | "sumo"
   | "bomb-tag"
   | "crown-capture"
+  | "animal-park"
   | "forklift-frenzy"
   | "symbol-survival"
   | "gift-thief"
@@ -135,6 +138,7 @@ export interface Entity {
   r: number;
 }
 export interface World {
+  park?: ParkState;
   capture?: CrownState;
   forklift?: ForkliftState;
   symbol?: SymbolState;
@@ -196,6 +200,10 @@ export const isPartyWaiting = (phase: Phase) =>
 export interface RoomView {
   captureMap?: string;
   captureResult?: ReturnType<typeof captureResults>;
+  parkStart?: number;
+  parkWorld?: ParkWorldId;
+  parkBest?: Partial<Record<ParkWorldId, Record<number, number>>>;
+  parkResult?: { complete: boolean; cleared: number; tries: number; seconds: number };
   kitchenPractice?: boolean;
   symbolSettings?: SymbolSettings;
   symbolResult?: SymbolResult;

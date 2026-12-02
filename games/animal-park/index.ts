@@ -1,29 +1,50 @@
 import { neutral, type Body, type Input, type Module, type World } from "../../packages/shared/model";
-import { meadow, parkLevel, type ParkLevel, type Platform } from "./levels";
+import { parkWorld, parkLevel, type ParkLevel, type ParkWorldId, type Platform } from "./levels";
 
 const halfWidth = 19, height = 44;
 const gravity = 1450, jumpSpeed = 515;
 type Runner = { support: number; coyote: number; buffer: number; held: boolean; input: Input; inDoor: boolean; ping: number };
 export type ParkState = {
+  world: ParkWorldId; signals: Record<string, boolean>; padLoads: Record<string, number>; cargo: Record<string, number>;
+  liftClock: Record<number, number>; liftLoads: Record<number, number>;
   index: number; level: ParkLevel; entered: number; tries: number; totalTries: number; cleared: number;
   transition?: { kind: "clear" | "retry"; until: number }; waiting: boolean; runners: Record<number, Runner>;
   keys: { x: number; y: number; owner?: number }[]; door: boolean; gateOpen: boolean; onPlate: number;
   boxX?: number; boxY?: number; event?: { kind: "key" | "clear" | "retry" | "gate" | "jump"; at: number }; best: Record<number, number>;
 };
-export function setupPark(w: World, index = 0, previous?: ParkState, retry = false) {
-  const level = parkLevel(index, w.players.length);
+export function setupPark(w: World, index = 0, previous?: ParkState, retry = false, world: ParkWorldId = previous?.world ?? "meadow") {
+  const level = parkLevel(index, w.players.length, world);
   w.park = {
+    world, signals: {}, padLoads: {}, cargo: Object.fromEntries((level.cargo ?? []).map(c => [c.id, c.x])), liftClock: {}, liftLoads: {},
     index, level, entered: w.t, tries: retry ? previous!.tries + 1 : 1, totalTries: (previous?.totalTries ?? 0) + 1,
     cleared: previous?.cleared ?? 0, waiting: false, runners: {}, keys: level.keys.map(([x, y]) => ({ x, y })),
     door: false, gateOpen: false, onPlate: 0, boxX: level.box?.x, boxY: level.box?.y, best: previous?.best ?? {},
   };
   w.players.forEach((p, i) => {
-    p.x = 104 + 47 * (i % 8); p.y = 705 - Math.floor(i / 8) * height; p.vx = p.vy = 0; p.fx = 1;
+    const split = level.secondSpawn ? Math.ceil(w.players.length / 2) : w.players.length;
+    const start = i < split ? level.spawn : level.secondSpawn;
+    p.x = (start?.x ?? 104) + (start?.spacing ?? 47) * ((i < split ? i : i - split) % 8);
+    p.y = (start?.y ?? 705) - Math.floor(i / 8) * height; p.vx = p.vy = 0; p.fx = 1;
     w.park!.runners[p.id] = { support: -1, coyote: 0, buffer: 0, held: false, input: neutral(), inDoor: false, ping: -10 };
   });
 }
 export function slabs(s: ParkState, time: number): Platform[] {
-  return s.level.platforms.map(p => p.travel ? { ...p, x: p.x + p.travel * (.5 - .5 * Math.cos((time - s.entered) * 1.35)) } : p);
+  return s.level.platforms.map((p, index) => {
+    const moving = p.riders ? s.liftClock[index] ?? 0 : (time - s.entered) * 1.35;
+    const motion = .5 - .5 * Math.cos(moving);
+    const x = p.x + (p.travel ?? 0) * motion, y = p.y - (p.rise ?? 0) * motion;
+    const disabled = !!p.signal && !s.signals[p.signal] &&
+      !s.level.switches?.some(pad => pad.requires === p.signal && pad.latch && s.signals[pad.id]);
+    return { ...p, x, y, disabled };
+  });
+}
+export function parkTraffic(s: ParkState, time: number) {
+  return (s.level.traffic ?? []).map(car => {
+    const safe = !!car.stop && (s.signals[car.stop] ||
+      s.level.switches?.some(pad => pad.requires === car.stop && pad.latch && s.signals[pad.id]));
+    const phase = (time - s.entered) * car.speed;
+    return { ...car, safe, at: car.x + (safe ? -.5 : .5 * Math.sin(phase)) * car.span };
+  });
 }
 const overlaps = (x: number, start: number, width: number) => x + halfWidth > start && x - halfWidth < start + width;
 function event(s: ParkState, w: World, kind: NonNullable<ParkState["event"]>["kind"]) { s.event = { kind, at: w.t }; }
@@ -36,30 +57,67 @@ function pushBox(w: World, s: ParkState, dt: number) {
   }, 0);
   if (Math.abs(force) >= s.level.box.need) s.boxX = Math.max(350, Math.min(925, s.boxX + Math.sign(force) * 125 * dt));
 }
+function pushCargo(w: World, s: ParkState, dt: number) {
+  for (const crate of s.level.cargo ?? []) {
+    const x = s.cargo[crate.id];
+    const force = w.players.reduce((sum, p) => {
+      const side = Math.sign(x - p.x);
+      return Math.abs(p.y - crate.y) < 30 && Math.abs(p.x - x) < 67 &&
+        Math.sign(s.runners[p.id].input.x) === side ? sum + side : sum;
+    }, 0);
+    if (Math.abs(force) >= crate.need) s.cargo[crate.id] = Math.max(crate.min, Math.min(crate.max, x + Math.sign(force) * 138 * dt));
+  }
+}
+function updateSwitches(w: World, s: ParkState) {
+  const was = s.signals;
+  s.signals = {};
+  for (const pad of s.level.switches ?? []) {
+    const load = pad.cargo ? Number(s.cargo[pad.cargo] >= pad.x && s.cargo[pad.cargo] <= pad.x + pad.width)
+      : w.players.filter(p => Math.abs(p.y - pad.y) < 10 && p.x >= pad.x && p.x <= pad.x + pad.width).length;
+    s.padLoads[pad.id] = load;
+    s.signals[pad.id] = !!(pad.latch && was[pad.id]) || (load >= pad.need && (!pad.requires || s.signals[pad.requires]));
+    if (s.signals[pad.id] && !was[pad.id]) event(s, w, "gate");
+  }
+}
 export function updatePark(w: World, dt: number) {
   const s = w.park!;
   s.waiting = w.players.some(p => !p.online);
-  if (s.waiting) { s.entered += dt; if (s.transition) s.transition.until += dt; return; }
+  if (s.waiting) { s.entered += dt; w.limit += dt; if (s.transition) s.transition.until += dt; return; }
   if (s.transition) {
     if (w.t < s.transition.until) return;
     if (s.transition.kind === "retry") setupPark(w, s.index, s, true);
-    else if (s.index + 1 < meadow.length) setupPark(w, s.index + 1, s);
+    else if (s.index + 1 < parkWorld(s.world).levels.length) setupPark(w, s.index + 1, s);
     else w.done = true;
     return;
   }
-  const floors = slabs(s, w.t), before = slabs(s, w.t - dt);
+  const before = slabs(s, w.t - dt);
+  s.level.platforms.forEach((platform, i) => {
+    if (!platform.riders) return;
+    const phase = s.liftClock[i] ?? 0;
+    const load = w.players.filter(p => s.runners[p.id].support === -2 - i).length;
+    s.liftLoads[i] = load;
+    if (load > platform.riders.max || (phase === 0 && load < platform.riders.min)) return;
+    const next = phase + dt * 1.06;
+    s.liftClock[i] = next >= Math.PI * 2 ? 0 : next;
+  });
+  const floors = slabs(s, w.t);
   pushBox(w, s, dt);
+  pushCargo(w, s, dt);
   const ordered = [...w.players].sort((a, b) => b.y - a.y);
   const delta = new Map<number, number>();
   for (const p of ordered) {
-    const runner = s.runners[p.id], input = runner.input, oldX = p.x, oldY = p.y;
+    const runner = s.runners[p.id], input = runner.input, oldX = p.x;
     if (input.sprint && w.t - runner.ping > 2.2) runner.ping = w.t;
     const parent = runner.support >= 0 ? ordered.find(q => q.id === runner.support) : undefined;
     if (parent) p.x += delta.get(parent.id) ?? 0;
     if (runner.support < -1) {
       const i = -runner.support - 2;
-      if (floors[i] && before[i]) p.x += floors[i].x - before[i].x;
+      if (floors[i] && before[i] && !floors[i].disabled) {
+        p.x += floors[i].x - before[i].x;
+        p.y += floors[i].y - before[i].y;
+      }
     }
+    const oldY = p.y;
     if (input.action && !runner.held) runner.buffer = w.t + .12;
     if (!input.shoot && runner.held && p.vy < -210) p.vy = -210;
     runner.held = !!input.shoot;
@@ -67,7 +125,7 @@ export function updatePark(w: World, dt: number) {
     if (x) p.fx = x;
     p.vx += (x * 275 - p.vx) * Math.min(1, dt * (x ? 17 : 23));
     if (runner.buffer >= w.t && runner.coyote >= w.t) {
-      p.vy = -jumpSpeed; runner.buffer = runner.coyote = -1;
+      p.vy = input.shoot ? -jumpSpeed : -325; runner.buffer = runner.coyote = -1;
       runner.support = -1;
       event(s, w, "jump");
     }
@@ -81,6 +139,16 @@ export function updatePark(w: World, dt: number) {
       const side = oldX < s.boxX ? -1 : 1;
       if (Math.abs(p.x - s.boxX) < 57) p.x = s.boxX + side * 57;
     }
+    for (const crate of s.level.cargo ?? []) {
+      const cx = s.cargo[crate.id];
+      if (p.y > crate.y - 61 && p.y - height < crate.y && Math.abs(p.x - cx) < 56)
+        p.x = cx + (oldX < cx ? -56 : 56);
+    }
+    for (const gate of s.level.gates ?? []) {
+      if (gate.signals.some(id => s.signals[id]) || p.y <= gate.top || p.y - height >= gate.bottom) continue;
+      if (oldX <= gate.x && p.x > gate.x - halfWidth) p.x = gate.x - halfWidth;
+      if (oldX > gate.x && p.x < gate.x + halfWidth) p.x = gate.x + halfWidth;
+    }
     p.vy += gravity * dt;
     p.y += p.vy * dt;
     runner.support = -1;
@@ -89,7 +157,8 @@ export function updatePark(w: World, dt: number) {
       const consider = (y: number, candidate: number) => {
         if (oldY <= y + 7 && p.y >= y && y < floor) { floor = y; support = candidate; }
       };
-      floors.forEach((f, i) => { if (overlaps(p.x, f.x, f.w)) consider(f.y, -2 - i); });
+      floors.forEach((f, i) => { if (!f.disabled && overlaps(p.x, f.x, f.w)) consider(f.y, -2 - i); });
+      for (const crate of s.level.cargo ?? []) if (Math.abs(p.x - s.cargo[crate.id]) < 55) consider(crate.y - 61, -1);
       if (s.boxX !== undefined && s.boxY !== undefined && Math.abs(p.x - s.boxX) < 55) consider(s.boxY - 61, -1);
       for (const q of ordered) if (q !== p && q.y > oldY + height / 2 && Math.abs(p.x - q.x) < halfWidth * 2 - 5)
         consider(q.y - height, q.id);
@@ -113,11 +182,15 @@ export function updatePark(w: World, dt: number) {
     s.onPlate = w.players.filter(p => Math.abs(p.y - plate.y) < 10 && p.x >= plate.x && p.x <= plate.x + plate.w).length;
     if (!s.gateOpen && s.onPlate >= plate.need) { s.gateOpen = true; event(s, w, "gate"); }
   }
+  if (s.level.switches) updateSwitches(w, s);
   for (const p of w.players) for (const key of s.keys) {
     if (key.owner === undefined && Math.hypot(p.x - key.x, p.y - 31 - key.y) < 30) { key.owner = p.id; event(s, w, "key"); }
   }
-  s.door = s.keys.every(k => k.owner !== undefined) && (!plate || s.gateOpen);
-  if (w.players.some(p => p.y > 880) || w.t - s.entered >= 180) {
+  s.door = s.keys.every(k => k.owner !== undefined) && (!plate || s.gateOpen) &&
+    (s.level.required ?? []).every(id => s.signals[id]);
+  const hitTraffic = parkTraffic(s, w.t).some(car => !car.safe && w.players.some(p =>
+    Math.abs(p.x - car.at) < 53 && p.y <= car.y + 4 && p.y > car.y - 38));
+  if (hitTraffic || w.players.some(p => p.y > 880) || w.t - s.entered >= 180) {
     s.transition = { kind: "retry", until: w.t + 1.05 };
     event(s, w, "retry");
     return;
@@ -133,7 +206,7 @@ export function updatePark(w: World, dt: number) {
 }
 export function parkHud(w: World, id: number) {
   const s = w.park!;
-  return { index: s.index, key: s.keys.some(k => k.owner === id), rope: !!s.level.rope, arrived: s.runners[id].inDoor, waiting: s.waiting, transition: s.transition?.kind };
+  return { world: s.world, index: s.index, key: s.keys.some(k => k.owner === id), rope: !!s.level.rope, arrived: s.runners[id].inDoor, waiting: s.waiting, transition: s.transition?.kind };
 }
 export type ParkHud = ReturnType<typeof parkHud>;
 export const animalPark: Module = {

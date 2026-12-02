@@ -3,6 +3,7 @@ import type { PlayableGameId } from "./registry";
 export const soundtrackAuthor = "Kevin MacLeod";
 export const soundtrackLicense = "https://creativecommons.org/licenses/by/4.0/";
 export const soundtracks = {
+  "animal-park": { title: "Carefree", source: "USUAN1400037" },
   "symbol-survival": { title: "Space Fighter Loop", source: "USUAN1100672" },
   "forklift-frenzy": { title: "The Builder", source: "USUAN1400016" },
   "crown-capture": { title: "The Britons", source: "USUAN2600004" },

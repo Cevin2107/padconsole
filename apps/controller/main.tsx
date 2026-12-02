@@ -1,3 +1,4 @@
+import type { ParkHud } from "../../games/animal-park";
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import { gameTutorial } from "../../packages/shared/game-tutorial";
@@ -36,6 +37,7 @@ import "../../games/bomb-tag/style.css";
 import "./controls.css";
 import { cardCatalog } from "../../packages/cards/catalog";
 const MapVote = lazy(() => import("../../packages/shared/map-vote").then(m => ({ default: m.MapVote })));
+const ParkPad = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkPad })));
 const CapturePad = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CapturePad })));
 const SymbolPad = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolPad })));
 const GiftPad = lazy(() => import("../../games/gift-thief/ui").then(m => ({ default: m.GiftPad })));
@@ -232,6 +234,7 @@ function App() {
     remaining?: number;
     impact?: number;
     carrying?: boolean;
+    park?: ParkHud;
     capture?: CaptureHud;
     symbol?: SymbolHud;
     gift?: GiftHud;
@@ -329,7 +332,7 @@ function App() {
         </Connection>
         {!controllerActive && <ModeSwitch role="player" />}
       </header>
-        {r.game === "symbol-survival" && controllerActive ? <SymbolPad hud={hud.symbol} /> : r.game === "forklift-frenzy" && controllerActive ? <ForkliftPad hud={hud.forklift} /> : r.game === "crown-capture" && controllerActive ? <CapturePad hud={hud.capture} /> : r.game === "gift-thief" && controllerActive ? <GiftPad hud={hud.gift} /> : r.game === "animal-kitchen" && r.phase === "KITCHEN_BRIEF" ? <div className="phone-state"><h1>Chuẩn bị vào bếp</h1><p>Xem thực đơn và sơ đồ trên màn hình chung.</p></div> : r.game === "animal-kitchen" && controllerActive ? <KitchenPad hud={hud.kitchen} /> : football && controllerActive ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : controllerActive ? (
+        {r.game === "animal-park" && controllerActive ? <ParkPad hud={hud.park} /> : r.game === "symbol-survival" && controllerActive ? <SymbolPad hud={hud.symbol} /> : r.game === "forklift-frenzy" && controllerActive ? <ForkliftPad hud={hud.forklift} /> : r.game === "crown-capture" && controllerActive ? <CapturePad hud={hud.capture} /> : r.game === "gift-thief" && controllerActive ? <GiftPad hud={hud.gift} /> : r.game === "animal-kitchen" && r.phase === "KITCHEN_BRIEF" ? <div className="phone-state"><h1>Chuẩn bị vào bếp</h1><p>Xem thực đơn và sơ đồ trên màn hình chung.</p></div> : r.game === "animal-kitchen" && controllerActive ? <KitchenPad hud={hud.kitchen} /> : football && controllerActive ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : controllerActive ? (
           <>
             {!subtitle && <div className="playing-caption">{games[r.game].title}</div>}
             {tag && <div className="tag-pad-status" data-carrying={hud.carrying} data-critical={!!hud.remaining && hud.remaining <= 5}>

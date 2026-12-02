@@ -1,0 +1,33 @@
+.park-canvas{position:absolute;width:min(100vw,177.78vh);height:auto;max-height:100vh;left:50%;top:50%;transform:translate(-50%,-50%)}
+.park-preview{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.park-picker{width:min(100%,720px);margin:1rem auto;text-align:left}
+.park-picker header{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:1rem;margin-bottom:.75rem}
+.park-picker header canvas{border-radius:16px}
+.park-picker h2{margin:.2rem 0}
+.park-picker>div{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem}
+.park-picker button{display:flex;align-items:center;gap:.55rem;text-align:left}
+.park-picker button b{display:grid;place-items:center;min-width:1.65rem;height:1.65rem;background:#49765b;border-radius:50%;color:white}
+.park-picker button[aria-pressed=true]{border-color:#add99c;background:#314b42}
+.park-picker .park-worlds{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.park-picker button.park-world-choice,.park-picker .park-levels button{display:grid;align-content:start;padding:.35rem;min-width:0;gap:.35rem}
+.park-picker button .park-preview{aspect-ratio:16/7;height:auto;max-height:105px}
+.park-picker button span{display:grid;gap:.12rem;padding:.1rem .25rem .25rem}
+.park-picker button small{font-size:.7rem;opacity:.84}
+.park-hud{position:absolute;inset:0;pointer-events:none;color:#344054;font-size:clamp(12px,1.5vw,23px)}
+.park-hud header,.park-objectives,.park-hint{position:absolute;top:7%;background:#fff5e6;border:2px solid #fff;box-shadow:0 5px #496b634a;border-radius:22px;padding:.6em .9em}
+.park-hud header{left:3%;display:grid;gap:.12em}
+.park-hud header span{letter-spacing:.09em;font-size:.59em;color:#49705e;font-weight:850}
+.park-objectives{right:3%;display:grid;gap:.18em}
+.park-hint{top:auto;bottom:9%;left:50%;width:max-content;max-width:80%;transform:translateX(-50%);text-align:center;margin:0;font-size:.82em;color:#365745;font-weight:750}
+.park-banner{position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);display:grid;gap:.5em;text-align:center;padding:1em 2em;background:#fff5e6;border:4px solid #deaa6f;border-radius:30px;box-shadow:0 10px #42716d50}
+.park-banner strong{font-size:1.6em}
+.park-pad{display:flex;flex:1;min-height:0;flex-direction:column;touch-action:none;user-select:none}
+.park-pad-status{display:flex;justify-content:space-between;gap:.6rem;padding:.45rem 1rem;color:#fde4b1}
+.park-pad-controls{display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:0;padding:0 max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));gap:.55rem}
+.park-pad-controls>div{display:flex;gap:.35rem}
+.park-pad-controls button{flex:1;border:2px solid #7faaa4;background:#244c52;color:#fff5e6;border-radius:24px;touch-action:none;font-weight:850;font-size:clamp(14px,4vw,28px);box-shadow:inset 0 -5px #112d39}
+.park-pad-controls button.park-jump{flex:2;background:#ac6148;border-color:#f1b385;box-shadow:inset 0 -5px #77452e}
+.park-pad-controls button[data-pressed=true]{transform:scale(.96);filter:brightness(1.25)}
+.park-results>div{display:flex;justify-content:center;flex-wrap:wrap;gap:.5rem}
+@media (orientation:landscape){.active-phone[data-game="animal-park"]{height:100dvh;min-height:0;padding-block:env(safe-area-inset-top) 0}.active-phone[data-game="animal-park"]>.topbar{margin:0;padding-inline:12px 58px}}
+

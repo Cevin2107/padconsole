@@ -22,6 +22,8 @@ import { sumoRules } from "../../games/sumo-battle/config";
 import { botInput, createBrain, type Brain } from "./bots";
 import { zombieAdvance, zombieChoice } from "../../games/zombie-survival";
 import { captureHud, captureResults, setupCapture } from "../../games/crown-capture";
+import { parkHud, setupPark } from "../../games/animal-park";
+import { parkWorld, parkWorlds } from "../../games/animal-park/levels";
 import { crownMaps } from "../../games/crown-capture/maps";
 import { setupSymbol, symbolHud, symbolResults } from "../../games/symbol-survival";
 import { difficulties as symbolDifficulties, maps as symbolMaps, type SymbolSettings } from "../../games/symbol-survival/config";
@@ -274,6 +276,7 @@ export function createArena(
     v.tagResult = undefined;
     v.zombieResult = undefined;
     r.world = newWorld(v.seats, v.map, randomInt(0x7fffffff), games[v.game]);
+    if (r.world.park) { setupPark(r.world, v.parkStart, undefined, false, v.parkWorld); v.parkResult = undefined; }
     if (r.world.capture) { setupCapture(r.world, v.captureMap); v.captureResult = undefined; }
     if (r.world.symbol && v.symbolSettings) setupSymbol(r.world, v.symbolSettings);
     v.symbolResult = undefined;
@@ -367,6 +370,8 @@ export function createArena(
     const w = r.world!,
       v = r.view;
     if (w.capture) v.captureResult = captureResults(w);
+    if (w.park) v.parkResult = { complete: w.park.transition?.kind === "clear" && w.park.index === parkWorld(w.park.world).levels.length - 1,
+      cleared: w.park.cleared, tries: w.park.totalTries, seconds: w.t };
     if (w.symbol) v.symbolResult = symbolResults(w);
     if (w.gift) v.giftResult = giftResults(w);
     if (w.kitchen) {
@@ -821,10 +826,24 @@ export function createArena(
           "finishMapVote",
           "giftChange",
           "symbolSettings",
+          "parkSelect",
+          "parkWorld",
         ])
         .safeParse(raw);
       if (!cmd.success) return;
       switch (cmd.data) {
+        case "parkWorld": {
+          const chapter = parkWorlds.find(world => world.id === payload);
+          if (!chapter || v.game !== "animal-park" || v.phase !== "TUTORIAL") return;
+          v.parkWorld = chapter.id;
+          v.parkStart = 0;
+          break;
+        }
+        case "parkSelect":
+          if (v.game !== "animal-park" || v.phase !== "TUTORIAL" || typeof payload !== "number" ||
+            !Number.isInteger(payload) || payload < 0 || payload >= parkWorld(v.parkWorld).levels.length) return;
+          v.parkStart = payload;
+          break;
         case "symbolSettings": {
           if (v.game !== "symbol-survival" || v.phase !== "TUTORIAL") return;
           const settings = z.object({ map: z.string(), difficulty: z.string(), controllerSymbol: z.boolean() }).safeParse(payload);
@@ -919,6 +938,8 @@ export function createArena(
           )
             return problem(s, "Cần ít nhất 2 người online và tất cả đã sẵn sàng.");
           if (v.cardSettings) startCards(r);
+          else if (v.game === "animal-park" && (r.members.length > 8 || r.members.some(m => m.bot)))
+            return problem(s, "Animal Park cần 2–8 người chơi. Hãy bỏ bot khỏi phòng.");
           else if (v.game === "animal-football") {
             const randomized = r.members.map(m=>m.id).sort((a,b)=>a-b);
             for(let i=randomized.length-1;i>0;i--){const j=randomInt(i+1);[randomized[i],randomized[j]]=[randomized[j],randomized[i]];}
@@ -1155,6 +1176,14 @@ export function createArena(
                   p.outAt = r.world!.t;
                 }
               }
+            const field = r.world;
+            if (field?.park && field.players.some(p => !p.alive) &&
+              field.players.filter(p => p.alive && p.online).length >= 2) {
+              field.players = field.players.filter(p => p.alive);
+              r.members = r.members.filter(m => field.players.some(p => p.id === m.id));
+              setupPark(field, field.park.index, field.park, true);
+              resetControls(r);
+            }
             announce(r);
           }
           if (r.pingChanged && isPartyWaiting(v.phase)) announce(r);
@@ -1261,6 +1290,16 @@ export function createArena(
             ]),
           );
           tick(r.world, games[v.game], inputs);
+          const park = r.world.park;
+          if (park?.transition?.kind === "clear") {
+            const all = (v.parkBest ??= {});
+            const chapter = (all[park.world] ??= {});
+            const record = park.best[park.index];
+            if (record < (chapter[park.index] ?? Infinity)) {
+              chapter[park.index] = record;
+              announce(r);
+            }
+          }
           for (const m of r.members) {
             m.input.action = false;
             m.input.quickShot = false;
@@ -1290,6 +1329,7 @@ export function createArena(
                         : "",
                   t: r.world.t,
                   ...(r.world.capture ? { capture: captureHud(r.world, p.id) } : {}),
+                  ...(r.world.park ? { park: parkHud(r.world, p.id) } : {}),
                   ...(r.world.forklift ? { forklift: forkliftHud(r.world, p.id) } : {}),
                   ...(r.world.symbol ? { symbol: symbolHud(r.world, p.id) } : {}),
                   ...(r.world.gift ? { gift: giftHud(r.world, p.id) } : {}),

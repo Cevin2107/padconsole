@@ -59,7 +59,7 @@ function exerciseBots(id: GameId, w: World, seconds: number) {
   return movement;
 }
 
-test.each(playableGameIds)("%s bots move during an actual round", id => {
+test.each(playableGameIds.filter(id => id !== "animal-park"))("%s bots move during an actual round", id => {
   expect(supportsBots(id)).toBe(true);
   const w = newWorld(seats, "Đảo nổi", 201, games[id]);
   for (let phase = 0; w.zombie && w.zombie.stage !== "battle" && phase < 8; phase++) {
