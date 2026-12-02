@@ -694,18 +694,6 @@ export function createArena(
       member.ready = false;
       announce(room);
     });
-    s.on("parkPick", (raw) => {
-      if (!room || !member?.online || member.socket !== s.id || room.view.game !== "animal-park" ||
-        room.view.phase !== "TUTORIAL" || room.members.find(m => m.online && !m.bot)?.id !== member.id) return;
-      const selection = z.object({ world: z.string(), stage: z.number().int().optional() }).safeParse(raw);
-      if (!selection.success) return;
-      const chapter = parkWorlds.find(world => world.id === selection.data.world);
-      const stage = selection.data.stage ?? 0;
-      if (!chapter || stage < 0 || stage >= chapter.levels.length) return;
-      room.view.parkWorld = chapter.id;
-      room.view.parkStart = stage;
-      announce(room);
-    });
     s.on("mapVote", (raw) => {
       if (!room || !member || member.socket !== s.id || !member.online || room.view.phase !== "MAP_VOTE") return;
       const ballot = room.view.mapVote;
@@ -804,6 +792,7 @@ export function createArena(
       const v = r.view;
       const cmd = z
         .enum([
+          "parkPick",
           "select",
           "configure",
           "cardConfigure",
@@ -840,6 +829,17 @@ export function createArena(
         .safeParse(raw);
       if (!cmd.success) return;
       switch (cmd.data) {
+        case "parkPick": {
+          if (v.game !== "animal-park" || v.phase !== "TUTORIAL") return;
+          const selection = z.object({ world: z.string(), stage: z.number().int().optional() }).safeParse(payload);
+          if (!selection.success) return;
+          const chapter = parkWorlds.find(world => world.id === selection.data.world);
+          const stage = selection.data.stage ?? 0;
+          if (!chapter || stage < 0 || stage >= chapter.levels.length) return;
+          v.parkWorld = chapter.id;
+          v.parkStart = stage;
+          break;
+        }
         case "symbolSettings": {
           if (v.game !== "symbol-survival" || v.phase !== "TUTORIAL") return;
           const settings = z.object({ map: z.string(), difficulty: z.string(), controllerSymbol: z.boolean() }).safeParse(payload);
@@ -1295,7 +1295,9 @@ export function createArena(
                     : world.football ? { ...neutral(), cancelShot: true } : neutral(),
             ]),
           );
+          const priorPark = world.park;
           tick(r.world, games[v.game], inputs);
+          if (priorPark && world.park !== priorPark) resetControls(r);
           const park = r.world.park;
           if (park?.transition?.kind === "clear") {
             const all = (v.parkBest ??= {});

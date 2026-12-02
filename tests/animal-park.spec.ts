@@ -31,19 +31,19 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
     await page.getByRole("button", { name: "Chọn game", exact: true }).click();
     await page.getByRole("button", { name: /^Animal Park/ }).click();
     await page.getByRole("button", { name: "Xem hướng dẫn", exact: true }).click();
-    await expect(phone.getByRole("region", { name: "Chọn màn Animal Park" })).toBeVisible();
-    await phone.getByRole("button", { name: /Thành phố nhộn nhịp.*Quá tải/ }).click();
-    await expect(phone.getByRole("heading", { name: "Màn chơi · Thành phố nhộn nhịp" })).toBeVisible();
-    await shot(phone, "00-thanh-pho-chon-man");
-    await phone.getByRole("button", { name: /Thị trấn tí hon.*Giữ cổng/ }).click();
-    await expect(phone.getByRole("heading", { name: "Màn chơi · Thị trấn tí hon" })).toBeVisible();
-    await expect(phone.getByRole("button", { name: /Giao hàng đúng chỗ/ })).toBeVisible();
-    await shot(phone, "00-thi-tran-chon-man");
-    if (chapter === "city") await phone.getByRole("button", { name: /Thành phố nhộn nhịp.*Quá tải/ }).click();
-    const selection = phone.getByRole("button", { name: chapter === "city" ? /Thang máy quá tải/ : /Cầu của tình bạn/ });
+    await expect(page.getByRole("region", { name: "Chọn màn Animal Park" })).toBeVisible();
+    await page.getByRole("button", { name: /Thành phố nhộn nhịp.*Quá tải/ }).click();
+    await expect(page.getByRole("heading", { name: "Màn chơi · Thành phố nhộn nhịp" })).toBeVisible();
+    await shot(page, "00-thanh-pho-chon-man");
+    await page.getByRole("button", { name: /Thị trấn tí hon.*Giữ cổng/ }).click();
+    await expect(page.getByRole("heading", { name: "Màn chơi · Thị trấn tí hon" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Giao hàng đúng chỗ/ })).toBeVisible();
+    await shot(page, "00-thi-tran-chon-man");
+    if (chapter === "city") await page.getByRole("button", { name: /Thành phố nhộn nhịp.*Quá tải/ }).click();
+    const selection = page.getByRole("button", { name: chapter === "city" ? /Thang máy quá tải/ : /Cầu của tình bạn/ });
     await selection.click();
     await expect(selection).toHaveAttribute("aria-pressed", "true");
-    await expect(phone.locator(".park-levels button")).toHaveCount(6);
+    await expect(page.locator(".park-levels button")).toHaveCount(6);
     await shot(page, "01-chon-chuong-va-man");
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
     await expect(page.locator(".count")).toBeVisible();
@@ -83,7 +83,7 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
 });
 
 
-test("Animal Park starts with one phone and an automatic cooperative bot", async ({ page, browser }, info) => {
+test("Animal Park advances a player and a manually added cooperative bot", async ({ page, browser }, info) => {
   test.setTimeout(60000);
   const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
   let world: World | undefined;
@@ -105,16 +105,30 @@ test("Animal Park starts with one phone and an automatic cooperative bot", async
     await page.screenshot({ path: info.outputPath("dashboard-animal-park.png") });
     await game.click();
     await page.getByRole("button", { name: "Xem hướng dẫn", exact: true }).click();
-    await phone.getByRole("button", { name: /Thị trấn tí hon.*Giữ cổng/ }).click({ timeout: 9000 });
-    await phone.getByRole("button", { name: /Cầu của tình bạn/ }).click({ timeout: 9000 });
-    await expect(page.getByRole("region", { name: "Bản đồ Animal Park" })).toContainText("Cầu của tình bạn");
-    await phone.getByRole("button", { name: /Đồng cỏ Nắng.*Nhảy/ }).click({ timeout: 9000 });
-    await phone.getByRole("button", { name: /Qua lạch đầu tiên/ }).click({ timeout: 9000 });
-    await phone.screenshot({ path: info.outputPath("chon-map-tren-tay-cam.png") });
+    await page.getByRole("button", { name: /Thị trấn tí hon.*Giữ cổng/ }).click({ timeout: 9000 });
+    await page.getByRole("button", { name: /Cầu của tình bạn/ }).click({ timeout: 9000 });
+    await expect(page.getByRole("region", { name: "Chọn màn Animal Park" })).toContainText("Cầu của tình bạn");
+    await page.getByRole("button", { name: /Đồng cỏ Nắng.*Nhảy/ }).click({ timeout: 9000 });
+    await page.getByRole("button", { name: /Qua lạch đầu tiên/ }).click({ timeout: 9000 });
+    await page.screenshot({ path: info.outputPath("chon-map-tren-party.png") });
+    await page.getByRole("button", { name: /Thêm bot/ }).first().click();
+    await expect(page.locator(".chip")).toHaveCount(2);
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
     await expect.poll(() => world?.players.filter(p => p.bot).length).toBe(1);
     await expect.poll(() => world?.park?.keys[0].owner, { timeout: 20000 }).toBe(1);
     await page.screenshot({ path: info.outputPath("bot-nhat-chia-khoa.png") });
+    const controls = await phone.context().newCDPSession(phone);
+    const right = (await phone.getByRole("button", { name: "Sang phải" }).boundingBox())!;
+    const jump = (await phone.getByRole("button", { name: "NHẢY", exact: true }).boundingBox())!;
+    const a = { id: 1, x: right.x + right.width / 2, y: right.y + right.height / 2 };
+    const b = { id: 2, x: jump.x + jump.width / 2, y: jump.y + jump.height / 2 };
+    await controls.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
+    await expect.poll(() => world?.players[0].x ?? 0, { intervals: [20] }).toBeGreaterThan(584);
+    await controls.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a, b] });
+    await expect.poll(() => world?.players[0].x ?? 0, { timeout: 12000 }).toBeGreaterThan(1390);
+    await controls.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(() => world?.park?.index, { timeout: 10000 }).toBe(1);
+    await expect(phone.locator(".park-pad-status")).toContainText("Vai kề vai");
   } finally {
     await phone.close();
   }
