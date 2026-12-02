@@ -70,6 +70,8 @@ const configuredCapacity = (view: RoomView) => view.cardSettings
 
 const lobbyGraceMs = 30_000;
 const matchGraceMs = 120_000;
+const inputTimeoutMs = 500;
+const reviveInputTimeoutMs = 800;
 const reconnectGrace = (phase: RoomView["phase"]) =>
   isPartyWaiting(phase) ? lobbyGraceMs : matchGraceMs;
 
@@ -86,7 +88,7 @@ export function createArena(
     away: number;
     input: Input;
     seen: number;
-    edges: number[];
+    inputBudget?: { at: number; tokens: number };
     held: boolean;
     footballSkillDown?: boolean;
     giftItemDown?: boolean;
@@ -177,7 +179,6 @@ export function createArena(
       away: 0,
       input: neutral(),
       seen: 0,
-      edges: [],
       held: false,
     });
   }
@@ -199,7 +200,7 @@ export function createArena(
     player.detach?.(message);
     announce(r);
   }
-  function lobby(r: Room) {
+  function leaveGame(r: Room) {
     r.view.kitchenPractice = undefined;
     r.view.kitchenMap = undefined;
     r.view.kitchenMode = undefined;
@@ -219,7 +220,7 @@ export function createArena(
     r.view.cardSettings = undefined;
     r.view.sumoResult = undefined;
     Object.assign(r.view, {
-      phase: "LOBBY",
+      phase: "GAME_SELECTION",
       paused: false,
       count: 0,
       leg: 0,
@@ -602,7 +603,6 @@ export function createArena(
             seen: 0,
             ready: false,
             input: neutral(),
-            edges: [],
             held: false,
           };
           r.members.push(member);
@@ -612,9 +612,11 @@ export function createArena(
         member.online = true;
         member.away = 0;
         member.input = neutral();
-        member.edges = [];
+        member.inputBudget = undefined;
+        member.seen = -Infinity;
         member.held = false;
         member.footballSkillDown = false;
+        member.giftItemDown = false;
         member.ping = member.pingAt = undefined;
         const code = r.view.code;
         member.detach = (message) => {
@@ -735,15 +737,25 @@ export function createArena(
       )
         return;
       const now = performance.now();
-      member.edges = member.edges.filter((t) => now - t < 1000);
-      if (member.edges.length >= 30) return;
+      // Allow normal press/release bursts and packets bunched by network jitter.
+      const budget = member.inputBudget ?? { at: now, tokens: 12 };
+      budget.tokens = Math.min(12, budget.tokens + (now - budget.at) * .032);
+      budget.at = now;
+      member.inputBudget = budget;
+      if (budget.tokens < 1) return;
+      budget.tokens--;
       const v = packet.safeParse(raw);
       if (!v.success) return;
       if (v.data.seq !== undefined) {
         if (v.data.seq <= sequence) return;
         sequence = v.data.seq;
       }
-      member.edges.push(now);
+      if (now - member.seen >= inputTimeoutMs) {
+        member.input = neutral();
+        member.held = false;
+        member.footballSkillDown = false;
+        member.giftItemDown = false;
+      }
       if (room.view.phase === "COUNTDOWN") {
         const car = room.world!.kart!.cars[member.id];
         if (room.world!.t === 0 && car && car.rocket === undefined && v.data.gas && !member.input.gas)
@@ -786,6 +798,7 @@ export function createArena(
           "restart",
           "next",
           "lobby",
+          "waitingRoom",
           "rematch",
           "addBot",
           "removeBot",
@@ -1061,7 +1074,12 @@ export function createArena(
           r.world = undefined;
           break;
         case "lobby":
-          lobby(r);
+          if (v.phase === "LOBBY" || v.phase === "GAME_SELECTION") return;
+          leaveGame(r);
+          break;
+        case "waitingRoom":
+          if (v.phase !== "GAME_SELECTION") return;
+          v.phase = "LOBBY";
           break;
       }
       announce(r);
@@ -1073,7 +1091,7 @@ export function createArena(
         member.online = false;
         member.away = Date.now();
         member.input = neutral();
-        member.edges = [];
+        member.inputBudget = undefined;
         member.held = false;
         member.footballSkillDown = false;
         const body = room.world?.players.find((p) => p.id === member?.id);
@@ -1235,9 +1253,11 @@ export function createArena(
                     world.players.find((p) => p.id === m.id)!,
                     m.brain,
                   )
-                : m.online && now - m.seen < 500
+                : m.online && now - m.seen < inputTimeoutMs
                   ? m.input
-                  : world.football ? { ...neutral(), cancelShot: true } : neutral(),
+                  : m.online && world.zombie && m.input.brake && now - m.seen < reviveInputTimeoutMs
+                    ? { ...neutral(), brake: true }
+                    : world.football ? { ...neutral(), cancelShot: true } : neutral(),
             ]),
           );
           tick(r.world, games[v.game], inputs);

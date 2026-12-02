@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { colors, type World } from "../../packages/shared/model";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, prefs } from "../../packages/shared/audio";
 import { rules, territoryColors, territoryMarks } from "./config";
 import { templeProjection, type TempleProjection } from "./projection";
 import type { Tile, TileUpdate } from "./types";
@@ -155,6 +155,15 @@ export class TempleScene extends Phaser.Scene {
     this.board = this.add.container(0, 0).setDepth(-10);
     const g = this.add.graphics();
     this.board.add(g);
+    for (const x of [108, 1812]) {
+      g.fillStyle(0x211829).fillRoundedRect(x - 69, 22, 138, 221, 22);
+      g.fillStyle(0x6d493c).fillRoundedRect(x - 57, 38, 114, 191, 17);
+      g.fillStyle(0xbd8657).fillRoundedRect(x - 49, 49, 98, 17, 6);
+      for (const dx of [-37, -19, 19, 37])
+        g.fillStyle(0x32232b, 0.39).fillRect(x + dx - 2, 71, 5, 106);
+      g.fillStyle(0xffc77b, 0.13).fillCircle(x, 104, 41);
+      g.fillStyle(0xffbf68, 0.7).fillCircle(x, 104, 10);
+    }
     g.fillStyle(0x4c3040).fillRect(0, 176, 1920, 904);
     for (let y = 176; y < 1080; y += 28) {
       g.fillStyle(0x201526, ((y - 176) / 904) * 0.8).fillRect(0, y, 1920, 28);
@@ -415,7 +424,7 @@ export class TempleScene extends Phaser.Scene {
       }
       if (performance.now() - this.lastSound >= 110) {
         this.lastSound = performance.now();
-        effect(tile.previousOwner >= 0 ? 480 : 380);
+        sound(tile.previousOwner >= 0 ? "pickup" : "tile");
       }
     }
   }
@@ -497,7 +506,7 @@ export class TempleScene extends Phaser.Scene {
       if (p.dash) {
         const back = project(p.x - p.fx * 38, p.y - p.fy * 38);
         a.trail.lineStyle(6, color, 0.65).lineBetween(back.x, back.y, f.x, f.y);
-        if (!a.dashing) effect(215);
+        if (!a.dashing) sound("dash");
       }
       a.dashing = p.dash > 0;
     }

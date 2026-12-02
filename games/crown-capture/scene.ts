@@ -1,7 +1,7 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { colors, type Seat, type World } from "../../packages/shared/model";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, prefs } from "../../packages/shared/audio";
 import {
   crownHeight,
   crownVenue,
@@ -16,12 +16,6 @@ const skin = [
   0xf6a5ac, 0xf5e0d7, 0xae97bd,
 ];
 const palettes = { gold: 0xffca55, shade: 0x44364a, cream: 0xffebbe };
-export const fieldPreview = (map?: string): Field => ({
-  map: crownVenue(map).id,
-  width: 441,
-  depth: 326,
-});
-
 export function createCapture3D(
   parent: HTMLElement,
   preview?: Field,
@@ -1219,17 +1213,7 @@ export function createCapture3D(
       const impact = w.capture.event;
       if (impact && impact.id !== lastEvent) {
         lastEvent = impact.id;
-        if (impact.kind === "take") {
-          effect(520);
-          effect(780);
-        } else
-          effect(
-            impact.kind === "streak"
-              ? 970
-              : impact.kind === "heavy"
-                ? 165
-                : 270,
-          );
+        sound(impact.kind === "take" ? "pickup" : impact.kind === "streak" ? "score" : impact.kind === "drop" ? "alert" : "impact");
       }
     },
     destroy() {

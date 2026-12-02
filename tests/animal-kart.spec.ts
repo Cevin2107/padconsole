@@ -97,6 +97,8 @@ test("two browser drivers vote and use the landscape controller", async ({
     });
     await page.screenshot({ path: info.outputPath("neon-party.png") });
     await phone.screenshot({ path: info.outputPath("kart-controller.png") });
+    await expect(page.getByText("SẤM SÉT", { exact: true })).toBeVisible({ timeout: 12000 });
+    await page.screenshot({ path: info.outputPath("neon-random-event.png") });
     await phone.getByLabel("Tự tăng ga").uncheck();
     expect(errors).toEqual([]);
   } finally {

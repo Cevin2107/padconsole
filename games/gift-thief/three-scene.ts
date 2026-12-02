@@ -1,6 +1,6 @@
 import * as T from "three";
 import { colors, type World } from "../../packages/shared/model";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, prefs } from "../../packages/shared/audio";
 import { powerLooks, supplyTimes, type GiftState, type Kind } from "./index";
 import { giftVenue } from "./maps";
 import { terrainHeight } from "./terrain";
@@ -224,6 +224,26 @@ export function createGift3D(parent: HTMLElement) {
 
     let seed = 901;
     const next = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    const indoor = field.map === "factory" || field.map === "mall";
+    for (let i = 0; i < 21; i++) {
+      const x = (i - 10) * 95 + (next() - .5) * 44;
+      const z = -field.height - 125 - next() * 85;
+      if (indoor) {
+        const wallZ = -field.height - 112;
+        const height = 82 + 13 * (i % 4);
+        mesh(staticWorld, "box", theme.shade, x, height / 2 - 21, wallZ, 83, height, 29);
+        mesh(staticWorld, "box", theme.ground, x, height - 19, wallZ, 86, 6, 35);
+        mesh(staticWorld, "box", theme.accent, x, height - 31, wallZ + 15, 61, 4, 1, true);
+        continue;
+      }
+      if (snow && Math.abs(x) < 110) continue;
+      const h = 90 + next() * 112;
+      const cliff = mesh(staticWorld, "rock", i % 2 ? theme.shade : theme.ground,
+        x, h * .27 - 35, z, 54 + next() * 61, h * .67, 49 + next() * 50);
+      cliff.rotation.y = next() * Math.PI;
+      if (snow) mesh(staticWorld, "rock", 0xcadbf1, x - 10, h * .79 - 35, z,
+        41 + next() * 33, h * .19, 42).rotation.y = cliff.rotation.y;
+    }
     if (snow) {
       mesh(staticWorld, "box", 0x206884, 0, -24, 0, 126, 4, landDepth - 4);
       for (let i = 0; i < 58; i++) mesh(staticWorld, "box", i % 3 ? 0x4c8ea3 : 0x7dbdd0, (next() - .5) * 86, -21, (next() - .5) * (landDepth - 12), 6 + next() * 29, 1, 2.5);
@@ -426,11 +446,11 @@ export function createGift3D(parent: HTMLElement) {
         + Math.max(0, 1 - (w.t - (supplyTimes[s.supply.wave - 1] ?? 0)) / .42) * 100;
       model.position.set(p.x, groundY(s, p.x, p.y), p.y);
     }
-    if (s.supply.wave !== wave) { wave = s.supply.wave; effect(715); }
+    if (s.supply.wave !== wave) { wave = s.supply.wave; sound("alert"); }
     const e = s.event, elapsed = e ? (w.t - e.at) / .55 : 1;
     bursts.visible = !!e && elapsed < 1;
     if (e && bursts.visible) {
-      if (e.id !== event) { event = e.id; effect({ pick: 470, deposit: 830, steal: 280, punch: 145, gold: 1040 }[e.kind]); }
+      if (e.id !== event) { event = e.id; sound(({ pick: "pickup", deposit: "score", steal: "alert", punch: "impact", gold: "score" } as const)[e.kind]); }
       bursts.position.set(e.x, groundY(s, e.x, e.y) + 20, e.y);
       bursts.children.forEach((particle, i) => {
         const angle = i * 2.4;

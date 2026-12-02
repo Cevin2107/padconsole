@@ -5,6 +5,58 @@ import { newWorld, tick } from "../packages/shared/physics";
 import { islandRadius, shrinkingWarning } from "../games/sumo-battle";
 import { eruption, sumoRules } from "../games/sumo-battle/config";
 import { contacts } from "../games/sumo-battle/physics";
+import { createInputBuffer } from "../packages/shared/input-buffer";
+
+describe("controller input on a slow link", () => {
+  it("sends only the newest joystick sample when the connection drains", () => {
+    let writable = false;
+    const sent: number[] = [];
+    const buffer = createInputBuffer(input => sent.push(input.x), () => writable);
+    buffer.push({ ...neutral(), x: .25 }, false, 0, 320);
+    buffer.push({ ...neutral(), x: .75 }, false, 50, 320);
+    expect(sent).toEqual([]);
+    writable = true;
+    expect(buffer.flush(90)).toBe(false);
+    expect(sent).toEqual([.75]);
+  });
+
+  it("keeps a quick rescue press and release ordered through brief congestion", () => {
+    let writable = false;
+    const sent: boolean[] = [];
+    const buffer = createInputBuffer(input => sent.push(!!input.brake), () => writable);
+    buffer.push({ ...neutral(), brake: true }, true, 0, 240);
+    buffer.push(neutral(), true, 35, 240);
+    writable = true;
+    expect(buffer.flush(70)).toBe(true);
+    expect(buffer.flush(95)).toBe(false);
+    expect(sent).toEqual([true, false]);
+  });
+
+  it("drops expired presses and clears unsent gestures on session reset", () => {
+    let writable = false;
+    const sent: boolean[] = [];
+    const buffer = createInputBuffer(input => sent.push(input.action), () => writable);
+    buffer.push({ ...neutral(), action: true }, true, 0, 300);
+    writable = true;
+    expect(buffer.flush(200)).toBe(false);
+    writable = false;
+    buffer.push({ ...neutral(), action: true }, true, 210, 300);
+    buffer.clear();
+    writable = true;
+    expect(buffer.flush(230)).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it("paces active input more slowly when the measured ping is high", () => {
+    const sent: number[] = [];
+    const buffer = createInputBuffer(input => sent.push(input.x), () => true);
+    buffer.push({ ...neutral(), x: .25 }, false, 0, 350);
+    buffer.push({ ...neutral(), x: .5 }, false, 55, 350);
+    buffer.push({ ...neutral(), x: .75 }, false, 75, 350);
+    expect(sent).toEqual([.25, .75]);
+  });
+});
+
 const seats = (n: number) =>
   Array.from({ length: n }, (_, id) => ({
     id,

@@ -26,7 +26,7 @@ test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
     }
     await page.getByRole("button", { name: "Chọn game", exact: true }).click();
     await phones[0]
-      .getByRole("button", { name: "Mở tùy chọn toàn màn hình" })
+      .getByRole("button", { name: "Bật toàn màn hình", exact: true })
       .tap();
     await phones[0].getByRole("dialog", { name: "Mở rộng tay cầm" })
       .getByRole("button", { name: "Chạm để bật toàn màn hình" })

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { colors, type World } from "../../packages/shared/model";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, prefs } from "../../packages/shared/audio";
 import { tagRules } from "./index";
 import { createTagFloor, floorWidth, floorHeight } from "./floor";
 import { createTagFactory } from "./factory";
@@ -155,7 +155,7 @@ export class BombTagScene extends Phaser.Scene {
       by = 570 + event.y;
     if (event.at !== this.eventAt) {
       this.eventAt = event.at;
-      effect(event.kind === "out" ? 130 : 450);
+      sound(event.kind === "out" ? "failure" : "alert");
       if (event.kind === "out" && prefs.shake)
         this.cameras.main.shake(150, 0.003);
     }

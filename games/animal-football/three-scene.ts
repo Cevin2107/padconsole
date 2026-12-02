@@ -1,5 +1,5 @@
 import * as T from "three";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, prefs } from "../../packages/shared/audio";
 import type { Body, World } from "../../packages/shared/model";
 import { footballRules, stadium, teamColors } from "./config";
 import { fieldSkills, type FootballState } from "./index";
@@ -331,6 +331,43 @@ export function createFootball3D(parent: HTMLElement) {
       }
     }
     stage.add(person);
+    const terrace = new T.InstancedMesh(box, material("#ffffff"), 48);
+    for (let i = 0; i < terrace.count; i++) {
+      const side = i < 24 ? -1 : 1;
+      const row = Math.floor((i % 24) / 12);
+      const z = ((i % 12) - 5.5) * ((2 * y) / 12);
+      const height = 25 + row * 18;
+      seat.position.set(side * (x + 110 + row * 19), height / 2 - 10, z);
+      seat.scale.set(19, height, (2 * y) / 12 - 3);
+      seat.updateMatrix();
+      terrace.setMatrixAt(i, seat.matrix);
+      terrace.setColorAt(
+        i,
+        new T.Color(i % 4 === 0 ? theme.trim : row ? "#354e62" : "#263e51"),
+      );
+    }
+    stage.add(terrace);
+    for (const side of [-1, 1]) {
+      const px = side * (x + 136),
+        pz = -y - 134;
+      mesh(stage, box, "#263642", px, 45, pz, 31, 124, 25);
+      mesh(stage, box, "#536878", px, 115, pz, 74, 16, 18);
+      for (const offset of [-24, 0, 24])
+        mesh(stage, box, "#e8f8ff", px + offset, 115, pz + 10, 17, 8, 4, true);
+      mesh(stage, box, theme.trim, side * (x + 103), 22, y * 0.42, 4, 22, 79);
+      mesh(
+        stage,
+        box,
+        teamColors[side < 0 ? 0 : 1],
+        side * (x + 101),
+        29,
+        y * 0.42,
+        3,
+        4,
+        76,
+        true,
+      );
+    }
     for (const side of [-1, 1]) {
       mesh(stage, box, "#516570", side * (x + 43), 64, -y - 101, 7, 125, 8);
       mesh(stage, box, "#12283a", side * (x + 43), 127, -y - 101, 73, 26, 10);
@@ -604,9 +641,7 @@ export function createFootball3D(parent: HTMLElement) {
       skills[i].visible = false;
     if (f.event && f.event.at !== lastEvent) {
       lastEvent = f.event.at;
-      effect(
-        f.celebration ? 680 : f.event.label === "PERFECT SHOT!" ? 790 : 365,
-      );
+      sound(f.celebration ? "score" : f.event.label === "PERFECT SHOT!" ? "dash" : "impact");
     }
     renderer.render(scene, camera);
   }
@@ -629,6 +664,7 @@ export function createFootball3D(parent: HTMLElement) {
         shadowGeometry,
       ]);
       scene.traverse((node) => {
+        if (node instanceof T.InstancedMesh) node.dispose();
         if (node instanceof T.Mesh) geometries.add(node.geometry);
         if (node instanceof T.Sprite) node.material.dispose();
       });

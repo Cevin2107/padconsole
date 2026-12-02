@@ -1,20 +1,15 @@
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import { gameTutorial } from "../../packages/shared/game-tutorial";
-import React, { useEffect, useRef, useState } from "react";
-import { CapturePad } from "../../games/crown-capture/ui";
+import React, { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { CaptureHud } from "../../games/crown-capture";
-import { SymbolPad } from "../../games/symbol-survival/ui";
 import type { SymbolHud } from "../../games/symbol-survival";
-import { GiftPad } from "../../games/gift-thief/ui";
 import type { GiftHud } from "../../games/gift-thief";
-import { KitchenPad } from "../../games/animal-kitchen/ui";
 import type { KitchenHud } from "../../games/animal-kitchen";
-import { ZombiePhone } from "../../games/zombie-survival/ui";
 import type { ZombieHud } from "../../games/zombie-survival";
 import { LandscapeController } from "./landscape";
 import { createRoot } from "react-dom/client";
-import { useRoom, socket, nextInputSequence } from "../../packages/shared/client";
+import { useRoom, socket, sendControllerInput } from "../../packages/shared/client";
 import { games } from "../../packages/shared/registry";
 import { colors, isPartyWaiting, neutral, type Input } from "../../packages/shared/model";
 import "../../packages/shared/style.css";
@@ -32,19 +27,27 @@ import {
   sumoMarks,
   sumoRules,
 } from "../../games/sumo-battle/config";
-import { Wrestler } from "../../games/sumo-battle/ui";
 import { tagRules } from "../../games/bomb-tag";
-import { ForkliftPad } from "../../games/forklift-frenzy/ui";
 import type { ForkliftHud } from "../../games/forklift-frenzy";
-import { KartPad } from "../../games/animal-kart/ui";
-import { FootballPad, FootballTeamPad } from "../../games/animal-football/ui";
 import type { FootballHud } from "../../games/animal-football";
-import { MapVote } from "../../packages/shared/map-vote";
+
 import type { KartHud } from "../../games/animal-kart";
 import "../../games/bomb-tag/style.css";
 import "./controls.css";
-import { CardPhone } from "../../packages/cards/ui";
 import { cardCatalog } from "../../packages/cards/catalog";
+const MapVote = lazy(() => import("../../packages/shared/map-vote").then(m => ({ default: m.MapVote })));
+const CapturePad = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CapturePad })));
+const SymbolPad = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolPad })));
+const GiftPad = lazy(() => import("../../games/gift-thief/ui").then(m => ({ default: m.GiftPad })));
+const KitchenPad = lazy(() => import("../../games/animal-kitchen/ui").then(m => ({ default: m.KitchenPad })));
+const ZombiePhone = lazy(() => import("../../games/zombie-survival/ui").then(m => ({ default: m.ZombiePhone })));
+const ForkliftPad = lazy(() => import("../../games/forklift-frenzy/ui").then(m => ({ default: m.ForkliftPad })));
+const KartPad = lazy(() => import("../../games/animal-kart/ui").then(m => ({ default: m.KartPad })));
+const FootballPad = lazy(() => import("../../games/animal-football/ui").then(m => ({ default: m.FootballPad })));
+const FootballTeamPad = lazy(() => import("../../games/animal-football/ui").then(m => ({ default: m.FootballTeamPad })));
+const Wrestler = lazy(() => import("../../games/sumo-battle/ui").then(m => ({ default: m.Wrestler })));
+const CardPhone = lazy(() => import("../../packages/cards/ui").then(m => ({ default: m.CardPhone })));
+
 function Pad({
   action,
   cool,
@@ -68,7 +71,7 @@ function Pad({
     fingers = useRef(new Map<number, [number, number]>());
   const send = () => {
     if (socket.connected) {
-      socket.volatile.emit("input", { ...input.current, seq: nextInputSequence() });
+      sendControllerInput({ ...input.current });
       last.current = performance.now();
     }
   };
@@ -205,6 +208,18 @@ const controllerSubtitles: Partial<Record<keyof typeof games, string>> = {
 
 function App() {
   const { room: r, id, online, ms, hint, error, exitNotice, hand } = useRoom("player");
+  useEffect(() => {
+    const controls = ".joystick-split, .active-phone .pad, .card-phone button";
+    function suppressLongPress(event: Event) {
+      if (event.target instanceof Element && event.target.closest(controls))
+        event.preventDefault();
+    }
+    const events = ["contextmenu", "selectstart", "dragstart"] as const;
+    for (const name of events) document.addEventListener(name, suppressLongPress, true);
+    return () => {
+      for (const name of events) document.removeEventListener(name, suppressLongPress, true);
+    };
+  }, []);
   const [packet, setHud] = useState<{
     roundKey?: number;
     alive: boolean;
@@ -244,16 +259,17 @@ function App() {
       navigator.vibrate?.(32);
     lastImpact.current = hit;
   }, [hud.impact, r?.game]);
+  function content() {
   if (!r) return <JoinRoom hint={hint} online={online} error={error} exitNotice={exitNotice} />;
   const me = r.seats.find((p) => p.id === id);
   if (!me) return <main>Đang nhận ghế…</main>;
   if (r.phase === "FOOTBALL_TEAMS") return <main className="phone"><FootballTeamPad room={r} id={id} /></main>;
   if (r.phase === "FOOTBALL_MODE" || r.phase === "FOOTBALL_LINEUP") return <main className="phone waiting-phone"><section className="brief phone-state"><h1>{r.phase === "FOOTBALL_MODE" ? "Chủ phòng đang chọn chế độ" : "Đội hình đã sẵn sàng"}</h1><p>Animal Football · Phòng {r.code}</p></section></main>;
-  if (r.phase === "MAP_VOTE") return <main className="phone map-vote-phone"><LandscapeController preparing playing={false}><MapVote room={r} player={id} online={online} /></LandscapeController></main>;
+  if (r.phase === "MAP_VOTE") return <main className="phone map-vote-phone"><MapVote room={r} player={id} online={online} /></main>;
   if (r.cardSettings && ["COUNTDOWN", "PLAYING", "ROUND_RESULT", "FINAL_RESULT"].includes(r.phase))
     return <CardPhone room={r} hand={hand} id={id} online={online} />;
   if (r.game === "zombie" && ["COUNTDOWN","PLAYING","TIME_UP","ROUND_RESULT","FINAL_RESULT"].includes(r.phase))
-    return <LandscapeController preparing={r.phase === "COUNTDOWN"} playing={online && !r.paused && (r.phase === "COUNTDOWN" || (r.phase === "PLAYING" && ["countdown", "battle"].includes(hud.zombie?.stage ?? "") && (hud.zombie?.state.hp ?? 100) > 0))}><ZombiePhone room={r} me={me} hud={hud.zombie} time={hud.t ?? 0} cool={hud.cool} online={online} /></LandscapeController>;
+    return <ZombiePhone room={r} me={me} hud={hud.zombie} time={hud.t ?? 0} cool={hud.cool} online={online} />;
   const kart = r.game === "animal-kart";
   const football = r.game === "animal-football";
   const driving = kart && online && !r.paused && (r.phase === "COUNTDOWN" || r.phase === "PLAYING");
@@ -313,15 +329,6 @@ function App() {
         </Connection>
         {!controllerActive && <ModeSwitch role="player" />}
       </header>
-      <LandscapeController
-        preparing={
-          r.phase === "GAME_SELECTION" ||
-          r.phase === "TUTORIAL" ||
-          r.phase === "KITCHEN_BRIEF" ||
-          r.phase === "COUNTDOWN"
-        }
-        playing={controllerActive}
-      >
         {r.game === "symbol-survival" && controllerActive ? <SymbolPad hud={hud.symbol} /> : r.game === "forklift-frenzy" && controllerActive ? <ForkliftPad hud={hud.forklift} /> : r.game === "crown-capture" && controllerActive ? <CapturePad hud={hud.capture} /> : r.game === "gift-thief" && controllerActive ? <GiftPad hud={hud.gift} /> : r.game === "animal-kitchen" && r.phase === "KITCHEN_BRIEF" ? <div className="phone-state"><h1>Chuẩn bị vào bếp</h1><p>Xem thực đơn và sơ đồ trên màn hình chung.</p></div> : r.game === "animal-kitchen" && controllerActive ? <KitchenPad hud={hud.kitchen} /> : football && controllerActive ? <FootballPad hud={hud.football} /> : driving ? <KartPad room={r} hud={r.phase === "COUNTDOWN" ? undefined : hud.kart} /> : controllerActive ? (
           <>
             {!subtitle && <div className="playing-caption">{games[r.game].title}</div>}
@@ -412,7 +419,6 @@ function App() {
             )}
           </section>
         )}
-      </LandscapeController>
       {error && (
         <p role="status" className="error">
           {error}
@@ -420,6 +426,16 @@ function App() {
       )}
     </main>
   );
+  }
+
+  const arcade = !!r && !r.cardSettings;
+  const preparing = arcade && ["GAME_SELECTION", "TUTORIAL", "KITCHEN_BRIEF", "COUNTDOWN"].includes(r.phase);
+  const alive = r?.game === "zombie"
+    ? ["countdown", "battle"].includes(hud.zombie?.stage ?? "") && (hud.zombie?.state.hp ?? 100) > 0
+    : hud.alive;
+  const playing = arcade && online && !r.paused &&
+    (r.phase === "COUNTDOWN" || (r.phase === "PLAYING" && alive));
+  return <LandscapeController preparing={preparing} playing={playing}>{content()}</LandscapeController>;
 }
 class ControllerErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -449,6 +465,8 @@ class ControllerErrorBoundary extends React.Component<
 
 createRoot(document.getElementById("root")!).render(
   <ControllerErrorBoundary>
-    <App />
+    <Suspense fallback={<main className="phone" aria-busy="true"><p role="status">Đang tải tay cầm…</p></main>}>
+      <App />
+    </Suspense>
   </ControllerErrorBoundary>,
 );

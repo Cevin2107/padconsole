@@ -1,8 +1,9 @@
+import { ArenaAtmosphere } from "../../packages/shared/arena-atmosphere";
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { effect, music } from "../../packages/shared/audio";
+import { sound, effect } from "../../packages/shared/audio";
 import { Avatar } from "../../packages/shared/chrome";
-import { nextInputSequence, socket } from "../../packages/shared/client";
+import { sendControllerInput, socket } from "../../packages/shared/client";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import { colors, neutral, type Input, type RoomView, type World } from "../../packages/shared/model";
 import { ingredients, kitchenById, modes, recipes, type KitchenMode, type Recipe } from "./config";
@@ -185,9 +186,18 @@ export function KitchenParty({
   const cue = state?.kitchens
     .map((kitchen) => kitchen.notice?.at ?? -1)
     .join(",");
+  const lastChop = state && Math.max(-1, ...Object.values(state.chefs)
+    .filter(chef => chef.feedback?.text === "Đã thái xong")
+    .map(chef => chef.feedback!.at));
+  const heardChop = useRef(-1);
   useEffect(() => {
-    if (room.phase === "PLAYING" && !room.paused) return music(urgent);
-  }, [room.phase, room.paused, urgent]);
+    heardChop.current = -1;
+  }, [room.roundKey]);
+  useEffect(() => {
+    if (lastChop === undefined || lastChop <= heardChop.current) return;
+    heardChop.current = lastChop;
+    if (!room.paused) sound("slash");
+  }, [lastChop, room.paused]);
   useEffect(() => {
     if (urgent && time > 0 && time <= 10 && !room.paused)
       effect(time <= 3 ? 740 : 510);
@@ -197,13 +207,10 @@ export function KitchenParty({
       .map((kitchen) => kitchen.notice)
       .filter((n) => n !== undefined)
       .sort((a, b) => b.at - a.at)[0];
-    if (notice) effect(notice.kind === "good" ? 880 : 275);
+    if (notice) sound(notice.kind === "good" ? "kitchen" : "failure");
   }, [cue]);
   useEffect(() => {
-    if (room.phase === "TIME_UP") effect(420);
-    if (room.phase === "COUNTDOWN" && room.count) effect(330);
     if (room.phase === "PLAYING") {
-      effect(660);
       setGo(true);
       const timeout = setTimeout(() => setGo(false), 700);
       return () => clearTimeout(timeout);
@@ -241,6 +248,7 @@ export function KitchenParty({
       </header>
       <div className="kitchen-floor">
         <canvas ref={canvas} aria-label="Căn bếp và các đầu bếp" role="img" />
+        <ArenaAtmosphere game="animal-kitchen" paused={room.paused} />
         <div className="kitchen-notice-row">
           {state?.kitchens.map((kitchen, i) => (
             <div key={i}>
@@ -308,9 +316,8 @@ export function KitchenPad({ hud }: { hud?: KitchenHud }) {
   const [pressed, setPressed] = useState<string[]>([]);
   const send = () => {
     if (socket.connected)
-      socket.volatile.emit("input", {
+      sendControllerInput({
         ...input.current,
-        seq: nextInputSequence(),
       });
   };
   const joystick = useJoystick((x, y, edge) => {

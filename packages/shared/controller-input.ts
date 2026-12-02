@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { socket } from "./client";
+import { clearControllerBuffer, socket } from "./client";
 
 /** Keep held input alive without carrying a gesture across a connection or page change. */
 export function useControllerInput(
@@ -10,7 +10,10 @@ export function useControllerInput(
   const callbacks = useRef({ send, reset });
   callbacks.current = { send, reset };
   useEffect(() => {
-    const release = () => callbacks.current.reset();
+    const release = () => {
+      clearControllerBuffer();
+      callbacks.current.reset();
+    };
     const timer = window.setInterval(() => {
       if (!document.hidden && socket.connected) callbacks.current.send();
     }, interval);

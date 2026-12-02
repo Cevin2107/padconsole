@@ -1,0 +1,59 @@
+.arena-atmosphere {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at 12% 0%,
+      var(--atmosphere-light),
+      transparent 34%
+    ),
+    radial-gradient(
+      ellipse at 88% 0%,
+      var(--atmosphere-light),
+      transparent 34%
+    ),
+    linear-gradient(transparent 77%, #080e192d);
+}
+.arena-atmosphere i {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--atmosphere-dust);
+  opacity: 0.36;
+  animation: arena-particle 12s ease-in-out infinite;
+}
+.arena-atmosphere[data-climate="spark"] i,
+.arena-atmosphere[data-climate="confetti"] i {
+  border-radius: 1px;
+  aspect-ratio: 1 / 2.2;
+}
+.arena-atmosphere[data-climate="spark"] i {
+  animation-direction: reverse;
+}
+.arena-atmosphere[data-climate="mist"] i {
+  aspect-ratio: 2.5 / 1;
+}
+.arena-atmosphere[data-paused="true"] i {
+  animation-play-state: paused;
+}
+@keyframes arena-particle {
+  0%,
+  100% {
+    transform: translate(-9px, -15px) rotate(-12deg);
+    opacity: 0;
+  }
+  25%,
+  70% {
+    opacity: 0.48;
+  }
+  75% {
+    transform: translate(18px, 28px) rotate(35deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arena-atmosphere i {
+    animation: none;
+  }
+}

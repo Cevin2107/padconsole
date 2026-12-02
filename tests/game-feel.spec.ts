@@ -37,7 +37,7 @@ function fixture(game: Module) {
   };
   return { room, world };
 }
-async function open(page: Page, room: RoomView, world: World, hud?: object) {
+async function open(page: Page, room: RoomView, world: World, hud?: object, onInput?: (data: { brake?: boolean }) => void) {
   const mode = hud ? "player" : "host";
 
   await page.addInitScript(
@@ -63,6 +63,9 @@ async function open(page: Page, room: RoomView, world: World, hud?: object) {
       ws.send("42" + JSON.stringify([name, payload]));
     ws.onMessage((data) => {
       if (data === "40") ws.send('40{"sid":"fixture"}');
+      if (typeof data === "string" && data.startsWith('42["input",')) {
+        onInput?.(JSON.parse(data.slice(2))[1]);
+      }
       if (typeof data !== "string" || !data.startsWith('42["hello"')) return;
       send("seat", { id: hud ? 0 : -1, code: room.code, token: "fixture" });
       send("room", room);
@@ -82,6 +85,36 @@ async function open(page: Page, room: RoomView, world: World, hud?: object) {
   );
   await page.goto(hud ? "/join?code=" + room.code : "/?mode=host");
 }
+test("Zombie rescue press and release recover after brief WebSocket congestion", async ({ page }) => {
+  const { room, world } = fixture(zombie);
+  const brakes: boolean[] = [];
+  await open(page, room, world, {
+    zombie: { stage: "battle", state: world.zombie!.party[0], nearby: true, remaining: 20 },
+  }, input => brakes.push(!!input.brake));
+  const revive = page.getByRole("button", { name: "Giữ để cứu" });
+  await expect(revive).toBeEnabled();
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function (data) {
+      WebSocket.prototype.send = send;
+      Object.defineProperty(this, "bufferedAmount", {
+        configurable: true,
+        get: () => Reflect.get(window, "qaCongested") ? 8192 : 0,
+      });
+      send.call(this, data);
+      resolve();
+    };
+  }));
+  await revive.hover();
+  await page.evaluate(() => Reflect.set(window, "qaCongested", true));
+  await page.mouse.down();
+  expect(brakes).not.toContain(true);
+  await page.evaluate(() => Reflect.set(window, "qaCongested", false));
+  await expect.poll(() => brakes.includes(true)).toBe(true);
+  await page.mouse.up();
+  await expect.poll(() => brakes.at(-1)).toBe(false);
+});
+
 test("Zombie raid alert and attack telegraphs", async ({ page }, info) => {
   const { room, world } = fixture(zombie),
     z = world.zombie!;
@@ -288,6 +321,15 @@ for (const id of playableGameIds) {
         );
       }
       await expect(split).toBeVisible();
+      const actionLabel = right.locator("button").first();
+      await expect(actionLabel).toHaveCSS("user-select", "none");
+      const suppressesLongPress = await actionLabel.evaluate(button => {
+        const target = button.querySelector("span, b, small") ?? button;
+        return ["contextmenu", "selectstart", "dragstart"].every(type =>
+          !target.dispatchEvent(new Event(type, { bubbles: true, cancelable: true })),
+        );
+      });
+      expect(suppressesLongPress).toBe(true);
       await expect(page.locator(".controller-heading strong")).toHaveText(
         games[id].title,
       );

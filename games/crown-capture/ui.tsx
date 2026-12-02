@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Avatar } from "../../packages/shared/chrome";
-import { socket } from "../../packages/shared/client";
+import { sendControllerInput, socket } from "../../packages/shared/client";
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import {
@@ -11,25 +11,15 @@ import {
   type World,
 } from "../../packages/shared/model";
 import { captureResults, type CaptureHud } from "./index";
-import { crownVenue, crownWalls, crownZones } from "./maps";
-import { createCapture3D, fieldPreview } from "./scene";
+import { crownVenue, crownWalls, crownZones, fieldPreview } from "./maps";
 import "./style.css";
 
 const clock = (s: number) =>
   Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
-export function CapturePreview({
-  map,
-  live = false,
-}: {
-  map?: string;
-  live?: boolean;
-}) {
-  const parent = useRef<HTMLDivElement>(null);
+export function CapturePreview({ map }: { map?: string }) {
   const diagram = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (live && parent.current)
-      return createCapture3D(parent.current, fieldPreview(map)).destroy;
     const canvas = diagram.current,
       ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
@@ -64,10 +54,8 @@ export function CapturePreview({
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("♛", 0, 5);
-  }, [map, live]);
-  return live ? (
-    <div ref={parent} className="capture-preview" />
-  ) : (
+  }, [map]);
+  return (
     <canvas
       ref={diagram}
       className="capture-preview"
@@ -133,10 +121,10 @@ export function CaptureParty({
 export function CapturePad({ hud }: { hud?: CaptureHud }) {
   const input = useRef<Input>(neutral());
   const send = () => {
-    if (socket.connected) socket.volatile.emit("input", input.current);
+    if (socket.connected) sendControllerInput(input.current);
   };
   const edge = () => {
-    if (socket.connected) socket.emit("input", input.current);
+    if (socket.connected) sendControllerInput(input.current, true);
   };
   const joystick = useJoystick((x, y, instant) => {
     Object.assign(input.current, { x, y });
@@ -234,7 +222,19 @@ export function CaptureResults({ room }: { room: RoomView }) {
       const player = room.seats.find((s) => s.id === p.id);
       return player ? [{ ...player, place: p.place }] : [];
     });
-    return createCapture3D(ceremony.current, undefined, seats).destroy;
+    const target = ceremony.current;
+    let active = true;
+    let destroy: (() => void) | undefined;
+    void import("./scene").then(({ createCapture3D }) => {
+      if (active) destroy = createCapture3D(target, undefined, seats).destroy;
+    }).catch(() => {
+      if (active) target.textContent = "Không tải được lễ trao giải 3D.";
+    });
+    return () => {
+      active = false;
+      destroy?.();
+      target.textContent = "";
+    };
   }, [room.captureResult]);
   const podium = result.filter((p) => p.place <= 3).slice(0, 3);
   const seat = (id: number) => room.seats.find((s) => s.id === id);

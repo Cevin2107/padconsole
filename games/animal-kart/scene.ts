@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { colors, type World } from "../../packages/shared/model";
-import { effect, motorAudio, prefs } from "../../packages/shared/audio";
+import { sound, motorAudio, prefs } from "../../packages/shared/audio";
 import { trackById } from "./tracks";
 import { obstaclePoint } from "./index";
 import { createTrackArt } from "./art";
@@ -359,7 +359,7 @@ export class KartScene extends Phaser.Scene {
     }
     if (s.trackAlert && s.trackAlert.at !== this.trapAt) {
       this.trapAt = s.trackAlert.at;
-      if (w.t - this.trapAt < 0.45) effect(245);
+      if (w.t - this.trapAt < 0.45) sound("alert");
     }
     const newestImpact = Object.values(s.cars)
       .map((c) => c.impact)
@@ -371,19 +371,13 @@ export class KartScene extends Phaser.Scene {
       w.t - newestImpact.at < 0.18
     ) {
       this.impactAt = newestImpact.at;
-      effect(newestImpact.force > 0.55 ? 135 : 205);
+      sound("impact");
       if (prefs.shake && newestImpact.force > 0.55)
         this.cameras.main.shake(95, 0.0019);
     }
     if (s.event && s.event.at !== this.eventAt) {
       this.eventAt = s.event.at;
-      effect(
-        s.event.label === "Trúng vật phẩm"
-          ? 170
-          : s.event.label === "Về đích!"
-            ? 730
-            : 480,
-      );
+      sound(s.event.label === "Về đích!" ? "score" : s.event.label === "Trúng vật phẩm" ? "impact" : "pickup");
     }
   }
 }

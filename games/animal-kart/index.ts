@@ -497,7 +497,7 @@ export function obstaclePoint(id: string, time: number): Point | undefined {
     path = courses[id],
     [x, y] = path[i];
   const a = Math.atan2(path[i + 1][1] - y, path[i + 1][0] - x);
-  const d = Math.sin(time * 1.45) * map.width * 0.37;
+  const d = (0.29 + Math.sin(time * 1.45) * 0.08) * map.width;
   return [x - Math.sin(a) * d, y + Math.cos(a) * d];
 }
 const trapLabels = { lightning: "SẤM SÉT", rocks: "ĐÁ RƠI", oil: "ĐƯỜNG TRƠN" };
@@ -507,21 +507,29 @@ function trackWave(w: World, active: Body[]) {
   for (let i = traps.length - 1; i >= 0; i--)
     if (traps[i].until <= w.t) traps.splice(i, 1);
   if (!active.length || w.t < (s.nextTrap ?? 7)) return;
-  const path = courses[s.map];
-  const leader = active.reduce((a, b) =>
-    s.cars[a.id].rank <= s.cars[b.id].rank ? a : b,
-  );
-  const i = project(leader.x, leader.y, path).index;
+  const map = trackById(s.map), path = courses[s.map];
   const wave = s.trapWave ?? 0;
   const kind = (["lightning", "rocks", "oil"] as const)[wave % 3];
   s.trackAlert = { label: trapLabels[kind], at: w.t };
-  for (let n = 0; n < Math.min(3, 2 + Math.floor(active.length / 6)); n++) {
-    const [x, y] = path[(i + 9 + n * 6) % path.length];
+  const count = Math.min(3, 1 + Math.floor(random(w) * 2) + Number(active.length >= 8));
+  const obstacle = obstaclePoint(s.map, 0);
+  for (let attempt = 0; traps.length < count && attempt < 70; attempt++) {
+    const index = 4 + Math.floor(random(w) * (path.length - 8));
+    const [ax, ay] = path[index], [bx, by] = path[(index + 1) % path.length];
+    const along = random(w), angle = Math.atan2(by - ay, bx - ax);
+    const offset = map.width * (random(w) < .5 ? -.27 : .27);
+    const x = ax + (bx - ax) * along - Math.sin(angle) * offset;
+    const y = ay + (by - ay) * along + Math.cos(angle) * offset;
+    if (project(x, y, path).distance < map.width * .24 ||
+      Math.hypot(x - path[0][0], y - path[0][1]) < 145 ||
+      (obstacle && Math.hypot(x - obstacle[0], y - obstacle[1]) < 185) ||
+      traps.some(trap => Math.hypot(x - trap.x, y - trap.y) < 200))
+      continue;
     traps.push({
       kind,
       x,
       y,
-      radius: kind === "oil" ? 37 : 53,
+      radius: map.width * (kind === "oil" ? .18 : .21),
       warn: w.t + 1.55,
       until: w.t + (kind === "lightning" ? 4.5 : kind === "oil" ? 7 : 5.4),
     });

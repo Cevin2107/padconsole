@@ -443,6 +443,12 @@ export function createForklift3D(parent: HTMLElement) {
   box(scene, 32.5, 2.48, 0.45, navy, 0, 1.05, -10.64, 0.09, false);
   box(scene, 32.6, 0.34, 0.83, paintedSteel, 0, 2.42, -10.62, 0.075, false);
   box(scene, 32.6, 0.15, 0.69, 0xdab37c, 0, 2.57, -10.57, 0.05, false);
+  box(scene, 32, 0.26, 0.48, navy, 0, 3.83, -11.0, 0.065, false);
+  for (const x of [-13, -8, 8, 13]) {
+    box(scene, 0.19, 1.1, 0.19, paintedSteel, x, 3.19, -10.99, 0.02, false);
+    box(scene, 2.7, 0.17, 0.41, navy, x, 3.68, -10.55, 0.06, false);
+    box(scene, 2.4, 0.06, 0.06, 0xffdfa1, x, 3.68, -10.32, 0.025, false);
+  }
   for (const x of [-13.5, -8.2, 8.2, 13.5]) {
     box(scene, 4.6, 2.12, 0.2, 0x294553, x, 1.19, -10.34, 0.06, false);
     for (let y = 0.35; y < 2.14; y += 0.16)

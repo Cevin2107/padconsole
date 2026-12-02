@@ -1,3 +1,4 @@
+import { ArenaAtmosphere } from "../../packages/shared/arena-atmosphere";
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import React, {
@@ -8,7 +9,7 @@ import React, {
   type PointerEvent,
 } from "react";
 import { Avatar } from "../../packages/shared/chrome";
-import { nextInputSequence, socket } from "../../packages/shared/client";
+import { sendControllerInput, socket } from "../../packages/shared/client";
 import {
   colors,
   neutral,
@@ -17,7 +18,7 @@ import {
   type Seat,
   type World,
 } from "../../packages/shared/model";
-import { effect, music } from "../../packages/shared/audio";
+import { sound, effect } from "../../packages/shared/audio";
 import { difficulties, maps, rules, upgrades, waves, weapons } from "./config";
 import type { ZombieHud } from "./index";
 import { arena, mapArt } from "./render";
@@ -194,7 +195,7 @@ export function ZombieParty({
         if (
           ["countdown", "boss", "battle", "upgrade"].includes(z.stage)
         )
-          effect(z.stage === "boss" ? 190 : z.stage === "upgrade" ? 780 : 480);
+          sound(z.stage === "boss" ? "alert" : z.stage === "upgrade" ? "pickup" : "dash");
         lastStage = z.stage;
         lastWave = z.wave;
       }
@@ -232,10 +233,6 @@ export function ZombieParty({
   const showBattle = ["countdown", "battle", "boss", "result"].includes(stage);
   const boss = z?.enemies.find((e) => e.kind === 8);
   const roster = world?.players ?? room.seats;
-  useEffect(() => {
-    if (!room.paused && room.phase === "PLAYING")
-      return music(stage === "boss" || (z?.wave ?? 1) >= 6);
-  }, [room.paused, room.phase, stage, z?.wave]);
   return (
     <main className="zi-party" data-stage={stage} style={art(map)}>
       <canvas
@@ -246,6 +243,7 @@ export function ZombieParty({
         aria-label={"Đấu trường " + maps[map].name}
       />
       <div className="zi-vignette" />
+      {showBattle && <ArenaAtmosphere game="zombie" paused={room.paused} />}
       <Top>
         <div className="zi-tools">
           <span>
@@ -577,9 +575,8 @@ function TouchPad({
     const now = performance.now();
     if (socket.connected && (force || now - last.current >= 36)) {
       last.current = now;
-      socket.volatile.emit("input", {
+      sendControllerInput({
         ...input.current,
-        seq: nextInputSequence(),
       });
     }
   }
@@ -642,7 +639,7 @@ function TouchPad({
   return (
     <div className="zi-touch joystick-split">
       <Joystick {...joystick.props} />
-      <div className="zi-action-area" onContextMenu={(event) => event.preventDefault()}>
+      <div className="zi-action-area">
         <button
           className="zi-action zi-revive"
           aria-label="Giữ để cứu"

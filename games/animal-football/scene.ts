@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { World } from "../../packages/shared/model";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, prefs } from "../../packages/shared/audio";
 import { footballRules, teamColors } from "./config";
 import { fieldSkills } from "./index";
 import { stadiumArt, viewX, viewY } from "./art";
@@ -275,9 +275,7 @@ export class FootballScene extends Phaser.Scene {
     });
     if (f.event && f.event.at !== this.eventAt) {
       this.eventAt = f.event.at;
-      effect(
-        f.celebration ? 680 : f.event.label === "PERFECT SHOT!" ? 790 : 365,
-      );
+      sound(f.celebration ? "score" : f.event.label === "PERFECT SHOT!" ? "dash" : "impact");
       if (f.celebration && prefs.shake) this.cameras.main.shake(160, 0.002);
     }
     if (flash)

@@ -35,6 +35,20 @@ export function createTrackArt(
     dirt = map.id === "desert";
   if (city || dirt) paintScenery(ctx, map, next);
   else paintBiome(ctx, map, next);
+  // Put the lighting into the scenery texture before painting the road.
+  for (const [x, y] of [
+    [180, 95],
+    [1720, 125],
+    [1800, 920],
+    [133, 963],
+  ]) {
+    const light = ctx.createRadialGradient(x, y, 10, x, y, 310);
+    light.addColorStop(0, map.accent + "7a");
+    light.addColorStop(0.28, map.accent + "27");
+    light.addColorStop(1, map.accent + "00");
+    ctx.fillStyle = light;
+    ctx.fillRect(x - 310, y - 310, 620, 620);
+  }
   function line(
     points: [number, number][],
     width: number,

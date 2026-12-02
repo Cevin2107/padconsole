@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from "react";
-import { socket, nextInputSequence } from "../../packages/shared/client";
+import { socket, sendControllerInput } from "../../packages/shared/client";
 import { Avatar } from "../../packages/shared/chrome";
 import {
   colors,
@@ -213,8 +213,7 @@ export function KartPad({ room, hud }: { room: RoomView; hud?: DriverHud }) {
   const send = (override?: Input) => {
     const held = [...fingers.current.values(), ...keys.current];
     if (socket.connected)
-      socket.volatile.emit("input", {
-        seq: nextInputSequence(),
+      sendControllerInput({
         ...(override ?? {
           x: Number(held.includes("right")) - Number(held.includes("left")),
           y: 0,

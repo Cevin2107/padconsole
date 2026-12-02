@@ -1,5 +1,15 @@
+import {
+  soundtracks,
+  soundtrackAuthor,
+  soundtrackLicense,
+  soundtrackSource,
+} from "../../packages/shared/music-catalog";
 import { useEffect, useRef, useState } from "react";
-import { prefs, unlock } from "../../packages/shared/audio";
+import {
+  prefs,
+  saveAudioPreferences,
+  unlock,
+} from "../../packages/shared/audio";
 import type { RoomView } from "../../packages/shared/model";
 
 type Command = (name: string, value?: unknown) => void;
@@ -13,7 +23,7 @@ function SettingsDialog({ open, close }: { open: boolean; close: () => void }) {
     if (!open && node.open) node.close();
   }, [open]);
   const save = () => {
-    localStorage.setItem("arena.audio", JSON.stringify(prefs));
+    saveAudioPreferences();
     refresh((n) => n + 1);
   };
   return (
@@ -80,6 +90,24 @@ function SettingsDialog({ open, close }: { open: boolean; close: () => void }) {
           </label>
         ))}
       </fieldset>
+      <details className="host-audio-credits">
+        <summary>Ghi công âm thanh</summary>
+        <p>
+          Nhạc nền của {soundtrackAuthor} ·{" "}
+          <a href={soundtrackLicense}>CC BY 4.0</a>
+        </p>
+        <ul>
+          {Object.values(soundtracks).map((track) => (
+            <li key={track.source}>
+              <a href={soundtrackSource(track.source)}>{track.title}</a>
+            </li>
+          ))}
+        </ul>
+        <p>
+          Hiệu ứng từ <a href="https://kenney.nl/assets">Kenney</a> ·{" "}
+          <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>
+        </p>
+      </details>
     </dialog>
   );
 }
@@ -113,6 +141,7 @@ export function HostControls({
     () => !!document.fullscreenElement,
   );
   const [settings, setSettings] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
   const resume = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -132,11 +161,24 @@ export function HostControls({
       setFullscreenError(true);
     }
   };
+  const playing = room?.phase === "PLAYING";
+  useEffect(() => {
+    setToolsOpen(false);
+  }, [room?.phase, room?.paused]);
   const result =
     room?.phase === "FINAL_RESULT" || room?.phase === "ROUND_RESULT";
   return (
     <>
-      <nav className="host-command-bar" aria-label="Điều khiển chủ phòng">
+      <nav
+        className="host-command-bar"
+        data-playing={playing}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setToolsOpen(false);
+          }
+        }}
+        aria-label="Điều khiển chủ phòng"
+      >
         {fullscreenError && (
           <p role="status">Không thể đổi chế độ toàn màn hình.</p>
         )}
@@ -161,20 +203,45 @@ export function HostControls({
                 : "Tiếp theo"}
           </button>
         )}
-        {room && !room.paused && room.phase !== "LOBBY" && (
-          <button className="secondary" onClick={() => command("lobby")}>
-            Về sảnh
+        {playing && (
+          <button
+            className="secondary"
+            aria-expanded={toolsOpen}
+            aria-controls="host-more-tools"
+            onClick={() => setToolsOpen((open) => !open)}
+          >
+            Công cụ
           </button>
         )}
-        <button
-          className="secondary"
-          onClick={() => {
-            unlock();
-            setSettings(true);
-          }}
+        <div
+          id="host-more-tools"
+          className="host-more-tools"
+          data-floating={playing}
+          hidden={playing && !toolsOpen}
         >
-          Cài đặt
-        </button>
+          {room && !room.paused && room.phase !== "LOBBY" && (
+            <button
+              className="secondary"
+              onClick={() =>
+                command(
+                  room.phase === "GAME_SELECTION" ? "waitingRoom" : "lobby",
+                )
+              }
+            >
+              {room.phase === "GAME_SELECTION" ? "Về phòng chờ" : "Về sảnh"}
+            </button>
+          )}
+          <button
+            className="secondary"
+            onClick={() => {
+              unlock();
+              setToolsOpen(false);
+              setSettings(true);
+            }}
+          >
+            Cài đặt
+          </button>
+        </div>
         <button
           className="secondary host-fullscreen"
           disabled={!document.fullscreenEnabled && !fullscreen}

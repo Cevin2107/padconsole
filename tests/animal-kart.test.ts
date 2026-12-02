@@ -5,6 +5,7 @@ import {
   chooseTrack,
   courses,
   gate,
+  project,
   recommended,
   tracks,
 } from "../games/animal-kart/tracks";
@@ -26,6 +27,28 @@ const make = (count: number, map: string) => {
   setupKart(w, map);
   return w;
 };
+
+it("scatters race events to spaced road shoulders and leaves the centerline clear", () => {
+  for (const map of tracks) {
+    const layouts = new Set<string>();
+    for (const seed of [8, 81819, 33103, 25082]) {
+      const w = make(8, map.id);
+      w.seed = seed;
+      w.t = 7;
+      animalKart.update(w, 1 / 60);
+      const traps = w.kart!.trackTraps!;
+      expect(traps.length).toBeGreaterThan(0);
+      expect(traps.length).toBeLessThanOrEqual(3);
+      traps.forEach((trap, i) => {
+        expect(project(trap.x, trap.y, courses[map.id]).distance).toBeGreaterThan(trap.radius);
+        for (const other of traps.slice(0, i))
+          expect(Math.hypot(trap.x - other.x, trap.y - other.y)).toBeGreaterThanOrEqual(200);
+      });
+      layouts.add(JSON.stringify(traps.map(({ x, y }) => [x, y])));
+    }
+    expect(layouts.size).toBe(4);
+  }
+});
 describe("Animal Kart", () => {
   it("passes only valid ballots and resolves ties without exceeding capacity", () => {
     expect(recommended(tracks[0], 2)).toBe(true);

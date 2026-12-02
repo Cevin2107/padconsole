@@ -70,6 +70,13 @@ export const crownVenue = (id?: string) =>
 export type CrownMap = (typeof crownMaps)[number]["id"];
 export type Field = { map: CrownMap; width: number; depth: number };
 
+export const fieldPreview = (map?: string): Field => ({
+  map: crownVenue(map).id,
+  width: 441,
+  depth: 326,
+});
+
+
 export function crownWalls({ map, width, depth }: Field, t: number) {
   const wall = (x: number, y: number, w: number, d: number) => ({
     x: x * width,

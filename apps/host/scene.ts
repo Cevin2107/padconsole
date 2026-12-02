@@ -5,7 +5,7 @@ import {
   type World,
   type GameId,
 } from "../../packages/shared/model";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, effect, prefs } from "../../packages/shared/audio";
 import { shrinkingWarning } from "../../games/sumo-battle";
 import {
   sumoColors,
@@ -136,7 +136,7 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
   burst(x: number, y: number) {
-    effect(150);
+    sound("impact");
     if (prefs.shake) this.cameras.main.shake(90, 0.002);
     for (let i = 0; i < 7; i++) {
       const a = (i * 2 * Math.PI) / 7,
@@ -153,7 +153,7 @@ export class ArenaScene extends Phaser.Scene {
     }
   }
   private splash(x: number, y: number) {
-    effect(104);
+    sound("failure");
     const hot = this.world?.map === "Miệng núi lửa";
     const ring = this.add
       .ellipse(x, y, 39, 22)
@@ -422,7 +422,7 @@ export class ArenaScene extends Phaser.Scene {
           .setDepth(800)
           .setPosition(x, y - 59)
           .setOrigin(0.5, 0);
-        if (p.dash && !obj.face.getData("dashing")) effect(215);
+        if (p.dash && !obj.face.getData("dashing")) sound("dash");
         obj.face.setData("dashing", !!p.dash);
         if (
           p.alive &&

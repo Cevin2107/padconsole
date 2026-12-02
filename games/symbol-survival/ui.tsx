@@ -1,6 +1,7 @@
+import { ArenaAtmosphere } from "../../packages/shared/arena-atmosphere";
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "../../packages/shared/chrome";
-import { socket } from "../../packages/shared/client";
+import { sendControllerInput, socket } from "../../packages/shared/client";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import {
@@ -10,7 +11,7 @@ import {
   type World,
 } from "../../packages/shared/model";
 import { newWorld } from "../../packages/shared/physics";
-import { effect, music } from "../../packages/shared/audio";
+import { sound as playSound, effect } from "../../packages/shared/audio";
 import {
   defaultSettings,
   finalRound,
@@ -32,7 +33,7 @@ const status = {
   restoring: "ĐANG NÂNG SÀN",
   showdown: "SO TÀI CUỐI",
 };
-const sound = {
+const phaseNotes = {
   standby: [330],
   move: [480, 720],
   warning: [490, 490, 550],
@@ -136,15 +137,11 @@ export function SymbolParty({
   }, []);
   const s = world?.symbol;
   const phase = s?.phase ?? "standby";
-  const urgent = phase === "showdown" || (s?.round ?? 0) >= 5;
-  useEffect(() => {
-    if (!room.paused && room.phase === "PLAYING") return music(urgent, false);
-  }, [room.paused, room.phase, urgent]);
   useEffect(() => {
     if (room.paused) return;
-    if (room.phase === "COUNTDOWN") effect(330 + (3 - room.count) * 95);
+    if (phase === "collapse") playSound("impact");
     if (room.phase !== "PLAYING") return;
-    const timers = sound[phase].map((note, i) =>
+    const timers = phaseNotes[phase].map((note, i) =>
       window.setTimeout(
         () => effect(note),
         i * (phase === "warning" ? 230 : 100),
@@ -172,6 +169,7 @@ export function SymbolParty({
         height={900}
         aria-label="Đấu trường Sàn Ký Hiệu"
       />
+      <ArenaAtmosphere game="symbol-survival" paused={room.paused} />
       <div className="symbol-overlay">
         <header className="symbol-round">
           <small>VÒNG</small>
@@ -341,11 +339,11 @@ export function SymbolSetup({
 export function SymbolPad({ hud }: { hud?: SymbolHud }) {
   const input = useRef<Input>(neutral());
   const edge = () => {
-    if (socket.connected) socket.emit("input", input.current);
+    if (socket.connected) sendControllerInput(input.current, true);
   };
   const send = () => {
     if (hud?.alive !== false && socket.connected)
-      socket.volatile.emit("input", input.current);
+      sendControllerInput(input.current);
   };
   const stick = useJoystick((x, y, instant) => {
     Object.assign(input.current, { x, y });

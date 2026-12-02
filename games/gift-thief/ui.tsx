@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Avatar } from "../../packages/shared/chrome";
-import { socket } from "../../packages/shared/client";
+import { sendControllerInput, socket } from "../../packages/shared/client";
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import { neutral, type Input, type RoomView, type World } from "../../packages/shared/model";
@@ -39,8 +39,8 @@ export function GiftParty({ room, world }: { room: RoomView; world?: World }) {
 }
 export function GiftPad({ hud }: { hud?: GiftHud }) {
   const input = useRef<Input>(neutral());
-  const send = () => { if (socket.connected) socket.volatile.emit("input", input.current); };
-  const edge = () => { if (socket.connected) socket.emit("input", input.current); };
+  const send = () => { if (socket.connected) sendControllerInput(input.current); };
+  const edge = () => { if (socket.connected) sendControllerInput(input.current, true); };
   const joystick = useJoystick((x, y, instant) => { Object.assign(input.current, { x, y }); if (instant) edge(); });
   useControllerInput(send, () => { input.current = neutral(); joystick.reset(); edge(); });
   const alert = !!hud?.alert;

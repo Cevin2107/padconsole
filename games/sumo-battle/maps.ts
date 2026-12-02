@@ -5,10 +5,14 @@ export function sumoTextures(
   textures: Phaser.Textures.TextureManager,
   map: MapName,
 ) {
-  if (map === "Đảo nổi") return { backdrop: "sumo-water", ground: "sumo-sand" };
+  const island = map === "Đảo nổi";
   const ice = map === "Sông băng";
-  const backdrop = ice ? "glacier-river" : "caldera-basin";
-  const ground = ice ? "glacier-floe" : "caldera-crust";
+  const backdrop = island
+    ? "sumo-coast"
+    : ice
+      ? "glacier-river"
+      : "caldera-basin";
+  const ground = island ? "sumo-sand" : ice ? "glacier-floe" : "caldera-crust";
   if (textures.exists(backdrop)) return { backdrop, ground };
 
   function paint(
@@ -40,12 +44,12 @@ export function sumoTextures(
 
   paint(backdrop, 1920, 1080, (ctx) => {
     const basin = ctx.createRadialGradient(960, 550, 160, 960, 550, 1020);
-    basin.addColorStop(0, ice ? "#397d9f" : "#ec7c32");
-    basin.addColorStop(0.56, ice ? "#256582" : "#ad412d");
-    basin.addColorStop(1, ice ? "#142e50" : "#351e33");
+    basin.addColorStop(0, island ? "#399eab" : ice ? "#397d9f" : "#ec7c32");
+    basin.addColorStop(0.56, island ? "#235985" : ice ? "#256582" : "#ad412d");
+    basin.addColorStop(1, island ? "#102a4c" : ice ? "#142e50" : "#351e33");
     ctx.fillStyle = basin;
     ctx.fillRect(0, 0, 1920, 1080);
-    for (let i = 0; i < (ice ? 92 : 54); i++) {
+    for (let i = 0; i < (ice || island ? 92 : 54); i++) {
       const x = random() * 1920,
         y = random() * 1080,
         w = 30 + random() * 165;
@@ -59,14 +63,15 @@ export function sumoTextures(
         x + w,
         y - 4,
       );
-      ctx.strokeStyle = ice
-        ? i % 2
-          ? "#83d9ec40"
-          : "#123c6460"
-        : i % 2
-          ? "#ffc46e60"
-          : "#751f32a0";
-      ctx.lineWidth = ice ? (i % 4) + 2 : (i % 4) * 2 + 3;
+      ctx.strokeStyle =
+        ice || island
+          ? i % 2
+            ? "#83d9ec40"
+            : "#123c6460"
+          : i % 2
+            ? "#ffc46e60"
+            : "#751f32a0";
+      ctx.lineWidth = ice || island ? (i % 4) + 2 : (i % 4) * 2 + 3;
       ctx.stroke();
     }
     for (const side of [-1, 1]) {
@@ -94,24 +99,30 @@ export function sumoTextures(
         polygon(
           ctx,
           [high, peak, right, foot, left],
-          ice ? "#4d87ac" : "#452b37",
+          island ? "#416475" : ice ? "#4d87ac" : "#452b37",
         );
         polygon(
           ctx,
           [high, peak, [x - 9, y + 30], left],
-          ice ? "#acd9e7" : "#775048",
+          island ? "#74948b" : ice ? "#acd9e7" : "#775048",
         );
         polygon(
           ctx,
           [peak, right, foot, [x - 9, y + 30]],
-          ice ? "#70afc8" : "#583745",
+          island ? "#446e80" : ice ? "#70afc8" : "#583745",
         );
         polygon(
           ctx,
           [high, peak, [x + 40, y - 20], [x - 12, y - 31], [x - 67, y - 21]],
-          ice ? "#e1f8f7" : "#926254",
+          island ? "#abc38d" : ice ? "#e1f8f7" : "#926254",
         );
-        if (!ice)
+        if (island) {
+          ctx.beginPath();
+          ctx.ellipse(x + 14, y + 50, 94, 27, -0.08, 0.15, Math.PI * 0.9);
+          ctx.strokeStyle = "#b6f3ef66";
+          ctx.lineWidth = 5;
+          ctx.stroke();
+        } else if (!ice)
           polygon(
             ctx,
             [
@@ -130,6 +141,7 @@ export function sumoTextures(
     }
   });
 
+  if (island) return { backdrop, ground };
   paint(ground, 800, 800, (ctx) => {
     const base = ctx.createRadialGradient(330, 290, 40, 400, 400, 410);
     base.addColorStop(0, ice ? "#d5f4ef" : "#8c6560");

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { forkliftFrenzy, type Cargo } from "../games/forklift-frenzy";
+import {
+  forkliftBot,
+  forkliftFrenzy,
+  type Cargo,
+} from "../games/forklift-frenzy";
 import { neutral, type Input } from "../packages/shared/model";
 import { newWorld, tick } from "../packages/shared/physics";
 
@@ -67,6 +71,22 @@ describe("Forklift Frenzy", () => {
     step(75);
     expect(player.score).toBe(1);
     expect(s.cargo).toHaveLength(0);
+  });
+
+  it("lets a bot recover an aligned pallet dropped beside a rack", () => {
+    const w = match(),
+      s = w.forklift!,
+      [driver] = w.players;
+    const cargo = box(99, -8, 4.1);
+    driver.x = cargo.x + 1.4;
+    driver.y = cargo.y;
+    s.trucks[driver.id].angle = Math.PI;
+    s.cargo = [cargo];
+    s.next = Infinity;
+    tick(w, forkliftFrenzy, new Map());
+    expect(s.trucks[driver.id].target).toBe(cargo.id);
+    tick(w, forkliftFrenzy, new Map([[driver.id, forkliftBot(w, driver)]]));
+    expect(cargo.owner).toBe(driver.id);
   });
 
   it("does not pick up remote cargo and lands an airborne pallet on a stack", () => {

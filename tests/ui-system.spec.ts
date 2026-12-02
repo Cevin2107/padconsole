@@ -40,6 +40,15 @@ for (const game of catalog) {
           animations: "disabled",
         });
       try {
+        if (!game.card) {
+          await page.addInitScript(() => {
+            const start = AudioBufferSourceNode.prototype.start;
+            AudioBufferSourceNode.prototype.start = function (...args) {
+              document.documentElement.dataset.samplePlayed = "true";
+              start.apply(this, args);
+            };
+          });
+        }
         await page.setViewportSize({ width: 1280, height: 720 });
         await page.goto("/?mode=host");
         const code = new URL(
@@ -56,6 +65,8 @@ for (const game of catalog) {
           await page.keyboard.press("Home");
           await expect(volume).toHaveValue("0");
           await shot(page, "02-settings");
+          await page.keyboard.press("End");
+          await expect(volume).toHaveValue("1");
           await button(page, "Đóng").click();
           await button(page, "Toàn màn hình").click();
           await expect(button(page, "Thoát toàn màn hình")).toBeVisible();
@@ -86,7 +97,10 @@ for (const game of catalog) {
         if (game.card) await button(page, "Mở bàn bài").click();
         else await button(page, "Xem hướng dẫn").click();
         if (game.id === "crown-capture") await shot(page, "04-tutorial");
-        await button(page, "Bắt đầu").click();
+        await button(
+          page,
+          game.id === "animal-football" ? "Tùy chỉnh trận" : "Bắt đầu",
+        ).click();
         if (game.id === "animal-football")
           await button(page, "Bình chọn sân").click();
         const votes = [
@@ -145,13 +159,23 @@ for (const game of catalog) {
         await expect(pause).toBeVisible({ timeout: 14000 });
         await expect(bar.getByRole("button")).toHaveText([
           "Tạm dừng",
-          "Về sảnh",
-          "Cài đặt",
+          "Công cụ",
           "Toàn màn hình",
         ]);
         const bounds = await bar.boundingBox();
         expect(bounds!.y + bounds!.height).toBeCloseTo(708, 0);
         await expect.poll(() => room?.phase).toBe("PLAYING");
+        const stage = page.locator(
+          ".stage, .symbol-party, .kitchen-stage, .zi-party, .card-table-page",
+        );
+        const frame = await stage.boundingBox();
+        expect(frame!.y).toBeCloseTo(0, 0);
+        expect(frame!.height).toBeCloseTo(720, 0);
+        await bar.getByRole("button", { name: "Công cụ" }).click();
+        await expect(
+          bar.getByRole("button", { name: "Cài đặt" }),
+        ).toBeVisible();
+        await bar.getByRole("button", { name: "Công cụ" }).click();
         await expect(
           phone.locator(
             game.card
@@ -169,6 +193,49 @@ for (const game of catalog) {
             phone.evaluate(() => document.documentElement.scrollWidth),
           )
           .toBeLessThanOrEqual(845);
+        const atmosphere = page.locator(".arena-atmosphere");
+        if (!game.card) {
+          await expect(atmosphere).toBeVisible();
+          await expect(atmosphere).toHaveCSS("pointer-events", "none");
+        }
+        const music = page.locator("audio[data-match-music]");
+        if (game.card) await expect(music).toHaveCount(0);
+        else {
+          await expect(music).toHaveAttribute("data-match-music", game.id);
+          await expect
+            .poll(
+              () =>
+                music.evaluate(
+                  (node: HTMLAudioElement) =>
+                    !node.paused && node.currentTime > 0 && !node.error,
+                ),
+              { timeout: 10_000 },
+            )
+            .toBe(true);
+          await expect(page.locator("html")).toHaveAttribute(
+            "data-sample-played",
+            "true",
+          );
+          if (game.id === "crown-capture") {
+            await bar.getByRole("button", { name: "Công cụ" }).click();
+            await bar.getByRole("button", { name: "Cài đặt" }).click();
+            const settings = page.getByRole("dialog", { name: "Cài đặt" });
+            const volume = settings.getByRole("slider", { name: "Nhạc nền" });
+            await volume.press("Home");
+            await expect
+              .poll(() =>
+                music.evaluate((node: HTMLAudioElement) => node.volume),
+              )
+              .toBe(0);
+            await volume.press("End");
+            await expect
+              .poll(() =>
+                music.evaluate((node: HTMLAudioElement) => node.volume),
+              )
+              .toBe(1);
+            await settings.getByRole("button", { name: "Đóng" }).click();
+          }
+        }
         await shot(page, "host-playing");
         await shot(phone, "phone-landscape");
 
@@ -180,6 +247,23 @@ for (const game of catalog) {
             ? ["Tiếp tục", "Về sảnh"]
             : ["Tiếp tục", "Chơi lại hiệp", "Về sảnh"],
         );
+        if (!game.card) {
+          await expect
+            .poll(() => music.evaluate((node: HTMLAudioElement) => node.paused))
+            .toBe(true);
+          await expect(atmosphere).toHaveAttribute("data-paused", "true");
+          await expect(atmosphere.locator("i").first()).toHaveCSS(
+            "animation-play-state",
+            "paused",
+          );
+        }
+        if (game.id === "poker-holdem") {
+          await bar.getByRole("button", { name: "Công cụ" }).click();
+          await bar.getByRole("button", { name: "Cài đặt" }).click();
+          const settings = page.getByRole("dialog", { name: "Cài đặt" });
+          await expect(settings).toBeVisible();
+          await settings.getByRole("button", { name: "Đóng" }).click();
+        }
         await shot(page, "host-paused");
         const before = room?.cards?.deadline;
         if (game.card) {
@@ -189,6 +273,10 @@ for (const game of catalog) {
         }
         await button(page, "Tiếp tục").click();
         await expect(pause).toBeVisible({ timeout: 12000 });
+        if (!game.card)
+          await expect
+            .poll(() => music.evaluate((node: HTMLAudioElement) => node.paused))
+            .toBe(false);
         if (game.card && before)
           await expect
             .poll(() => room?.cards?.deadline)
@@ -203,7 +291,19 @@ for (const game of catalog) {
           await replay.click();
           await expect(button(page, "Bắt đầu")).toBeVisible();
         }
+        const tools = bar.getByRole("button", { name: "Công cụ" });
+        if (await tools.isVisible()) await tools.click();
         await bar.getByRole("button", { name: "Về sảnh" }).click();
+        await expect(
+          page.getByRole("heading", { name: "Chọn game", exact: true }),
+        ).toBeVisible();
+        expect(room?.code).toBe(code);
+        expect(room?.seats.map((seat) => seat.name)).toEqual(
+          expect.arrayContaining(["Mèo Mướp", "Người chơi thứ hai"]),
+        );
+        await bar
+          .getByRole("button", { name: "Về phòng chờ", exact: true })
+          .click();
         await expect(button(page, "Chọn game")).toBeVisible();
         expect(errors).toEqual([]);
       } finally {

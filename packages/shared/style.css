@@ -1501,3 +1501,41 @@ details {
   background: var(--raised);
   font-size: .85rem;
 }
+
+.catalog-library {
+  grid-area: games;
+  min-width: 0;
+}
+.catalog-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+}
+.catalog-toolbar .catalog-categories { margin: 0; }
+.catalog-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: .88rem;
+  color: var(--muted);
+}
+.catalog-search input {
+  min-height: 42px;
+  width: min(220px, 100%);
+  padding: 5px 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.catalog-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 24px 12px;
+  border: 1px dashed var(--stroke);
+  border-radius: 14px;
+}

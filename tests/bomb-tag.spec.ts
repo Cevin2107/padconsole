@@ -27,7 +27,7 @@ test("Bomb Tag with a phone and a bot reaches results and rematches", async ({
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
     await expect(page.locator(".tag-hud")).toBeVisible();
     const fullscreen = phone.getByRole("button", {
-      name: "Mở tùy chọn toàn màn hình",
+      name: "Bật toàn màn hình", exact: true,
     });
     if (await fullscreen.isVisible()) {
       await fullscreen.tap();

@@ -55,6 +55,7 @@ test("Crown Capture votes, renders a full twelve-player 3D arena and reconnects 
     await expect(phone.locator(".capture-pad")).toBeVisible({
       timeout: 15_000,
     });
+    await expect.poll(() => world?.t ?? 0).toBeGreaterThan(0);
     await phone.getByRole("button", { name: /^DASH/ }).tap();
     await expect(phone.getByRole("button", { name: /^DASH/ })).toContainText(
       /\d\.\ds/,

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { colors, type World } from "../../packages/shared/model";
-import { effect, prefs } from "../../packages/shared/audio";
+import { sound, prefs } from "../../packages/shared/audio";
 import { paintTent, paintVenue } from "./art";
 import { baseRadius, powerLooks, supplyTimes, type Kind } from "./index";
 
@@ -79,7 +79,7 @@ export class GiftScene extends Phaser.Scene {
     for (const gift of s.ground) parcel(gift.x + 960, gift.y + 563 + Math.sin(time / 370 + gift.id) * 3, gift.kind, .82);
     if (s.supply.wave !== this.supplyWave) {
       this.supplyWave = s.supply.wave;
-      effect(715);
+      sound("alert");
     }
     for (const [id, label] of this.powerLabels)
       if (!s.powers.some(p => p.id === id)) {
@@ -145,7 +145,7 @@ export class GiftScene extends Phaser.Scene {
       const e = s.event, d = (world.t - e.at) / .62;
       if (e.id !== this.event) {
         this.event = e.id;
-        effect({ pick: 470, deposit: 830, steal: 280, punch: 145, gold: 1040 }[e.kind]);
+        sound(({ pick: "pickup", deposit: "score", steal: "alert", punch: "impact", gold: "score" } as const)[e.kind]);
         if (e.kind === "punch" && prefs.shake) this.cameras.main.shake(95, .0025);
       }
       for (let i = 0; i < 10; i++) {

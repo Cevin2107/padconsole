@@ -627,41 +627,34 @@ export function forkliftBot(w: World, p: Body): Input {
   const inBay = (item: { x: number; y: number }) =>
     Math.abs(item.x - bay.x) < 0.68 && Math.abs(item.y - bay.y) < 0.49;
   const alreadyDropping = (item: Cargo) => item.handler === p.id && inBay(item);
-  if (truck.target !== undefined && truck.load === undefined) {
-    const eligible = state.cargo.find((item) => item.id === truck.target);
-    if (
-      eligible &&
-      !alreadyDropping(eligible) &&
-      !state.racks.some(
-        (r) =>
-          Math.abs(r.x - eligible.x) < r.w / 2 + 0.75 &&
-          Math.abs(r.y - eligible.y) < r.d / 2 + 0.75,
-      )
-    )
-      return { ...idle, forkUp: true };
-  }
+  const canPickUp = (item: Cargo) =>
+    item.owner === undefined &&
+    item.delivered === undefined &&
+    item.on === undefined &&
+    !alreadyDropping(item);
 
+  const nearRack = (item: Cargo, margin: number) =>
+    state.racks.some(
+      (r) =>
+        Math.abs(r.x - item.x) < r.w / 2 + margin &&
+        Math.abs(r.y - item.y) < r.d / 2 + margin,
+    );
   const load = state.cargo.find((item) => item.id === truck.load);
   const tip = fork(p, truck);
-  const cargo =
-    load ??
-    state.cargo
-      .filter(
-        (item) =>
-          item.owner === undefined &&
-          item.delivered === undefined &&
-          item.on === undefined &&
-          !alreadyDropping(item) &&
-          !state.racks.some(
-            (r) =>
-              Math.abs(r.x - item.x) < r.w / 2 + 1 &&
-              Math.abs(r.y - item.y) < r.d / 2 + 1,
-          ),
-      )
-      .reduce<Cargo | undefined>((best, item) => {
-        const cost = (c: Cargo) => dist(tip, c) + dist(c, bay) * 0.25;
-        return !best || cost(item) < cost(best) ? item : best;
-      }, undefined);
+  let cargo = load;
+  if (!load) {
+    const available = state.cargo.filter(canPickUp);
+    const open = available.filter((item) => !nearRack(item, 1));
+    const aligned = available.find((item) => item.id === truck.target);
+    if (aligned && (!open.length || !nearRack(aligned, 0.75))) {
+      return { ...idle, forkUp: true };
+    }
+    const cost = (item: Cargo) => dist(tip, item) + dist(item, bay) * 0.25;
+    cargo = (open.length ? open : available).reduce<Cargo | undefined>(
+      (best, item) => (!best || cost(item) < cost(best) ? item : best),
+      undefined,
+    );
+  }
   if (!cargo) return idle;
   if (load && inBay(tip))
     return { ...idle, forkDown: Math.hypot(p.vx, p.vy) < 0.65 };

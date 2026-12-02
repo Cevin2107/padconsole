@@ -1,12 +1,18 @@
 import { test, expect, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
+import type { World } from "../packages/shared/model";
 test("two browser controllers, eight LAN clients, pause, reconnect, spectator and rematch", async ({
   browser,
   page,
   baseURL,
 }, info) => {
   const errors: string[] = [];
+  let world: World | undefined;
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("websocket", socket => socket.on("framereceived", ({ payload }) => {
+    if (typeof payload === "string" && payload.startsWith('42["world",'))
+      world = JSON.parse(payload.slice(2))[1] as World;
+  }));
   await page.goto("/");
   await expect(page.locator("code")).toBeVisible();
   await page.screenshot({ path: info.outputPath("sumo-lobby.png") });
@@ -55,17 +61,13 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
       phones[1].getByRole("dialog", { name: "Xoay ngang điện thoại" }),
     ).toBeVisible();
     await phones[1].setViewportSize({ width: 844, height: 390 });
-    await expect(
-      phones[1].getByText("Bạn có thể chơi ngay trong trình duyệt."),
-    ).toBeVisible();
-    await phones[1].getByRole("button", { name: "Bật toàn màn hình", exact: true }).tap();
     const fallback = phones[1].getByRole("dialog", { name: "Mở rộng tay cầm" });
     await expect(fallback.getByText(/Thêm vào MH chính/)).toBeVisible();
     await fallback.getByRole("button", { name: "Dùng hết vùng hiển thị" }).tap();
     await expect(fallback).toBeHidden();
     await expect(phones[1].locator(".controller-fullscreen")).toHaveAttribute("data-expanded", "true");
     const fullscreenPrompt = phones[0].getByRole("button", {
-      name: "Mở tùy chọn toàn màn hình",
+      name: "Bật toàn màn hình", exact: true,
     });
     const exitFullscreen = phones[0].getByRole("button", {
       name: "Thoát toàn màn hình",
@@ -95,6 +97,12 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
       .poll(() => phones[0].evaluate(() => Boolean(document.fullscreenElement)))
       .toBe(true);
     await expect(phones[0].locator(".stick")).toBeVisible({ timeout: 18000 });
+    await exitFullscreen.tap();
+    await expect(fullscreenPrompt).toBeVisible();
+    await fullscreenPrompt.tap();
+    await phones[0].getByRole("dialog", { name: "Mở rộng tay cầm" })
+      .getByRole("button", { name: "Chạm để bật toàn màn hình" }).tap();
+    await expect(exitFullscreen).toBeVisible();
     await expect(page.locator("canvas")).toBeVisible();
     await expect(page.locator(".sumo-flag")).toHaveCount(10);
     await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();
@@ -143,6 +151,13 @@ test("two browser controllers, eight LAN clients, pause, reconnect, spectator an
     await expect(ring.locator("span")).toHaveCSS(
       "transform",
       "matrix(1, 0, 0, 1, 30, 0)",
+    );
+    const fighter = world?.players.find(player => player.name === "Tay 0");
+    expect(fighter).toBeDefined();
+    const outward = Math.atan2(fighter!.y, fighter!.x);
+    await phones[0].mouse.move(
+      box.x + 96 + Math.cos(outward) * 60,
+      bottom + Math.sin(outward) * 60,
     );
     await expect(phones[0].getByText(/Khán giả/)).toBeVisible();
     await phones[0].mouse.up();

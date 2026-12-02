@@ -52,6 +52,17 @@ export function createTagFactory(textures: Phaser.Textures.TextureManager) {
       box(x + 19, y + 75, 12, 4, 2, "#67c8bd");
     }
   }
+  for (const x of [164, 1756]) {
+    const lamp = ctx.createRadialGradient(x, 183, 9, x, 183, 170);
+    lamp.addColorStop(0, "#8edfce70");
+    lamp.addColorStop(1, "#8edfce00");
+    ctx.fillStyle = lamp;
+    ctx.fillRect(x - 170, 14, 340, 340);
+    box(x - 61, 130, 122, 49, 10, "#263944", "#44646e");
+    box(x - 49, 146, 98, 12, 5, "#a7f1db");
+    for (const offset of [-40, -20, 0, 20, 40])
+      box(x + offset - 1, 145, 2, 15, 0, "#45776f");
+  }
 
   // Pipework crosses the two service galleries, behind the HUD.
   for (const y of [19, 106, 1041, 1063]) {

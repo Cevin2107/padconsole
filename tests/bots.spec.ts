@@ -102,33 +102,47 @@ test("Sumo supports one human with a bot and scores the surviving bot", async ({
 });
 
 for (const id of ["forklift-frenzy", "animal-kitchen", "zombie"] as const) {
-  test(`${id} drives bots added from the game lobby`, async ({ page }) => {
+  test(`${id} drives a bot in a mixed room`, async ({ page, baseURL }) => {
     let world: World | undefined;
     page.on("websocket", socket => socket.on("framereceived", ({ payload }) => {
       if (typeof payload === "string" && payload.startsWith('42["world",'))
         world = JSON.parse(payload.slice(2))[1] as World;
     }));
     await page.goto("/");
-    await page.getByRole("button", { name: "Chọn game", exact: true }).click();
-    await page.getByRole("button", { name: new RegExp(games[id].title) }).click();
-    await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
-    const add = page.getByRole("button", { name: "Thêm bot" });
-    await add.click();
-    await expect(page.locator(".chip")).toHaveCount(1);
-    await add.click();
-    await expect(page.locator(".chip")).toHaveCount(2);
-    await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
-    if (id === "animal-kitchen") {
-      await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
-      await page.getByRole("button", { name: "Vào bếp", exact: true }).click();
-    } else if (id === "zombie") {
-      await page.getByRole("button", { name: "Tiếp tục" }).click();
-      await page.getByRole("button", { name: /^Dễ/ }).click();
-      await page.getByRole("button", { name: "Tiếp tục" }).click();
+    const code = new URL(await page.locator("code").innerText()).searchParams.get("code")!;
+    const player = io(baseURL!, { forceNew: true, autoConnect: false });
+    try {
+      const admitted = new Promise<void>((resolve, reject) => {
+        player.on("connect", () =>
+          player.emit("hello", { role: "player", code, name: "Mai" }),
+        );
+        player.once("seat", () => { player.emit("ready", true); resolve(); });
+        player.once("problem", reject);
+        player.once("connect_error", reject);
+      });
+      player.connect();
+      await admitted;
+      await page.getByRole("button", { name: "Chọn game", exact: true }).click();
+      await page.getByRole("button", { name: new RegExp(games[id].title) }).click();
+      await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
+      await page.getByRole("button", { name: "Thêm bot" }).click();
+      await expect(page.locator(".chip")).toHaveCount(2);
+      await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
+      if (id === "animal-kitchen") {
+        await page.getByRole("button", { name: "Kết thúc bình chọn" }).click();
+        await page.getByRole("button", { name: "Vào bếp", exact: true }).click();
+      } else if (id === "zombie") {
+        await page.getByRole("button", { name: "Tiếp tục" }).click();
+        await page.getByRole("button", { name: /^Dễ/ }).click();
+        await page.getByRole("button", { name: "Tiếp tục" }).click();
+      }
+      await expect.poll(() => world?.players.some(p => !p.bot && p.online)).toBe(true);
+      await expect.poll(() =>
+        world?.players.some(p => p.bot && p.online && Math.hypot(p.vx, p.vy) > .5),
+        { timeout: 30_000 },
+      ).toBe(true);
+    } finally {
+      player.disconnect();
     }
-    await expect.poll(() =>
-      world?.players.filter(p => p.bot && Math.hypot(p.vx, p.vy) > .5).length ?? 0,
-      { timeout: 20_000 },
-    ).toBeGreaterThan(0);
   });
 }

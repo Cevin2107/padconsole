@@ -1,3 +1,10 @@
+:is(.joystick-split, .active-phone .pad, .card-phone button),
+:is(.joystick-split, .active-phone .pad, .card-phone button) * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 @media (orientation: landscape) {
   .active-phone:has(.joystick-split),
   .zi-phone:has(.zi-touch) {
@@ -16,7 +23,7 @@
       max(12px, env(safe-area-inset-right));
   }
 
-  .active-phone:has(> .controller-fullscreen[data-playing="true"]) > .topbar,
+  #root:has(> .controller-fullscreen[data-playing="true"]) .active-phone > .topbar,
   #root:has(> .controller-fullscreen[data-playing="true"]) .zi-phone-top {
     padding-right: calc(max(12px, env(safe-area-inset-right)) + 48px);
   }
@@ -347,7 +354,7 @@
   .gate-phone[data-rotate="true"] { animation: none; }
 }
 @media (orientation: landscape) {
-  .active-phone:has(> [data-expanded="true"]),
+  #root:has(> .controller-fullscreen[data-expanded="true"]) .active-phone,
   #root:has(> [data-expanded="true"]) .zi-phone:has(.zi-touch) {
     height: 100dvh;
   }

@@ -153,6 +153,20 @@ function facade(c: Context, project: Project, width: number, scale: number, gard
       }
     }
   }
+  c.beginPath();
+  c.moveTo(start.x, top + 11 * scale);
+  c.quadraticCurveTo(start.x + wall / 2, top + 52 * scale, end.x, top + 11 * scale);
+  c.strokeStyle = "#342830";
+  c.lineWidth = 2 * scale;
+  c.stroke();
+  for (let i = 1; i <= 12; i++) {
+    const t = i / 13, lx = start.x + wall * t, ly = top + (11 + 82 * t * (1 - t)) * scale;
+    const lamp = c.createRadialGradient(lx, ly + 4 * scale, 1 * scale, lx, ly + 4 * scale, 17 * scale);
+    lamp.addColorStop(0, "#ffe4a270");
+    lamp.addColorStop(1, "#ffe4a200");
+    oval(c, lx, ly + 4 * scale, 17 * scale, 17 * scale, lamp);
+    oval(c, lx, ly + 5 * scale, 3 * scale, 4 * scale, "#fff1bc");
+  }
   const roof = c.createLinearGradient(0, top - 21 * scale, 0, top + 18 * scale);
   roof.addColorStop(0, garden ? "#8bc4ad" : "#b37665");
   roof.addColorStop(.63, garden ? "#476f6e" : "#713f54");

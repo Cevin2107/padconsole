@@ -4,7 +4,7 @@ import { games, playableGameIds } from "../packages/shared/registry";
 test("suggests a role and lets either device switch, validate a code and choose an avatar", async ({
   browser,
   page,
-}) => {
+}, info) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto("/");
   const join = new URL(await page.locator("code").innerText());
@@ -64,11 +64,26 @@ test("suggests a role and lets either device switch, validate a code and choose 
     const miniGames = page.locator(".catalog-layout .game:not(.game-card-table) > strong");
     const titles = playableGameIds.map((id) => games[id].title);
     await expect(miniGames).toHaveText(titles);
+    const search = page.getByRole("searchbox", { name: "Tìm game" });
+    await page.getByRole("button", { name: "Trò chơi bài", exact: true }).click();
+    await search.fill("tien len");
+    await expect(page.locator(".game-card-table > strong")).toHaveText([
+      "Tiến lên miền Nam",
+      "Tiến lên miền Bắc",
+    ]);
+    await expect(miniGames).toHaveCount(0);
+    await search.fill("khong-co-game-nay");
+    await expect(page.getByText("Không tìm thấy trò chơi phù hợp.")).toBeVisible();
+    await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+    await expect(miniGames).toHaveText(titles);
+    await page.screenshot({ path: info.outputPath("game-catalog.png"), animations: "disabled" });
     await page.getByRole("button", { name: "Thêm bot" }).click();
     await expect(
       page.getByRole("status").filter({ hasText: /Đã thêm Bot/ }),
     ).toBeVisible();
     await expect(miniGames).toHaveText(titles);
+    await expect(phone.getByRole("dialog", { name: "Xoay ngang điện thoại" })).toBeVisible();
+    await phone.setViewportSize({ width: 844, height: 390 });
     await phone.getByRole("button", { name: "Sẵn sàng", exact: true }).click();
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();

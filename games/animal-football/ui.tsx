@@ -7,7 +7,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from "react";
-import { socket, nextInputSequence } from "../../packages/shared/client";
+import { socket, sendControllerInput } from "../../packages/shared/client";
 import { Avatar } from "../../packages/shared/chrome";
 import {
   neutral,
@@ -287,7 +287,7 @@ export function FootballPad({ hud }: { hud?: FootballHud }) {
   const send = (value?: Input, cancelShot = false) => {
     const buttons = [...active.current.values()];
     if (socket.connected)
-      socket.volatile.emit("input", {
+      sendControllerInput({
         ...(value ?? {
           ...offsets.current,
           shoot: buttons.includes("shoot"),
@@ -295,7 +295,6 @@ export function FootballPad({ hud }: { hud?: FootballHud }) {
           action: buttons.includes("pass"),
           footballSkill: buttons.includes("skill"),
         }),
-        seq: nextInputSequence(),
         cancelShot: value?.cancelShot || cancelShot,
       });
   };

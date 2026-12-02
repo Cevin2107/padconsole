@@ -28,7 +28,8 @@ function note(
   volume: number,
   type: OscillatorType = "sine",
 ) {
-  if (!ctx || ctx.state !== "running" || volume <= 0 || prefs.master <= 0) return;
+  if (!ctx || ctx.state !== "running" || volume <= 0 || prefs.master <= 0)
+    return;
   const o = ctx.createOscillator(),
     g = ctx.createGain();
   o.type = type;
@@ -54,41 +55,110 @@ export function effect(f = 310) {
 export function motorAudio() {
   const audio = ctx;
   if (!audio || audio.state !== "running") return;
-  const motor = audio.createOscillator(), volume = audio.createGain(), filter = audio.createBiquadFilter();
+  const motor = audio.createOscillator(),
+    volume = audio.createGain(),
+    filter = audio.createBiquadFilter();
   motor.type = "sawtooth";
   motor.frequency.value = 38;
   filter.type = "lowpass";
   filter.frequency.value = 145;
   volume.gain.value = 0;
-  motor.connect(filter); filter.connect(volume); volume.connect(audio.destination);
+  motor.connect(filter);
+  filter.connect(volume);
+  volume.connect(audio.destination);
   motor.start();
   return {
     set(speed: number) {
-      motor.frequency.setTargetAtTime(38 + speed * .14, audio.currentTime, .09);
-      volume.gain.setTargetAtTime(Math.min(1, speed / 120) * prefs.sfx * prefs.master * .035, audio.currentTime, .13);
+      motor.frequency.setTargetAtTime(
+        38 + speed * 0.14,
+        audio.currentTime,
+        0.09,
+      );
+      volume.gain.setTargetAtTime(
+        Math.min(1, speed / 120) * prefs.sfx * prefs.master * 0.035,
+        audio.currentTime,
+        0.13,
+      );
     },
-    stop() { motor.stop(); motor.disconnect(); filter.disconnect(); volume.disconnect(); },
+    stop() {
+      motor.stop();
+      motor.disconnect();
+      filter.disconnect();
+      volume.disconnect();
+    },
   };
 }
-export function music(urgent = false, island = false) {
-  let i = 0;
-  const sequence = island
-    ? [
-        220, 261.63, 293.66, 329.63, 392, 329.63, 293.66, 261.63, 196, 220,
-        293.66, 329.63, 392, 329.63, 261.63, 220,
-      ]
-    : [
-        196, 294, 392, 330, 220, 330, 440, 392, 174.6, 261.6, 349, 294, 196,
-        247, 294, 392,
-      ];
-  const timer = setInterval(
-    () =>
-      note(
-        sequence[i++ % sequence.length] * (urgent ? 1.25 : 1),
-        urgent ? 0.16 : 0.27,
-        prefs.music,
-      ),
-    urgent ? 205 : 310,
-  );
-  return () => clearInterval(timer);
+const soundFallback = {
+  countdown: 330,
+  start: 660,
+  finish: 420,
+  pickup: 740,
+  impact: 150,
+  failure: 230,
+  score: 880,
+  alert: 500,
+  dash: 215,
+  cargo: 480,
+  kitchen: 460,
+  slash: 570,
+  tile: 390,
+} as const;
+type Sound = keyof typeof soundFallback;
+const samples = new Map<Sound, AudioBuffer>();
+const pendingSounds = new Set<Sound>();
+const lastSound = new Map<Sound, number>();
+
+export function prepareSounds() {
+  const audio = ctx;
+  if (!audio) return;
+  for (const name of Object.keys(soundFallback) as Sound[]) {
+    if (pendingSounds.has(name)) continue;
+    pendingSounds.add(name);
+    void fetch("/audio/sfx/" + name + ".ogg")
+      .then((response) => {
+        if (!response.ok) throw Error("Sound unavailable");
+        return response.arrayBuffer();
+      })
+      .then((bytes) => audio.decodeAudioData(bytes))
+      .then((buffer) => {
+        samples.set(name, buffer);
+      })
+      .catch(() => {});
+  }
+}
+
+export function sound(name: Sound) {
+  const audio = ctx;
+  if (!audio || audio.state !== "running" || !prefs.master || !prefs.sfx)
+    return;
+  if (audio.currentTime - (lastSound.get(name) ?? -1) < 0.075) return;
+  lastSound.set(name, audio.currentTime);
+  const buffer = samples.get(name);
+  if (!buffer) return effect(soundFallback[name]);
+  const source = audio.createBufferSource();
+  const gain = audio.createGain();
+  source.buffer = buffer;
+  gain.gain.value = prefs.master * prefs.sfx * 0.62;
+  source.connect(gain);
+  gain.connect(audio.destination);
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+  };
+  source.start();
+}
+
+const preferenceListeners = new Set<() => void>();
+export function onAudioPreferences(listener: () => void) {
+  preferenceListeners.add(listener);
+  return () => {
+    preferenceListeners.delete(listener);
+  };
+}
+
+export function saveAudioPreferences() {
+  try {
+    localStorage.setItem("arena.audio", JSON.stringify(prefs));
+  } catch {}
+  preferenceListeners.forEach((listener) => listener());
 }

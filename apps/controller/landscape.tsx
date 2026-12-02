@@ -39,7 +39,6 @@ export function LandscapeController({
   const open = mustRotate || prompt;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const activeFullscreen = fullscreen || expanded || standalone();
 
   useEffect(() => {
     const touch = matchMedia("(any-pointer: coarse)");
@@ -49,15 +48,21 @@ export function LandscapeController({
       setLandscape(orientation.matches);
     };
     const changed = () => setFullscreen(isFullscreen());
+    const rotated = (event: MediaQueryListEvent) => {
+      update();
+      setFailed(false);
+      setPrompt(event.matches && touch.matches && !isFullscreen() &&
+        sessionStorage.getItem("pad-expanded") !== "true" && !standalone());
+    };
     touch.addEventListener("change", update);
-    orientation.addEventListener("change", update);
+    orientation.addEventListener("change", rotated);
     page.addEventListener("fullscreenchange", changed);
     page.addEventListener("webkitfullscreenchange", changed);
     update();
     changed();
     return () => {
       touch.removeEventListener("change", update);
-      orientation.removeEventListener("change", update);
+      orientation.removeEventListener("change", rotated);
       page.removeEventListener("fullscreenchange", changed);
       page.removeEventListener("webkitfullscreenchange", changed);
     };
@@ -103,21 +108,10 @@ export function LandscapeController({
   const label = fullscreen || expanded ? "Thoát toàn màn hình" : "Bật toàn màn hình";
   return (
     <>
-      {!standalone() && (
         <button className="secondary controller-fullscreen" data-playing={playing && !rotate}
           data-expanded={expanded} aria-label={label} title={label} onClick={openOptions}>
           <span aria-hidden="true">{fullscreen || expanded ? "↙" : "⛶"}</span>
         </button>
-      )}
-      {preparing && mobile && landscape && !activeFullscreen && !open && (
-        <aside className="controller-prompt">
-          {canFullscreen ? (
-            <button className="primary" onClick={openOptions}>Mở tùy chọn toàn màn hình</button>
-          ) : (
-            <p>Bạn có thể chơi ngay trong trình duyệt.</p>
-          )}
-        </aside>
-      )}
       {!(rotate && playing) && children}
       <dialog ref={dialog} className="controller-gate controller-modal" aria-labelledby={heading}
         onCancel={(event) => {
@@ -125,9 +119,9 @@ export function LandscapeController({
           if (!mustRotate) setPrompt(false);
         }}>
         <div className="controller-gate-content">
-          <div className="gate-phone" data-rotate={rotate} aria-hidden="true" />
-          <h1 id={heading}>{rotate ? "Xoay ngang điện thoại" : "Mở rộng tay cầm"}</h1>
-          {rotate ? (
+          <div className="gate-phone" data-rotate={mustRotate} aria-hidden="true" />
+          <h1 id={heading}>{mustRotate ? "Xoay ngang điện thoại" : "Mở rộng tay cầm"}</h1>
+          {mustRotate ? (
             <>
               <p>Cầm điện thoại theo chiều ngang. Tay cầm sẽ tự mở khi bạn xoay máy.</p>
               <div className="rotate-help">

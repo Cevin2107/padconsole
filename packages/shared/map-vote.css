@@ -52,36 +52,6 @@
 .map-vote-phone .kart-preview {
   max-height: 27svh;
 }
-.host-invite {
-  position: relative;
-}
-.host-invite summary {
-  cursor: pointer;
-  font-weight: 700;
-  padding: 8px;
-}
-.host-invite .connect-card {
-  position: absolute;
-  z-index: 8;
-  top: 100%;
-  right: 0;
-  width: min(315px, 85vw);
-  box-shadow: 0 10px 32px #0007;
-}
-.host-invite .qr {
-  width: 142px;
-  height: 142px;
-}
-.host-invite-floating {
-  position: fixed;
-  z-index: 20;
-  top: max(8px, env(safe-area-inset-top));
-  right: max(8px, env(safe-area-inset-right));
-  border: 1px solid var(--stroke);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--surface), transparent 12%);
-  font-size: 0.78rem;
-}
 .arena-map-vote {
   padding-inline: clamp(12px, 2vw, 24px);
 }
@@ -267,4 +237,16 @@
     font-size: 0.8rem;
     line-height: 1.15;
   }
+}
+
+@media (orientation: landscape) and (max-height: 550px) {
+  .phone.map-vote-phone { position: relative; width: 100%; }
+  #root:has(> .map-vote-phone) > .controller-fullscreen {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    bottom: auto;
+    width: 36px;
+    height: 36px;
+  }
+  .map-vote-phone .arena-map-vote header { min-height: 34px; padding-right: 45px; }
 }

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Avatar } from "../../packages/shared/chrome";
-import { nextInputSequence, socket } from "../../packages/shared/client";
+import { sendControllerInput, socket } from "../../packages/shared/client";
 import { useControllerInput } from "../../packages/shared/controller-input";
 import { Joystick, useJoystick } from "../../packages/shared/joystick";
 import {
@@ -87,10 +87,7 @@ export function ForkliftPad({ hud }: { hud?: ForkliftHud }) {
   const input = useRef<Input>(neutral());
   const send = (reliable = false) => {
     if (socket.connected)
-      (reliable ? socket : socket.volatile).emit("input", {
-        ...input.current,
-        seq: nextInputSequence(),
-      });
+      sendControllerInput(input.current, reliable);
   };
   const joystick = useJoystick((x, y, edge) => {
     Object.assign(input.current, { x, y });
