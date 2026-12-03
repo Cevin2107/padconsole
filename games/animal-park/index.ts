@@ -6,7 +6,7 @@ const gravity = 1450, jumpSpeed = 515;
 type Runner = { support: number; coyote: number; buffer: number; held: boolean; input: Input; inDoor: boolean; ping: number; rides: number; boarding: number };
 export type ParkState = {
   world: ParkWorldId; signals: Record<string, boolean>; padLoads: Record<string, number>; cargo: Record<string, number>;
-  liftClock: Record<number, number>; liftLoads: Record<number, number>; liftReadyAt: Record<number, number>;
+  liftClock: Record<number, number>; liftLoads: Record<number, number>;
   index: number; level: ParkLevel; entered: number; tries: number; totalTries: number; cleared: number;
   transition?: { kind: "clear" | "retry"; until: number }; waiting: boolean; runners: Record<number, Runner>;
   keys: { x: number; y: number; owner?: number }[]; door: boolean; gateOpen: boolean; onPlate: number;
@@ -15,7 +15,7 @@ export type ParkState = {
 export function setupPark(w: World, index = 0, previous?: ParkState, retry = false, world: ParkWorldId = previous?.world ?? "meadow") {
   const level = parkLevel(index, w.players.length, world);
   w.park = {
-    world, signals: {}, padLoads: {}, cargo: Object.fromEntries((level.cargo ?? []).map(c => [c.id, c.x])), liftClock: {}, liftLoads: {}, liftReadyAt: {},
+    world, signals: {}, padLoads: {}, cargo: Object.fromEntries((level.cargo ?? []).map(c => [c.id, c.x])), liftClock: {}, liftLoads: {},
     index, level, entered: w.t, tries: retry ? previous!.tries + 1 : 1, totalTries: (previous?.totalTries ?? 0) + 1,
     cleared: previous?.cleared ?? 0, waiting: false, runners: {}, keys: level.keys.map(([x, y]) => ({ x, y })),
     door: false, gateOpen: false, onPlate: 0, boxX: level.box?.x, boxY: level.box?.y, best: previous?.best ?? {},
@@ -92,7 +92,7 @@ function supportPlatform(s: ParkState, player: Body) {
 function solveRope(w: World, s: ParkState, floors: Platform[]) {
   const length = s.level.rope!;
   function moveX(p: Body, dx: number) {
-    let x = Math.max(54, Math.min(1538, p.x + dx));
+    let x = Math.max(54, Math.min((s.level.width ?? 1600) - 62, p.x + dx));
     const gate = s.level.plate;
     if (gate && !s.gateOpen && p.y > 492) x = stopAt(p.x, x, gate.gate, halfWidth);
     for (const barrier of s.level.gates ?? []) {
@@ -142,7 +142,6 @@ export function updatePark(w: World, dt: number) {
     s.entered += dt;
     w.limit += dt;
     if (s.transition) s.transition.until += dt;
-    for (const index of Object.keys(s.liftReadyAt)) s.liftReadyAt[Number(index)] += dt;
     return;
   }
   if (s.transition) {
@@ -158,15 +157,7 @@ export function updatePark(w: World, dt: number) {
     const phase = s.liftClock[i] ?? 0;
     const load = w.players.filter(p => supportPlatform(s, p) === i).length;
     s.liftLoads[i] = load;
-    if (load > platform.riders.max || (phase === 0 && load < platform.riders.min)) {
-      delete s.liftReadyAt[i];
-      return;
-    }
-    if (phase === 0 && platform.rise && platform.riders.max > platform.riders.min) {
-      const readyAt = (s.liftReadyAt[i] ??= w.t + .9);
-      if (w.t < readyAt && load < platform.riders.max) return;
-    }
-    delete s.liftReadyAt[i];
+    if (phase === 0 && load !== platform.riders) return;
     const next = phase + dt * 1.06;
     s.liftClock[i] = next >= Math.PI * 2 ? 0 : next;
   });
@@ -199,7 +190,7 @@ export function updatePark(w: World, dt: number) {
       runner.support = -1;
       event(s, w, "jump");
     }
-    p.x = Math.max(54, Math.min(1538, p.x + p.vx * dt));
+    p.x = Math.max(54, Math.min((s.level.width ?? 1600) - 62, p.x + p.vx * dt));
     if (s.level.plate && !s.gateOpen && p.y > 492) {
       const gate = s.level.plate.gate;
       if (oldX <= gate && p.x > gate - halfWidth) p.x = gate - halfWidth;

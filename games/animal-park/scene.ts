@@ -2,7 +2,7 @@ import type { World } from "../../packages/shared/model";
 import { colors } from "../../packages/shared/model";
 import { effect } from "../../packages/shared/audio";
 import { parkTraffic, slabs } from "./index";
-import type { ParkLevel, ParkWorldId, Platform } from "./levels";
+import { parkCameraTarget, type ParkLevel, type ParkWorldId, type Platform } from "./levels";
 import { drawTown } from "./town-art";
 import { drawCity } from "./city-art";
 
@@ -63,11 +63,14 @@ export function drawMeadow(g: CanvasRenderingContext2D, time: number, level: Par
   for (const floor of level.platforms) drawPlatform(g, floor, time);
 }
 
-export function drawParkWorld(g: CanvasRenderingContext2D, time: number, level: ParkLevel, world: ParkWorldId) {
+export function drawParkWorld(g: CanvasRenderingContext2D, time: number, level: ParkLevel, world: ParkWorldId, camera = 0) {
   if (world === "meadow") return drawMeadow(g, time, level);
   if (world === "town") drawTown(g, time);
-  else drawCity(g, time);
+  else drawCity(g, time, camera);
+  g.save();
+  g.translate(-camera, 0);
   for (const platform of level.platforms) drawPlatform(g, platform, time, world);
+  g.restore();
 }
 
 function drawPlatform(g: CanvasRenderingContext2D, f: Platform, time: number, world: ParkWorldId = "meadow") {
@@ -138,12 +141,20 @@ export function createParkRenderer(parent: HTMLElement) {
     g.fillStyle = color; g.fillText(value, x, y);
   };
   const positions = new Map<number, { x: number; y: number }>();
+  let camera = 0, stage = "";
   function paint(now: number) {
     frame = requestAnimationFrame(paint);
     const w = world, s = w?.park;
     if (!w || !s) return;
     const time = now / 1000;
-    drawParkWorld(g, time, { ...s.level, platforms: slabs(s, w.t) }, s.world);
+    const stageKey = s.world + ":" + s.index + ":" + s.tries;
+    if (stage !== stageKey) { stage = stageKey; camera = 0; }
+    const target = parkCameraTarget(s.level.width ?? 1600, w.players);
+    camera += (target - camera) * .085;
+    canvas.dataset.cameraX = String(Math.round(camera));
+    drawParkWorld(g, time, { ...s.level, platforms: slabs(s, w.t) }, s.world, camera);
+    g.save();
+    g.translate(-camera, 0);
     const [x, floor] = s.level.exit;
     box(x - 54, floor - 133, 108, 138, 23, "#496b63");
     box(x - 48, floor - 137, 96, 136, 21, "#d6a56d");
@@ -195,10 +206,9 @@ export function createParkRenderer(parent: HTMLElement) {
     for (const [i, floor] of slabs(s, w.t).entries()) {
       if (!floor.riders) continue;
       const count = s.liftLoads[i] ?? 0;
-      const status = count > floor.riders.max ? "QUÁ TẢI" : (s.liftClock[i] ?? 0) > 0 ? "ĐANG CHẠY" :
-        count < floor.riders.min ? "CHỜ ĐỦ NGƯỜI" : s.liftReadyAt?.[i] !== undefined ? "ĐANG ĐÓN THÊM" : "SẴN SÀNG";
-      text(status + " · " + count + "/" + floor.riders.min + "–" + floor.riders.max,
-        floor.x + floor.w / 2, floor.y + 50, 18, count > floor.riders.max ? "#7a3539" : "#344054");
+      const required = typeof floor.riders === "number" ? floor.riders : w.players.length;
+      const status = (s.liftClock[i] ?? 0) > 0 ? "ĐANG CHẠY" : count === required ? "SẴN SÀNG" : "CHỜ ĐỦ NGƯỜI";
+      text(status + " · " + count + "/" + required, floor.x + floor.w / 2, floor.y + 50, 18);
     }
     for (const car of parkTraffic(s, w.t)) {
       box(car.at - 53, car.y - 37, 106, 30, 11, car.safe ? "#829ab5" : "#d98477");
@@ -260,6 +270,7 @@ export function createParkRenderer(parent: HTMLElement) {
       box(0, -3, 26, 7, 3, "#ffe474"); box(15, -3, 6, 13, 2, "#ffd55f");
       g.restore();
     }
+    g.restore();
     if (s.event && s.event.at !== event) {
       event = s.event.at; effect({ jump: 405, key: 810, clear: 930, retry: 180, gate: 540 }[s.event.kind]);
     }

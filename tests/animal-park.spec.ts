@@ -6,6 +6,7 @@ for (const chapter of ["town", "city"] as const)
 test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, baseURL }, info) => {
   const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
   const peers: Socket[] = [];
+  const peerIds = new Map<Socket, number>();
   let world: World | undefined;
   page.on("websocket", ws => ws.on("framereceived", ({ payload }) => {
     if (typeof payload === "string" && payload.startsWith('42["world",')) world = JSON.parse(payload.slice(2))[1];
@@ -24,7 +25,7 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
       peers.push(peer);
       peer.on("connect", () => peer.emit("hello", { role: "player", code, name: "Bạn " + i }));
       peer.once("problem", reject);
-      peer.once("seat", () => { peer.emit("ready", true); resolve(); });
+      peer.once("seat", ({ id }) => { peerIds.set(peer, id); peer.emit("ready", true); resolve(); });
       peer.connect();
     })));
     await expect(page.locator(".chip")).toHaveCount(8);
@@ -40,7 +41,7 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
     await expect(page.getByRole("button", { name: /Giao hàng đúng chỗ/ })).toBeVisible();
     await shot(page, "00-thi-tran-chon-man");
     if (chapter === "city") await page.getByRole("button", { name: /Thành phố nhộn nhịp.*Quá tải/ }).click();
-    const selection = page.getByRole("button", { name: chapter === "city" ? /Thang máy quá tải/ : /Cầu của tình bạn/ });
+    const selection = page.getByRole("button", { name: chapter === "city" ? /Thang máy cả đội/ : /Cầu của tình bạn/ });
     await selection.click();
     await expect(selection).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".park-levels button")).toHaveCount(6);
@@ -78,7 +79,21 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
       await expect.poll(() => world?.players[0].x ?? 0, { intervals: [25] }).toBeGreaterThan(515);
       await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect.poll(() => world?.park?.liftLoads[1]).toBe(1);
-      await expect.poll(() => world?.players[0].y ?? 705).toBeLessThan(545);
+      expect(world?.park?.liftClock[1] ?? 0).toBe(0);
+      const board = () => {
+        for (const peer of peers) {
+          const p = world?.players.find(player => player.id === peerIds.get(peer));
+          peer.emit("input", { x: (p?.x ?? 0) < 560 ? 1 : 0, y: 0, action: false });
+        }
+      };
+      const timer = setInterval(board, 55);
+      try {
+        await expect.poll(() => world?.park?.liftLoads[1]).toBe(8);
+        await expect.poll(() => world?.players[0].y ?? 705).toBeLessThan(545);
+      } finally {
+        clearInterval(timer);
+        for (const peer of peers) peer.emit("input", { x: 0, y: 0, action: false });
+      }
       await shot(page, "05-thang-may-dang-nang");
       return;
     }

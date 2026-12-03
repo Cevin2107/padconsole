@@ -1,9 +1,10 @@
-export interface Platform { x: number; y: number; w: number; h: number; travel?: number; rise?: number; signal?: string; disabled?: boolean; riders?: { min: number; max: number }; requiredRide?: boolean }
+export interface Platform { x: number; y: number; w: number; h: number; travel?: number; rise?: number; signal?: string; disabled?: boolean; riders?: number | "team"; requiredRide?: boolean }
 export interface TownSwitch { id: string; x: number; y: number; width: number; need: number; latch?: boolean; cargo?: string; requires?: string }
 export interface TownCargo { id: string; x: number; y: number; need: number; min: number; max: number }
 export interface TownGate { x: number; top: number; bottom: number; signals: string[] }
 export interface ParkLevel {
   title: string; hint: string; platforms: Platform[]; keys: [number, number][];
+  width?: number;
   exit: [number, number]; plate?: { x: number; y: number; w: number; gate: number; need: number };
   box?: { x: number; y: number; need: number; dock?: number }; rope?: number;
   spawn?: { x: number; y: number; spacing?: number };
@@ -71,14 +72,14 @@ const town: readonly ParkLevel[] = [
 ];
 
 const city: readonly ParkLevel[] = [
-  { title: "Thang máy quá tải", hint: "Chia nhóm đi thang máy. Nếu thang quá tải, một nửa đội bước xuống.", platforms: [
-    street, { ...step(480, 702, 186), rise: 241, riders: { min: 1, max: 1 }, requiredRide: true }, step(675, 461, 245), step(915, 392, 254), step(1165, 319, 371),
+  { title: "Thang máy cả đội", hint: "Chờ cả đội lên thang rồi cùng lên các tầng để lấy chìa.", platforms: [
+    street, { ...step(480, 702, 220), rise: 241, riders: "team", requiredRide: true }, step(711, 461, 209), step(915, 392, 254), step(1165, 319, 371),
   ], keys: [[795, 415]], exit: [1436, 319], rope: 345 },
   { title: "Đèn xanh, đèn đỏ", hint: "Giữ công tắc A để dừng xe ở ngã tư. Người qua trước bật B để khóa đèn đỏ.", platforms: [street, step(1139, 633, 205)],
     keys: [[1245, 578]], exit: [1475, 705], traffic: [{ x: 705, y: 705, span: 255, speed: 2.9, stop: "A" }],
     switches: [{ id: "A", x: 480, y: 705, width: 85, need: 1 }, { id: "B", x: 895, y: 705, width: 80, need: 1, latch: true, requires: "A" }], required: ["B"], rope: 480 },
   { title: "Chuyến xe buýt cuối cùng", hint: "Tập trung cả đội lên xe. Xe chỉ rời bến khi đủ người.", platforms: [
-    slab(45, 705, 559), slab(1051, 705, 497), { ...step(570, 693, 238), travel: 264, riders: { min: 2, max: 8 }, requiredRide: true }, step(1094, 631, 205),
+    slab(45, 705, 559), slab(1051, 705, 497), { ...step(570, 693, 238), travel: 264, riders: "team", requiredRide: true }, step(1094, 631, 205),
   ], keys: [[1180, 584]], exit: [1468, 705] },
   { title: "Tòa nhà hai mặt", hint: "Hai nhóm lên sân chung. Nhấn công tắc phía mình để mở đường cho nhóm kia.", platforms: [
     street, step(502, 632, 184), step(914, 630, 184), step(562, 560, 476), step(703, 486, 193),
@@ -89,11 +90,14 @@ const city: readonly ParkLevel[] = [
     street, step(429, 637, 278), { ...step(667, 623, 193), signal: "A", travel: 232, rise: 196, requiredRide: true }, step(1062, 425, 255), step(347, 564, 208),
   ], keys: [[1177, 374], [454, 517]], exit: [145, 705],
     switches: [{ id: "A", x: 521, y: 637, width: 122, need: 2, latch: true }], required: ["A"] },
-  { title: "Cuộc đua lên sân thượng", hint: "Mở tuyến cần cẩu từ tầng giữa, lấy hai chìa rồi leo tiếp lên cửa sân thượng.", platforms: [
-    street, step(423, 638, 190), { ...step(587, 627, 179), rise: 182, riders: { min: 1, max: 8 }, requiredRide: true }, step(758, 450, 304),
-    { ...step(1012, 439, 167), travel: 217, rise: 115, signal: "A", requiredRide: true }, step(1327, 324, 212), step(1117, 253, 267),
-  ], keys: [[890, 404],[1250, 201]], exit: [1174, 253],
-    switches: [{ id: "A", x: 890, y: 450, width: 122, need: 2, latch: true }], required: ["A"] },
+  { title: "Cuộc đua lên sân thượng", width: 2660, hint: "Cả đội lên thang → bật A để đi cần cẩu → vượt mái và cùng bật B ở khu phía đông.", platforms: [
+    street, step(423, 638, 190), { ...step(587, 627, 179), rise: 182, riders: "team", requiredRide: true }, step(758, 450, 304),
+    { ...step(1012, 439, 167), travel: 217, rise: 115, signal: "A", requiredRide: true }, step(1327, 324, 249),
+    step(1680, 373, 146), step(1930, 424, 267), step(2289, 349, 323),
+  ], keys: [[890, 404],[1533, 274],[2380, 302]], exit: [2510, 349],
+    switches: [{ id: "A", x: 890, y: 450, width: 122, need: 2, latch: true },
+      { id: "B", x: 1990, y: 424, width: 148, need: 2, latch: true }],
+    gates: [{ x: 2440, top: 85, bottom: 349, signals: ["B"] }], required: ["A", "B"] },
 ];
 
 export const parkWorlds = [
@@ -117,11 +121,13 @@ export function parkLevel(index: number, players: number, world?: ParkWorldId): 
     cargo: level.cargo?.map(cargo => ({ ...cargo, need: weight(cargo.need) })),
     switches: level.switches?.map(pad => chapter.id === "town" && pad.id === "A" && index === 3 ?
       { ...pad, need: players >= 6 ? 3 : players >= 4 ? 2 : 1 } : pad),
-    platforms: chapter.id === "city" && (index === 0 || index === 2)
-      ? level.platforms.map(p => p.riders ? { ...p, riders: index === 0
-        ? { min: 1, max: Math.ceil(players / 2) }
-        : { min: players, max: players } } : p)
-      : level.platforms,
+    platforms: level.platforms.map(p => p.riders === "team" ? { ...p, riders: players } : p),
   };
 }
 
+export function parkCameraTarget(width: number, positions: readonly { x: number }[]) {
+  if (width <= 1600 || !positions.length) return 0;
+  const front = Math.max(...positions.map(p => p.x));
+  const rear = Math.min(...positions.map(p => p.x));
+  return Math.max(0, Math.min(width - 1600, Math.max(front - 1000, rear - 800), rear - 100));
+}

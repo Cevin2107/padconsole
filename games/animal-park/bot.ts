@@ -49,7 +49,7 @@ export function parkBot(w: World, p: Body): Input {
     if (!forward.length) return neutral();
   } else if (ride) {
     // Wait for the deck to return, and queue outside if this trip already has enough riders.
-    const max = ride.riders?.max ?? w.players.length;
+    const max = typeof ride.riders === "number" ? ride.riders : w.players.length;
     const queued = bots.filter(q => q.x <= ride.x + ride.w && !s.runners[q.id].inDoor);
     const beforeMe = Math.max(0, queued.indexOf(p));
     const canBoard = Math.abs(p.y - ride.y) < 36 && beforeMe < max;

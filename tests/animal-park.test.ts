@@ -3,7 +3,7 @@ import { newWorld, tick } from "../packages/shared/physics";
 import { maps, neutral } from "../packages/shared/model";
 import { animalPark, setupPark, slabs } from "../games/animal-park";
 import { parkBot } from "../games/animal-park/bot";
-import { parkLevel, parkWorlds } from "../games/animal-park/levels";
+import { parkCameraTarget, parkLevel, parkWorlds } from "../games/animal-park/levels";
 
 const field = (count: number, index = 0) => {
   const w = newWorld(Array.from({ length: count }, (_, id) => ({ id, name: "P" + id, ready: true, online: true })),
@@ -256,27 +256,20 @@ it.each([2, 8])("delivers both matching crates and escapes with %i coordinated p
 });
 
 
-it.each([2, 8])("splits an overloaded city elevator and carries the correct load to the next floor", count => {
+it.each([2, 4, 8])("the elevator waits for the exact full team and carries every rider", count => {
   const w = field(count);
   setupPark(w, 0, undefined, false, "city");
   const s = w.park!, lift = s.level.platforms[1];
-  for (const p of w.players) Object.assign(p, { x: 560, y: lift.y });
-  for (let i = 0; i < 40; i++) tick(w, animalPark, new Map());
-  expect(s.liftLoads[1]).toBe(count);
+  for (const p of w.players.slice(0, -1)) Object.assign(p, { x: 560, y: lift.y });
+  w.players[count - 1].x = 445;
+  for (let i = 0; i < 150; i++) tick(w, animalPark, new Map());
+  expect(s.liftLoads[1]).toBe(count - 1);
   expect(slabs(s, w.t)[1].y).toBe(lift.y);
-  for (const p of w.players.slice(lift.riders!.max)) p.x = 420;
+  Object.assign(w.players[count - 1], { x: 565, y: lift.y });
   for (let i = 0; i < 170; i++) tick(w, animalPark, new Map());
-  const raised = slabs(s, w.t)[1];
-  expect(raised.y).toBeLessThan(480);
-  expect(w.players[0].y).toBeCloseTo(raised.y);
-  expect(w.players[count - 1].y).toBe(705);
-  expect(s.runners[0].rides).not.toBe(0);
-  expect(s.runners[count - 1].rides).toBe(0);
-  s.keys[0].owner = 0;
-  const [x, y] = s.level.exit;
-  for (const p of w.players) Object.assign(p, { x, y });
-  tick(w, animalPark, new Map());
-  expect(s.door).toBe(false);
+  expect(s.liftLoads[1]).toBe(count);
+  expect(slabs(s, w.t)[1].y).toBeLessThan(480);
+  for (const p of w.players) expect(s.runners[p.id].rides & 2).toBe(2);
 });
 
 it("spawns distinct teams and requires both teams to signal before opening the city exit", () => {
@@ -328,18 +321,31 @@ it("playtest: the delivery cannot be completed by jumping away from an undocked 
   expect(s.door).toBe(false);
 });
 
-it("playtest: staggered arrivals share an elevator trip instead of getting left behind", () => {
-  const w = field(4);
-  setupPark(w, 0, undefined, false, "city");
-  const s = w.park!, deck = s.level.platforms[1];
-  const [a, b] = w.players;
-  Object.assign(a, { x: 536, y: deck.y });
-  for (let i = 0; i < 34; i++) tick(w, animalPark, new Map());
-  expect(s.liftLoads[1]).toBe(1);
-  expect(slabs(s, w.t)[1].y).toBe(deck.y);
-  Object.assign(b, { x: 570, y: deck.y });
-  for (let i = 0; i < 170; i++) tick(w, animalPark, new Map());
-  expect(s.liftLoads[1]).toBe(2);
-  expect(s.runners[a.id].rides & 2).toBe(2);
-  expect(s.runners[b.id].rides & 2).toBe(2);
+it("scrolls a long rooftop without leaving the last player behind", () => {
+  expect(parkCameraTarget(2660, [{ x: 450 }, { x: 650 }])).toBe(0);
+  expect(parkCameraTarget(2660, [{ x: 1300 }, { x: 1450 }])).toBe(500);
+  expect(parkCameraTarget(2660, [{ x: 1990 }, { x: 2400 }])).toBe(1060);
+  expect(parkCameraTarget(2660, [{ x: 105 }, { x: 1400 }])).toBe(5);
+});
+
+it("the extended rooftop has a second cooperative lock after the crane", () => {
+  const w = field(2);
+  setupPark(w, 5, undefined, false, "city");
+  const s = w.park!;
+  s.signals.A = true;
+  for (const key of s.keys) key.owner = 0;
+  for (const p of w.players) {
+    Object.assign(p, { x: 2080, y: 424 });
+    s.runners[p.id].rides = (1 << 2) | (1 << 4);
+  }
+  w.players[1].x = 1945;
+  tick(w, animalPark, new Map());
+  expect(s.door).toBe(false);
+  driveTown(w, [2080, 2070], 55);
+  expect(s.signals.B).toBe(true);
+  expect(s.door).toBe(true);
+  driveTown(w, [2150, 2150], 25);
+  driveTown(w, [2340, 2340], 75, [0, 1]);
+  driveTown(w, [2510, 2510], 75);
+  expect(s.transition?.kind).toBe("clear");
 });

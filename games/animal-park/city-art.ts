@@ -1,4 +1,4 @@
-export function drawCity(g: CanvasRenderingContext2D, time: number) {
+export function drawCity(g: CanvasRenderingContext2D, time: number, camera = 0) {
   const rect = (x: number, y: number, w: number, h: number, c: string) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const sky = g.createLinearGradient(0, 0, 0, 900);
   sky.addColorStop(0, "#87b6dc"); sky.addColorStop(.7, "#e3e5d7"); sky.addColorStop(1, "#a7b6ca");
@@ -9,7 +9,7 @@ export function drawCity(g: CanvasRenderingContext2D, time: number) {
     g.beginPath(); g.ellipse(x, 124 + i * 51 % 190, 77, 21, 0, 0, Math.PI * 2); g.fill();
   }
   for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 13; i++) {
-    const x = i * 137 + (layer ? 37 : -31), width = 92 + i % 4 * 8;
+    const x = (i * 137 + 1781 - camera * (layer ? .45 : .22)) % 1781 + (layer ? 37 : -31), width = 92 + i % 4 * 8;
     const top = 695 - 210 - ((i * 147 + layer * 58) % 251);
     const colors = layer ? ["#8ea8b7", "#b1b9b5", "#a3adc7", "#acbcb4"] : ["#aabbce", "#bbc9ca", "#aabdc3", "#b6bfca"];
     rect(x, top, width, 725 - top, colors[i % 4]);
