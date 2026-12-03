@@ -53,6 +53,13 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
     await expect(phone.locator(".park-pad")).toBeVisible();
     await expect.poll(() => world?.players.length).toBe(8);
     await expect.poll(() => world?.park?.world).toBe(chapter);
+    await expect.poll(() => page.locator(".park-canvas").evaluate((canvas: HTMLCanvasElement) => {
+      const pixels = canvas.getContext("2d")!.getImageData(114, 683, 28, 35).data;
+      let ropePixels = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i] === 255 && pixels[i + 1] === 212 && pixels[i + 2] === 107) ropePixels++;
+      return ropePixels;
+    })).toBeGreaterThan(30);
     await shot(page, "03-tam-nguoi-1080p");
     await shot(phone, "04-tay-cam");
     const right = phone.getByRole("button", { name: "Sang phải" });

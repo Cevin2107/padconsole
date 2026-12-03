@@ -214,14 +214,6 @@ export function createParkRenderer(parent: HTMLElement) {
       const old = previous?.park?.entered === s.entered ? previous.players.find(q => q.id === p.id) : p;
       positions.set(p.id, { x: (old?.x ?? p.x) + (p.x - (old?.x ?? p.x)) * blend, y: (old?.y ?? p.y) + (p.y - (old?.y ?? p.y)) * blend });
     }
-    if (s.level.rope) for (let i = 1; i < w.players.length; i++) {
-      const a = positions.get(w.players[i - 1].id)!, b = positions.get(w.players[i].id)!;
-      const tension = Math.hypot(b.x - a.x, b.y - a.y) / s.level.rope;
-      g.strokeStyle = tension > .92 ? "#af584c" : "#8d674a"; g.lineWidth = 5;
-      g.beginPath(); g.moveTo(a.x, a.y - 20);
-      g.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 20 + Math.max(0, 18 - tension * 18), b.x, b.y - 20);
-      g.stroke();
-    }
     for (const p of w.players) {
       const { x, y } = positions.get(p.id)!;
       const runner = s.runners[p.id], landed = runner.support !== -1, stepping = Math.abs(p.vx) > 20;
@@ -235,6 +227,29 @@ export function createParkRenderer(parent: HTMLElement) {
         const crowded = w.players.some(q => q.id !== p.id && Math.abs(q.x - p.x) < 61 && Math.abs(q.y - p.y) < 20);
         text(w.t - runner.ping < 1.55 ? "Chờ mình!" : crowded ? "P" + (p.id + 1) : p.name.slice(0, 12), x, y - 63, 17);
       }
+    }
+    if (s.level.rope && w.players.length > 1) {
+      g.save();
+      g.lineCap = "round";
+      for (let i = 1; i < w.players.length; i++) {
+        const a = positions.get(w.players[i - 1].id)!, b = positions.get(w.players[i].id)!;
+        const tension = Math.hypot(b.x - a.x, b.y - a.y) / s.level.rope;
+        const sag = Math.max(0, 1 - tension) * 42;
+        g.beginPath();
+        g.moveTo(a.x, a.y - 18);
+        g.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 18 + sag, b.x, b.y - 18);
+        g.strokeStyle = "#472d32";
+        g.lineWidth = 10;
+        g.stroke();
+        g.strokeStyle = tension > .92 ? "#ff8a60" : "#ffd46b";
+        g.lineWidth = 6;
+        g.stroke();
+      }
+      for (const { x, y } of w.players.map(p => positions.get(p.id)!)) {
+        box(x - 6, y - 24, 12, 12, 6, "#472d32");
+        box(x - 3, y - 21, 6, 6, 3, "#ffe8a3");
+      }
+      g.restore();
     }
     for (const [i, key] of s.keys.entries()) {
       const who = key.owner === undefined ? undefined : positions.get(key.owner);

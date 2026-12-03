@@ -3,6 +3,7 @@ import { newWorld, tick } from "../packages/shared/physics";
 import { maps, neutral } from "../packages/shared/model";
 import { animalPark, setupPark, slabs } from "../games/animal-park";
 import { parkBot } from "../games/animal-park/bot";
+import { parkLevel, parkWorlds } from "../games/animal-park/levels";
 
 const field = (count: number, index = 0) => {
   const w = newWorld(Array.from({ length: count }, (_, id) => ({ id, name: "P" + id, ready: true, online: true })),
@@ -10,6 +11,14 @@ const field = (count: number, index = 0) => {
   setupPark(w, index);
   return w;
 };
+
+it("keeps the rope enabled in every chapter and every supported team size", () => {
+  for (const chapter of parkWorlds) for (const size of [2, 3, 4, 5, 6, 7, 8]) {
+    chapter.levels.forEach((_, index) => {
+      expect(parkLevel(index, size, chapter.id).rope).toBeGreaterThan(0);
+    });
+  }
+});
 
 it("a bot collects the first key and finishes the meadow stage with a player", () => {
   const w = field(2), s = w.park!, [player, bot] = w.players;
