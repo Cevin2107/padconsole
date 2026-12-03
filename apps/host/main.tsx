@@ -2,13 +2,12 @@ import { MatchAudio } from "./match-audio";
 import { gameTutorial } from "../../packages/shared/game-tutorial";
 import React, { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { ForkliftPreview, ForkliftResults } from "../../games/forklift-frenzy/ui";
-import { GiftPreview, GiftResults } from "../../games/gift-thief/ui";
+import { ForkliftResults } from "../../games/forklift-frenzy/ui";
+import { GiftResults } from "../../games/gift-thief/ui";
 import { HostControls } from "./controls";
 import { BombResults } from "../../games/bomb-tag/ui";
 import { FootballResults, FootballSetupScreen, StadiumPreview } from "../../games/animal-football/ui";
-import { KartResults, TrackPreview } from "../../games/animal-kart/ui";
-import { tracks } from "../../games/animal-kart/tracks";
+import { KartResults } from "../../games/animal-kart/ui";
 import { SumoResults, SumoTutorial } from "../../games/sumo-battle/ui";
 
 import { cardCatalog } from "../../packages/cards/catalog";
@@ -39,20 +38,19 @@ import "../../packages/shared/style.css";
 import "./controls.css";
 const loadBoard = () => import("./board");
 const Board = lazy(loadBoard);
+const GameDemo = lazy(() => import("./game-demo"));
+const BirdParty = lazy(() => import("../../games/bird-count/ui").then(m => ({default: m.BirdParty})));
 const MapVote = lazy(() => import("../../packages/shared/map-vote").then(m => ({ default: m.MapVote })));
 const ParkSelection = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkSelection })));
 const ParkResults = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkResults })));
-const CapturePreview = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CapturePreview })));
 const CaptureResults = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CaptureResults })));
 const ZombieParty = lazy(() => import("../../games/zombie-survival/ui").then(m => ({ default: m.ZombieParty })));
 const ZombieResults = lazy(() => import("../../games/zombie-survival/ui").then(m => ({ default: m.ZombieResults })));
 const KitchenBrief = lazy(() => import("../../games/animal-kitchen/ui").then(m => ({ default: m.KitchenBrief })));
 const KitchenModePicker = lazy(() => import("../../games/animal-kitchen/ui").then(m => ({ default: m.KitchenModePicker })));
 const KitchenParty = lazy(() => import("../../games/animal-kitchen/ui").then(m => ({ default: m.KitchenParty })));
-const KitchenPreview = lazy(() => import("../../games/animal-kitchen/ui").then(m => ({ default: m.KitchenPreview })));
 const KitchenResults = lazy(() => import("../../games/animal-kitchen/ui").then(m => ({ default: m.KitchenResults })));
 const SymbolParty = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolParty })));
-const SymbolPreview = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolPreview })));
 const SymbolSetup = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolSetup })));
 const SymbolResults = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolResults })));
 const CardFan = lazy(() => import("../../packages/cards/ui").then(m => ({ default: m.CardFan })));
@@ -60,6 +58,7 @@ const CardSetup = lazy(() => import("../../packages/cards/ui").then(m => ({ defa
 const CardTable = lazy(() => import("../../packages/cards/ui").then(m => ({ default: m.CardTable })));
 
 const hues: Record<PlayableGameId, string> = {
+  "bird-count": "91",
   "forklift-frenzy": "174",
   "animal-park": "125",
   "crown-capture": "42",
@@ -74,6 +73,7 @@ const hues: Record<PlayableGameId, string> = {
   zombie: "270",
 };
 const cmd = (name: string, value?: unknown) => {
+  if (!socket.connected) return;
   socket.emit("command", name, value);
   unlock();
 };
@@ -98,10 +98,11 @@ function Selection({ r }: { r: RoomView }) {
   const hasColor = queue.includes("color");
   const maxPlayers = Math.min(...queue.map(id => games[id].max));
   const singleTag = queue.length === 1 && (queue[0] === "animal-park" || queue[0] === "symbol-survival" || queue[0] === "forklift-frenzy" || queue[0] === "crown-capture" || queue[0] === "gift-thief" || queue[0] === "bomb-tag" || queue[0] === "animal-kart" || queue[0] === "animal-football" || queue[0] === "zombie" || queue[0] === "animal-kitchen");
+  const birdSelected = queue.includes("bird-count");
   const roundOptions = singleTag ? [1] : hasColor ? colorRules.rounds : [1, 2, 3];
-  const selectedRounds = singleTag ? 1 : roundOptions.some((n) => n === rounds) ? rounds : 3;
+  const selectedRounds = singleTag || birdSelected ? 1 : roundOptions.some((n) => n === rounds) ? rounds : 3;
   const randomize = (size: number) => {
-    const bag = playableGameIds.filter(id => games[id].max >= r.seats.length);
+    const bag = playableGameIds.filter(id => games[id].max >= r.seats.length && (size === 1 || id !== "bird-count"));
     if (!bag.length) return;
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -171,20 +172,19 @@ function Selection({ r }: { r: RoomView }) {
               style={{ "--hue": hues[id] } as CSSProperties}
               onClick={() => {
                 setCardGame(undefined);
-                setQueue([id, ...queue.slice(1)]);
+                setQueue(id === "bird-count" ? [id] : [id, ...queue.slice(1)]);
               }}
             >
-              <span className={"game-art " + (id === "bomb-tag" ? "tag-cover" : "")} aria-hidden="true">
-                <Suspense fallback={null}>
-                {id === "animal-park" ? <img className="game-cover" src="/art/animal-park.svg" alt="" /> : id === "symbol-survival" ? <SymbolPreview /> : id === "forklift-frenzy" ? <ForkliftPreview /> : id === "crown-capture" ? <CapturePreview /> : id === "gift-thief" ? <GiftPreview /> : id === "animal-kitchen" ? <KitchenPreview /> : id === "animal-football" ? <StadiumPreview id="sunny-stadium" /> : id === "animal-kart" ? <TrackPreview map={tracks[0]} /> : id !== "bomb-tag" && <img
+              <span className="game-art" aria-hidden="true">
+                <img
                   className="game-cover"
                   src={"/covers/" + id + ".webp"}
                   alt=""
-                  width={540}
-                  height={304}
+                  width={720}
+                  height={405}
                   loading="lazy"
-                />}
-                </Suspense>
+                  decoding="async"
+                />
                 <span className="game-emblem">
                   <img src={"/art/" + games[id].icon + ".svg"} alt="" />
                 </span>
@@ -225,7 +225,7 @@ function Selection({ r }: { r: RoomView }) {
                   ))}
                 </select>
               </label>
-              <label>
+              {birdSelected ? <p>10 ván · Có ván phụ nếu hòa</p> : <label>
                 Số hiệp mỗi trận
                 <select
                   value={selectedRounds}
@@ -235,7 +235,7 @@ function Selection({ r }: { r: RoomView }) {
                     <option key={n}>{n}</option>
                   ))}
                 </select>
-              </label>
+              </label>}
             </div>
             {queue.length > 1 && (
               <>
@@ -256,7 +256,7 @@ function Selection({ r }: { r: RoomView }) {
                           )
                         }
                       >
-                        {playableGameIds.map((id) => (
+                        {playableGameIds.filter(id => id !== "bird-count").map((id) => (
                           <option key={id} value={id}>
                             {games[id].title}
                           </option>
@@ -307,7 +307,9 @@ function Selection({ r }: { r: RoomView }) {
   );
 }
 function Invite({ room }: { room: RoomView }) {
-  const [copy, setCopy] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "ok" | "failed">("idle");
+  const [qrFailed, setQrFailed] = useState(false);
+  const [qrAttempt, setQrAttempt] = useState(0);
   async function copyLink() {
     try {
       if (navigator.clipboard?.writeText)
@@ -320,14 +322,14 @@ function Invite({ room }: { room: RoomView }) {
         document.body.append(input);
         try {
           input.select();
-          if (!document.execCommand("copy")) return;
+          if (!document.execCommand("copy")) throw new Error();
         } finally {
           input.remove();
         }
       }
-      setCopy(true);
+      setCopy("ok");
     } catch {
-      setCopy(false);
+      setCopy("failed");
     }
   }
   return (
@@ -336,13 +338,17 @@ function Invite({ room }: { room: RoomView }) {
           <h2>Kết nối điện thoại</h2>
           <p>Quét QR bằng camera rồi nhập tên để vào phòng.</p>
         </div>
-        <img
+        {qrFailed ? <button className="secondary" onClick={() => {
+          setQrFailed(false);
+          setQrAttempt(attempt => attempt + 1);
+        }}>Không tải được mã QR · Thử lại</button> : <img
           className="qr"
-          src={"/qr/" + room.code}
+          src={"/qr/" + room.code + (qrAttempt ? "?retry=" + qrAttempt : "")}
           alt="QR vào phòng"
+          onError={() => setQrFailed(true)}
           width={224}
           height={224}
-        />
+        />}
         <div className="room-code" aria-label={"Mã phòng " + room.code}>
           {[...room.code].map((letter, i) => (
             <span key={i}>{letter}</span>
@@ -351,9 +357,17 @@ function Invite({ room }: { room: RoomView }) {
         <div className="share">
           <code>{room.url}</code>
           <button className="secondary compact" onClick={copyLink}>
-            {copy ? "Đã sao chép" : "Sao chép"}
+            {copy === "ok" ? "Đã sao chép" : "Sao chép"}
           </button>
         </div>
+        {copy === "failed" && <p role="status">Hãy bôi đen và sao chép liên kết bên trên.</p>}
+        {new URL(room.url).hostname === "127.0.0.1" && (
+          <p className="invite-warning" role="status">Chưa tìm thấy địa chỉ mạng nội bộ. Kiểm tra kết nối Wi-Fi hoặc LAN trên máy Party.</p>
+        )}
+        <details className="invite-help">
+          <summary>Điện thoại chưa vào được?</summary>
+          <p>Cho cả hai thiết bị vào cùng Wi-Fi. Mạng khách có thể chặn các thiết bị nhìn thấy nhau. Nếu Windows Firewall hỏi quyền, cho phép Party Arena trên mạng riêng.</p>
+        </details>
       </section>
   );
 }
@@ -450,7 +464,7 @@ function Roster({ r }: { r: RoomView }) {
           </h2>
           <p>
             {r.seats.length
-              ? ready + " đã sẵn sàng"
+              ? `${r.seats.filter(p => p.online).length} đã kết nối · ${ready} sẵn sàng`
               : "Đang chờ người chơi quét QR"}
           </p>
         </div>
@@ -495,8 +509,8 @@ function Roster({ r }: { r: RoomView }) {
                       : "Đang chuẩn bị"}
               </small>
               {!p.bot && p.online && (
-                <small className="party-ping">
-                  Ping {p.ping === undefined ? "—" : p.ping + " ms"}
+                <small className="party-ping" data-quality={p.ping === undefined ? "unknown" : p.ping < 60 ? "good" : p.ping < 120 ? "fair" : "slow"}>
+                  {p.ping === undefined ? "Chưa có số đo" : `${p.ping} ms · ${p.ping < 60 ? "Tốt" : p.ping < 120 ? "Vừa" : "Chậm"}`}
                 </small>
               )}
             </div>
@@ -529,7 +543,7 @@ function App() {
   }, [r?.phase]);
   useEffect(() => {
     if (r?.phase === "TUTORIAL" && !r.cardSettings &&
-        !["animal-kitchen", "symbol-survival", "zombie"].includes(r.game))
+        !["animal-kitchen", "symbol-survival", "zombie", "bird-count"].includes(r.game))
       void loadBoard().then(board => board.loadRenderer(r.game)).catch(() => {});
   }, [r?.phase, r?.game, r?.cardSettings]);
   return <>
@@ -537,6 +551,7 @@ function App() {
       <HostScreen room={r} error={error} online={online} />
     </Suspense>
     <MatchAudio room={r} online={online} />
+    {r && !online && <div className="party-reconnecting" role="status">Màn Party đang kết nối lại…</div>}
     <HostControls room={r} command={cmd} replayZombie={() => { unlock(); socket.emit("zombieReplay", false); }} />
   </>;
 }
@@ -559,6 +574,8 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
       r.phase.endsWith("RESULT"))
   )
     return <><InviteMenu room={r} floating /><CardTable room={r} /></>;
+  if (r.game === "bird-count" && r.bird && ["COUNTDOWN", "PLAYING", "ROUND_RESULT", "FINAL_RESULT"].includes(r.phase))
+    return <BirdParty room={r} command={cmd} />;
   if (r.game === "zombie" && ["COUNTDOWN", "PLAYING", "TIME_UP"].includes(r.phase))
     return <ZombieParty room={r} />;
   if (r.game === "zombie" && r.zombieResult && r.phase.endsWith("RESULT"))
@@ -588,6 +605,7 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
       {r.phase === "GAME_SELECTION" && <Selection r={r} />}
       {r.phase === "MAP_VOTE" && <MapVote room={r} />}
       {r.phase === "KITCHEN_BRIEF" && <KitchenBrief room={r} command={cmd} />}
+      {r.phase === "TUTORIAL" && <GameDemo key={r.cardSettings?.game ?? r.game} room={r} />}
       {r.football && ["FOOTBALL_TEAMS","FOOTBALL_MODE","FOOTBALL_LINEUP"].includes(r.phase) && <FootballSetupScreen room={r} command={cmd} />}
       {r.phase === "TUTORIAL" && r.cardSettings && (
         <section className="brief card-lobby" data-game={r.cardSettings.game}>

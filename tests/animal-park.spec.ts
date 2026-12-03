@@ -33,6 +33,11 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
     await page.getByRole("button", { name: /^Animal Park/ }).click();
     await page.getByRole("button", { name: "Xem hướng dẫn", exact: true }).click();
     await expect(page.getByRole("region", { name: "Chọn màn Animal Park" })).toBeVisible();
+    await expect(page.locator(".game-demo-video canvas")).toBeVisible();
+    await page.getByRole("button", { name: "Xem trước tay cầm" }).click();
+    await page.locator(".demo-pad-keys").getByRole("button", { name: "NHẢY", exact: true }).click();
+    await expect(page.locator(".demo-pad-tip")).toContainText("Giữ để nhảy cao hơn");
+    await page.getByRole("button", { name: "Ẩn tay cầm" }).click();
     await page.getByRole("button", { name: /Thành phố nhộn nhịp.*Quá tải/ }).click();
     await expect(page.getByRole("heading", { name: "Màn chơi · Thành phố nhộn nhịp" })).toBeVisible();
     await shot(page, "00-thanh-pho-chon-man");

@@ -13,19 +13,21 @@ export function useControllerInput(
     const release = () => {
       clearControllerBuffer();
       callbacks.current.reset();
+      if (socket.connected) socket.emit("releaseControls");
     };
     const timer = window.setInterval(() => {
       if (!document.hidden && socket.connected) callbacks.current.send();
     }, interval);
     window.addEventListener("blur", release);
     window.addEventListener("pagehide", release);
-    document.addEventListener("visibilitychange", release);
+    const onVisibility = () => { if (document.hidden) release(); };
+    document.addEventListener("visibilitychange", onVisibility);
     socket.on("disconnect", release);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("blur", release);
       window.removeEventListener("pagehide", release);
-      document.removeEventListener("visibilitychange", release);
+      document.removeEventListener("visibilitychange", onVisibility);
       socket.off("disconnect", release);
       release();
     };

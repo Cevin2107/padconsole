@@ -46,7 +46,7 @@ test("suggests a role and lets either device switch, validate a code and choose 
       "style",
       /--avatar-row: 11\./,
     );
-    await expect(player.getByText(/^Ping \d+ ms$/)).toBeVisible();
+    await expect(player.getByText(/^\d+ ms · (Tốt|Vừa|Chậm)$/)).toBeVisible();
     await page.getByRole("button", { name: "Mời Tay cầm mới ra khỏi phòng" }).click();
     await expect(phone.getByText("Chủ phòng đã mời bạn ra khỏi phòng.")).toBeVisible();
     await expect(player).toHaveCount(0);
@@ -84,6 +84,8 @@ test("suggests a role and lets either device switch, validate a code and choose 
     await expect(miniGames).toHaveText(titles);
     await expect(phone.getByRole("dialog", { name: "Xoay ngang điện thoại" })).toBeVisible();
     await phone.setViewportSize({ width: 844, height: 390 });
+    await phone.getByRole("dialog", { name: "Mở rộng tay cầm" })
+      .getByRole("button", { name: "Đóng", exact: true }).click();
     await phone.getByRole("button", { name: "Sẵn sàng", exact: true }).click();
     await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();

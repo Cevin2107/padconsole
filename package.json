@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "start": "tsx apps/server/main.ts",
-    "test": "vitest run --dir tests tests/core.test.ts tests/modules.test.ts tests/color-rush.test.ts tests/bots.test.ts tests/cards.test.ts tests/bomb-tag.test.ts tests/animal-kart.test.ts tests/zombie.test.ts tests/animal-football.test.ts tests/animal-kitchen.test.ts tests/gift-thief.test.ts tests/forklift-frenzy.test.ts tests/crown-capture.test.ts tests/symbol-survival.test.ts tests/animal-park.test.ts",
+    "test": "vitest run --dir tests tests/core.test.ts tests/modules.test.ts tests/color-rush.test.ts tests/bots.test.ts tests/cards.test.ts tests/bomb-tag.test.ts tests/animal-kart.test.ts tests/zombie.test.ts tests/animal-football.test.ts tests/animal-kitchen.test.ts tests/gift-thief.test.ts tests/forklift-frenzy.test.ts tests/crown-capture.test.ts tests/symbol-survival.test.ts tests/animal-park.test.ts tests/bird-count.test.ts",
     "qa": "playwright test",
     "deploy": "wrangler deploy"
   },

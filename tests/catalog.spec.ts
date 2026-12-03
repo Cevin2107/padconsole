@@ -100,5 +100,5 @@ test("arcade mini games from admission to result on live server", async ({
     }
   }
   // Games with dedicated setup flows and longer rounds have separate coverage.
-  await Promise.all(playableGameIds.filter((id) => id !== "animal-park" && id !== "animal-kart" && id !== "animal-football" && id !== "zombie" && id !== "animal-kitchen" && id !== "gift-thief" && id !== "crown-capture" && id !== "forklift-frenzy").map(run));
+  await Promise.all(playableGameIds.filter((id) => id !== "bird-count" && id !== "animal-park" && id !== "animal-kart" && id !== "animal-football" && id !== "zombie" && id !== "animal-kitchen" && id !== "gift-thief" && id !== "crown-capture" && id !== "forklift-frenzy").map(run));
 });

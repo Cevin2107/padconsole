@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#315a84"/><stop offset="1" stop-color="#77bbc5"/></linearGradient>
+    <g id="bird" stroke="#20394b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+      <path fill="currentColor" d="M0 9-12 3l5 12c2 16 18 19 30 11 8-5 9-17 3-23-7-6-16-2-19 5Z"/>
+      <path fill="#f9dda0" stroke="none" d="M7 18c6-3 14 0 20 4-4 9-16 13-23 6-3-3-2-7 3-10Z"/>
+      <path fill="none" opacity=".5" d="M3 12c5-1 10 0 12 3"/>
+      <path fill="#ebaf68" d="m30 12 8 3-8 3"/>
+      <circle cx="24" cy="10" r="1.5" fill="#20394b"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h320v180H0z"/>
+  <circle cx="250" cy="43" r="29" fill="#ffdb96"/>
+  <path fill="#bbded4" opacity=".55" d="M0 63q38-25 79 1 24-10 44 7H0zm190 9q35-23 70-8 29-13 60 0v14H190z"/>
+  <path fill="#6a9c8a" d="M0 124q68-64 141-18 75-48 179 13v61H0Z"/>
+  <path fill="#3c7569" d="M0 147q85-34 158-6 78-28 162-1v40H0Z"/>
+  <path stroke="#674e46" stroke-width="7" stroke-linecap="round" d="M38 134q113 17 237-20"/>
+  <use href="#bird" x="90" y="102" style="color:#eda974"/>
+  <use href="#bird" x="153" y="107" style="color:#9ac8e4"/>
+  <use href="#bird" x="210" y="96" style="color:#c7a5df"/>
+  <path fill="none" stroke="#315b67" stroke-linecap="round" stroke-width="3" d="M47 55q7-5 12 2 6-8 13-8m59 13q5-5 10 0 6-7 11-6m18-16q6-5 10 1 5-7 12-8"/>
+</svg>

@@ -46,7 +46,7 @@ test("Forklift Frenzy renders a 3D match and receives phone input", async ({
       .click();
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
     await expect(page.locator(".canvas canvas")).toBeVisible();
-    await expect(page.locator(".fork-clock")).toContainText("0:30");
+    await expect(page.locator(".fork-clock")).toContainText("1:30");
     await expect(page.locator(".fork-clock")).toContainText("CHUNG KẾT");
     await expect(phone.locator(".fork-pad")).toBeVisible({ timeout: 30000 });
     const lift = phone.locator('[data-action="forkUp"]');
@@ -68,7 +68,7 @@ test("Forklift Frenzy renders a 3D match and receives phone input", async ({
     await page.screenshot({ path: info.outputPath("busy-warehouse.png") });
     await expect(page.locator(".fork-results h2")).toContainText(
       "chiến thắng",
-      { timeout: 75000 },
+      { timeout: 120000 },
     );
     await expect(page.locator(".fork-results .standing")).toHaveCount(2);
     await page.screenshot({ path: info.outputPath("forklift-winner.png") });

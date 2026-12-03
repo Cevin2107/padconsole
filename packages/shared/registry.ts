@@ -1,4 +1,5 @@
 import { sumo } from "../../games/sumo-battle/index";
+import { birdCount } from "../../games/bird-count";
 import { crown } from "../../games/crown-chase/index";
 import { treasure } from "../../games/treasure-hunt/index";
 import { bomb } from "../../games/bomb-arena/index";
@@ -20,6 +21,7 @@ import { crownCapture } from "../../games/crown-capture";
 import { animalPark } from "../../games/animal-park";
 import { forkliftFrenzy } from "../../games/forklift-frenzy";
 export const games = {
+  "bird-count": birdCount,
   "animal-park": animalPark,
   "symbol-survival": symbolSurvival,
   "forklift-frenzy": forkliftFrenzy,
@@ -44,6 +46,7 @@ export const games = {
 };
 
 export const playableGameIds = [
+  "bird-count",
   "animal-park",
   "symbol-survival",
   "forklift-frenzy",

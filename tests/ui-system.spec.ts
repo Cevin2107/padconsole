@@ -5,7 +5,8 @@ import { games, playableGameIds } from "../packages/shared/registry";
 import type { RoomView } from "../packages/shared/model";
 
 const catalog = [
-  ...playableGameIds.map((id) => ({ id, title: games[id].title, card: false })),
+  // Bird Count uses a dedicated view and two-button controller covered by bird-count.spec.ts.
+  ...playableGameIds.filter((id) => id !== "bird-count").map((id) => ({ id, title: games[id].title, card: false })),
   ...Object.entries(cardCatalog).map(([id, game]) => ({
     id,
     title: game.title,

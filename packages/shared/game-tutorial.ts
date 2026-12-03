@@ -7,6 +7,11 @@ const tutorials: Partial<
     { goal: string; controls: string[]; setup?: string; format?: string }
   >
 > = {
+  "bird-count": {
+    goal: "Đếm mọi chú chim trên đồng cỏ. Ai chốt đúng đầu tiên ghi 1 điểm.",
+    controls: ["COUNT cộng 1 cho mỗi chú chim.", "CONFIRM chốt ngay và khóa đáp án của bạn."],
+    format: "10 ván tăng dần độ khó. Nếu hòa điểm đầu bảng, nhóm dẫn đầu chơi ván phụ.",
+  },
   "symbol-survival": {
     goal: "Đứng trên ô đúng ký hiệu khi sàn sụp. Người trụ lại cuối cùng thắng.",
     controls: ["Kéo cần để chạy", "Lướt để vượt một ô trống", "Đẩy đối thủ khỏi sàn"],
@@ -22,7 +27,7 @@ const tutorials: Partial<
     goal: "Lấy pallet giữa kho và giao vào ô mang tên bạn. Xe trụ lại cuối cùng chiến thắng.",
     controls: ["Kéo joystick để lái. Kéo ngược hướng để lùi.", "Hạ càng sát sàn, tiến thẳng đến pallet và đợi viền sáng. Giữ NÂNG để nâng kiện hàng.", "Vào ô giao, giữ HẠ và lùi ra. HẤT để tung hàng, BOOST để tăng tốc."],
     setup: "Tìm ô giao hàng mang tên bạn ở Busy Warehouse.",
-    format: "Mỗi vòng 30 giây. Người giao ít kiện nhất bị loại. Khi hòa, xét điểm hàng trong vòng rồi đến tổng số kiện và điểm đã giao. Nếu vẫn hòa, hệ thống chọn ngẫu nhiên một người trong nhóm hòa.",
+    format: "Mỗi vòng 1 phút 30 giây. Người giao ít kiện nhất bị loại. Khi hòa, xét điểm hàng trong vòng rồi đến tổng số kiện và điểm đã giao. Nếu vẫn hòa, hệ thống chọn ngẫu nhiên một người trong nhóm hòa.",
   },
   "gift-thief": {
     goal: "Mang quà về căn cứ để ghi điểm. Hết giờ, người có tổng giá trị quà cao nhất thắng.",

@@ -17,7 +17,7 @@ const goods = [
 ] as const;
 export { goods };
 
-export const roundSeconds = 30;
+export const roundSeconds = 90;
 export const width = 15,
   depth = 10;
 function warehouseRacks(players: number) {

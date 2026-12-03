@@ -209,3 +209,30 @@
 .host-audio-credits p { margin-block: 8px; }
 .host-audio-credits a { color: #e4bdff; }
 .host-audio-credits ul { margin-block: 5px; padding-inline-start: 20px; }
+.invite-help {
+  width: min(100%, 34rem);
+  padding: .65rem .85rem;
+  border: 1px solid var(--stroke);
+  border-radius: .8rem;
+  text-align: left;
+}
+.invite-help summary { cursor: pointer; color: var(--accent); }
+.connect-card .invite-warning { color: #ffd28b; }
+.chip .party-ping { white-space: normal; }
+.chip .party-ping[data-quality="good"] { color: var(--green); }
+.chip .party-ping[data-quality="fair"] { color: #ffd28b; }
+.chip .party-ping[data-quality="slow"] { color: #ff9c9c; }
+.party-reconnecting {
+  position: fixed;
+  z-index: 200;
+  inset: auto 1rem 1rem;
+  width: fit-content;
+  max-width: calc(100vw - 2rem);
+  margin-inline: auto;
+  padding: .7rem 1rem;
+  border: 1px solid #99754b;
+  border-radius: .8rem;
+  background: #30251d;
+  color: #ffe2b3;
+  pointer-events: none;
+}

@@ -25,10 +25,14 @@ export function LandscapeController({
 }) {
   const [mobile, setMobile] = useState(() => matchMedia("(any-pointer: coarse)").matches);
   const [landscape, setLandscape] = useState(() => matchMedia("(orientation: landscape)").matches);
+  const lastLandscape = useRef(landscape);
   const [fullscreen, setFullscreen] = useState(isFullscreen);
   const [expanded, setExpanded] = useState(() => sessionStorage.getItem("pad-expanded") === "true");
   const [prompt, setPrompt] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [hint, setHint] = useState(false);
+  const canPrompt = preparing || playing;
+  const mode = useRef(canPrompt);
+  mode.current = canPrompt;
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const canFullscreen =
@@ -36,37 +40,43 @@ export function LandscapeController({
     (page.webkitFullscreenEnabled && typeof root.webkitRequestFullscreen === "function");
   const rotate = mobile && !landscape;
   const mustRotate = rotate && (preparing || playing);
-  const open = mustRotate || prompt;
+  const open = mustRotate || (canPrompt && prompt && !expanded && !fullscreen);
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   useEffect(() => {
     const touch = matchMedia("(any-pointer: coarse)");
     const orientation = matchMedia("(orientation: landscape)");
+    const editing = () => page.activeElement?.matches("input, textarea, select, [contenteditable=true]");
     const update = () => {
       setMobile(touch.matches);
-      setLandscape(orientation.matches);
-    };
-    const changed = () => setFullscreen(isFullscreen());
-    const rotated = (event: MediaQueryListEvent) => {
-      update();
-      setFailed(false);
-      setPrompt(event.matches && touch.matches && !isFullscreen() &&
+      if (editing()) return;
+      const angle = window.orientation;
+      const wide = ios && typeof angle === "number" ? Math.abs(angle) === 90 : orientation.matches;
+      if (lastLandscape.current === wide) return;
+      lastLandscape.current = wide;
+      setLandscape(wide);
+      if (mode.current) setPrompt(wide && touch.matches && !isFullscreen() &&
         sessionStorage.getItem("pad-expanded") !== "true" && !standalone());
     };
+    const changed = () => setFullscreen(isFullscreen());
     touch.addEventListener("change", update);
-    orientation.addEventListener("change", rotated);
+    orientation.addEventListener("change", update);
+    window.addEventListener("orientationchange", update);
     page.addEventListener("fullscreenchange", changed);
     page.addEventListener("webkitfullscreenchange", changed);
     update();
     changed();
     return () => {
       touch.removeEventListener("change", update);
-      orientation.removeEventListener("change", rotated);
+      orientation.removeEventListener("change", update);
+      window.removeEventListener("orientationchange", update);
       page.removeEventListener("fullscreenchange", changed);
       page.removeEventListener("webkitfullscreenchange", changed);
     };
-  }, []);
+  }, [ios]);
+
+  useEffect(() => { if (!canPrompt) setPrompt(false); }, [canPrompt]);
 
   useEffect(() => {
     const modal = dialog.current;
@@ -80,15 +90,18 @@ export function LandscapeController({
   }
 
   async function enterFullscreen() {
+    setPrompt(false);
     try {
       if (page.fullscreenEnabled && root.requestFullscreen)
         await root.requestFullscreen({ navigationUI: "hide" });
       else if (canFullscreen) root.webkitRequestFullscreen?.();
-      else return;
-      setPrompt(false);
+      else {
+        setWide(true);
+        setHint(ios && !standalone());
+      }
     } catch {
-      setFailed(true);
-      setPrompt(true);
+      setWide(true);
+      setHint(ios && !standalone());
     }
   }
 
@@ -99,9 +112,9 @@ export function LandscapeController({
       page.webkitExitFullscreen?.();
     } else if (expanded) {
       setWide(false);
+      setHint(false);
     } else {
-      setFailed(false);
-      setPrompt(true);
+      await enterFullscreen();
     }
   }
 
@@ -113,6 +126,10 @@ export function LandscapeController({
           <span aria-hidden="true">{fullscreen || expanded ? "↙" : "⛶"}</span>
         </button>
       {!(rotate && playing) && children}
+      {hint && !open && <aside className="controller-install-hint" role="status">
+        <span>Để ẩn thanh Safari, chọn Chia sẻ → Thêm vào Màn hình chính, rồi mở tay cầm từ biểu tượng mới.</span>
+        <button type="button" className="secondary compact" aria-label="Đóng hướng dẫn iPhone" onClick={() => setHint(false)}>×</button>
+      </aside>}
       <dialog ref={dialog} className="controller-gate controller-modal" aria-labelledby={heading}
         onCancel={(event) => {
           event.preventDefault();
@@ -131,12 +148,11 @@ export function LandscapeController({
             </>
           ) : (
             <>
-              {(!canFullscreen || failed) && (
+              {!canFullscreen && (
                 <p>{ios ? "Để ẩn thanh Safari, chọn Chia sẻ → Thêm vào MH chính → Mở dưới dạng ứng dụng web, rồi mở tay cầm từ biểu tượng mới." : "Tay cầm có thể lấp đầy vùng hiển thị bên dưới thanh trình duyệt."}</p>
               )}
-              <button className="primary controller-modal-action" onClick={canFullscreen && !failed
-                ? enterFullscreen : () => { setWide(true); setPrompt(false); }}>
-                {canFullscreen && !failed ? "Chạm để bật toàn màn hình" : "Dùng hết vùng hiển thị"}
+              <button className="primary controller-modal-action" onClick={enterFullscreen}>
+                {canFullscreen ? "Chạm để bật toàn màn hình" : "Dùng hết vùng hiển thị"}
               </button>
             </>
           )}

@@ -19,7 +19,7 @@ export function createGift3D(parent: HTMLElement) {
   scene.background = new T.Color(0x263557);
   scene.fog = new T.Fog(0x283856, 1650, 2650);
   const camera = new T.OrthographicCamera(-cameraSize / 2, cameraSize / 2, 620, -620, 1, 4500);
-  camera.position.set(0, 1540, 1010);
+  camera.position.set(0, 1430, 1130);
   camera.lookAt(0, 16, 0);
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = T.SRGBColorSpace;
@@ -40,9 +40,18 @@ export function createGift3D(parent: HTMLElement) {
   resizeObserver.observe(parent);
   resize();
 
-  scene.add(new T.HemisphereLight(0xcbe0ff, 0x526385, 2.3));
-  const key = new T.DirectionalLight(0xffdfa9, 2.9);
+  scene.add(new T.HemisphereLight(0xd7e8ff, 0x51617d, 1.7));
+  const key = new T.DirectionalLight(0xffe1b0, 2.6);
   key.position.set(-540, 690, -340);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1536, 1536);
+  Object.assign(key.shadow.camera, { left: -1220, right: 1220, top: 950, bottom: -950, near: 5, far: 2600 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = 1.6;
+  key.shadow.bias = -.00018;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   scene.add(key);
 
   const staticWorld = new T.Group(), moving = new T.Group();
@@ -133,44 +142,45 @@ export function createGift3D(parent: HTMLElement) {
     return { low, high };
   }
 
-  function tent(x: number, z: number, color: string, h: number, snowFoundation?: number) {
+  function tent(x: number, z: number, color: string, h: number, snow: boolean) {
     const home = new T.Group();
     home.position.set(x, h, z);
     staticWorld.add(home);
-    if (snowFoundation !== undefined) {
-      // Bury the stone skirt at the downhill edge and keep the wooden deck level.
-      const depth = h - snowFoundation + 5;
-      mesh(home, "cylinder", 0x515c73, 0, 1 - depth / 2, 0, 77, depth, 74);
-      mesh(home, "cylinder", 0x926957, 0, .5, 0, 79, 6, 76);
-      mesh(home, "cylinder", 0xdec7a8, 0, 4, 0, 77, 4, 74);
-      for (const side of [-1, 1]) {
-        mesh(home, "sphere", 0xe0ecf8, side * 66, 2, 26, 9, 3, 29).rotation.y = side * .2;
-      }
+    home.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const rim = mesh(home, "cylinder", snow ? 0x647891 : 0x3c4361, 0, 0, 0, 79, 12, 79);
+    rim.castShadow = rim.receiveShadow = true;
+    mesh(home, "cylinder", snow ? 0xb88965 : color, 0, 6, 0, 75, 2, 75).receiveShadow = true;
+    if (snow) for (const z of [-20, -4, 12, 28, 44, 60]) {
+      const width = Math.sqrt(73 ** 2 - z ** 2) * 2 - 4;
+      mesh(home, "box", 0x92694d, 0, 7, z, width, .3, 1.8);
     }
-    shadow(home, 6, 3, 11, 211, 178);
-    mesh(home, "cylinder", 0x3c4361, 0, 1, 0, 78, 8, 75);
-    mesh(home, "cylinder", color, 0, 5, 0, 72, 3, 68);
     const roof = new T.Shape();
-    roof.moveTo(-60, 0); roof.lineTo(0, 86); roof.lineTo(60, 0); roof.closePath();
-    const geom = new T.ExtrudeGeometry(roof, { depth: 81, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 2, bevelThickness: 2 });
+    const half = 51, peak = 76, length = 67;
+    roof.moveTo(-half, 0); roof.lineTo(0, peak); roof.lineTo(half, 0); roof.closePath();
+    const geom = new T.ExtrudeGeometry(roof, { depth: length, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 2, bevelThickness: 2 });
     const hut = new T.Mesh(geom, material(color));
-    hut.position.set(0, 5, -64); hut.rotation.y = x > 0 ? -.35 : .35;
+    hut.position.set(0, 7, -55);
+    hut.castShadow = hut.receiveShadow = true;
     home.add(hut);
     const opening = new T.Shape();
     opening.moveTo(-22, 0); opening.lineTo(0, 50); opening.lineTo(22, 0); opening.closePath();
     const flap = new T.Mesh(new T.ShapeGeometry(opening), material(0x29273f, true));
-    flap.position.set(0, 1.5, 83); hut.add(flap);
-    if (snowFoundation !== undefined) for (const side of [-1, 1]) {
-      const cap = mesh(hut, "box", 0xecf5fc, side * 24, 55, 39, 90, 4.3, 84);
-      cap.rotation.z = -side * Math.atan2(86, 60);
+    flap.position.set(0, 1.5, length + .3); hut.add(flap);
+    if (snow) for (const side of [-1, 1]) {
+      const slope = Math.atan2(peak, half);
+      const cap = mesh(hut, "box", side > 0 ? 0xdbe9f6 : 0xf2f8ff,
+        side * (half * .30 + Math.sin(slope) * 4), peak * .70 + Math.cos(slope) * 4,
+        length / 2, Math.hypot(half, peak) * .54, 4, length - 4);
+      cap.rotation.z = -side * slope;
+      cap.castShadow = true;
     }
-    mesh(hut, "box", 0xfce3b5, 0, 86, 39, 8, 7, 88);
+    mesh(hut, "box", snow ? 0xf3f8ff : 0xfce3b5, 0, peak + 3, length / 2, 8, 6, length + 4);
     mesh(home, "box", 0x8b614b, 58, 32, 20, 5, 61, 5);
     mesh(home, "box", color, 68, 55, 20, 21, 16, 4);
     const lantern = mesh(home, "box", 0xffdb87, 35, 16, 18, 10, 16, 10, true);
     lantern.rotation.y = .35;
     const parcels = new T.Group();
-    parcels.position.set(0, 8, 42); home.add(parcels);
+    parcels.position.set(0, 8, 27); home.add(parcels);
     const sign = label(home, 109);
     return { group: home, label: sign, parcels, count: "" };
   }
@@ -203,8 +213,29 @@ export function createGift3D(parent: HTMLElement) {
     return { group: g, body, label: label(g, 119), cargo, feet, load: "", shield, dust };
   }
   let built = false;
+  let campPads: { x: number; z: number; level: number }[] = [];
+  function nearestCamp(x: number, z: number) {
+    let closest: (typeof campPads)[number] | undefined, distance = Infinity;
+    for (const pad of campPads) {
+      const d = Math.hypot(x - pad.x, z - pad.z);
+      if (d >= distance) continue;
+      closest = pad;
+      distance = d;
+    }
+    return { closest, distance };
+  }
+  function landHeight(field: GiftState, x: number, z: number) {
+    const height = terrainHeight(field, x, z);
+    const { closest, distance } = nearestCamp(x, z);
+    return closest ? T.MathUtils.lerp(closest.level, height, T.MathUtils.smoothstep(distance, 87, 115)) : height;
+  }
   function build(w: World, field: GiftState) {
     const theme = giftVenue(field.map), snow = field.map === "christmas";
+    campPads = w.players.map(p => {
+      const { x, y: z } = field.runners[p.id].base;
+      return { x, z, level: terrainHeight(field, x, z) };
+    });
+    scene.fog?.color.set(theme.shade);
     const landWidth = field.width * 2 + (snow ? 220 : 145);
     const landDepth = field.height * 2 + (snow ? 220 : 147);
     const land = new T.PlaneGeometry(landWidth, landDepth, 100, 68);
@@ -212,14 +243,18 @@ export function createGift3D(parent: HTMLElement) {
     const positions = land.attributes.position, tint: number[] = [], color = new T.Color(), base = new T.Color(theme.path);
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i), z = positions.getZ(i);
-      const y = terrainHeight(field, x, z);
+      const y = landHeight(field, x, z);
+      const distance = nearestCamp(x, z).distance;
       positions.setY(i, y);
       color.copy(base).lerp(new T.Color(theme.shade), T.MathUtils.clamp(.18 - y / 240 + .06 * Math.cos(x / 30 + z / 39), .025, .47));
+      if (distance < 116) color.lerp(new T.Color(snow ? "#9daec4" : theme.ground), .25 * (1 - T.MathUtils.smoothstep(distance, 78, 116)));
       tint.push(color.r, color.g, color.b);
     }
     land.setAttribute("color", new T.Float32BufferAttribute(tint, 3));
     land.computeVertexNormals();
-    staticWorld.add(new T.Mesh(land, new T.MeshLambertMaterial({ vertexColors: true })));
+    const surface = new T.Mesh(land, new T.MeshLambertMaterial({ vertexColors: true }));
+    surface.receiveShadow = true;
+    staticWorld.add(surface);
     mesh(staticWorld, "box", theme.shade, 0, -56, 0, 2800, 30, 1870);
 
     let seed = 901;
@@ -269,6 +304,7 @@ export function createGift3D(parent: HTMLElement) {
         const x = side * (143 + lane * 32 + Math.sin(z / 89) * 29 + next() * 13);
         const rockZ = z + (lane % 2) * 13;
         const angle = next();
+        if (nearestCamp(x, rockZ).distance < 106) continue;
         if (snow) {
           const { high } = snowFootprint(field, x, rockZ, 11, 12);
           const height = 9 + (lane === 0 ? 8 : 1) + Math.cos(z / 48) * 3;
@@ -282,7 +318,7 @@ export function createGift3D(parent: HTMLElement) {
       const side = i % 2 ? 1 : -1, east = i % 3 === 0;
       const x = east ? side * (field.width + 27 + next() * 61) : (next() * 2 - 1) * field.width;
       const z = east ? (next() * 2 - 1) * field.height : side * (field.height + 32 + next() * 65);
-      if (snow && Math.abs(x) < 96) continue;
+      if ((snow && Math.abs(x) < 96) || nearestCamp(x, z).distance < 125) continue;
       const y = terrainHeight(field, x, z), scale = 48 + next() * 74;
       const ground = snow ? snowFootprint(field, x, z, 9, 9) : { low: y, high: y };
       const crownY = snow ? ground.high + 7 : y;
@@ -298,7 +334,8 @@ export function createGift3D(parent: HTMLElement) {
       }
     }
     for (const side of [-1, 1]) for (const offset of [-.72, .06, .76]) {
-      const x = side * (field.width + 10), z = field.height * offset, y = terrainHeight(field, x, z);
+      const x = side * (field.width + 10), z = field.height * offset, y = landHeight(field, x, z);
+      if (nearestCamp(x, z).distance < 112) continue;
       shadow(staticWorld, x, y + 3, z, 138, 118);
       mesh(staticWorld, "box", 0x795649, x, y + 40, z, 9, 83, 9);
       mesh(staticWorld, "box", 0x704d46, x - side * 16, y + 79, z, 38, 8, 8);
@@ -310,6 +347,7 @@ export function createGift3D(parent: HTMLElement) {
     if (!snow) for (const side of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
         const x = side * (field.width * .48 + i * 49), z = side * (field.height + 20), y = terrainHeight(field, x, z);
+        if (nearestCamp(x, z).distance < 115) continue;
         if (field.map === "birthday" || field.map === "candy") {
           mesh(staticWorld, "cylinder", theme.shade, x, y + 12, z, 37, 24, 36);
           mesh(staticWorld, "cylinder", theme.path, x, y + 30, z, 34, 17, 34);
@@ -327,6 +365,7 @@ export function createGift3D(parent: HTMLElement) {
     }
     if (snow) for (const side of [-1, 1]) {
       const x = side * field.width * .65, z = -side * field.height * .68, y = terrainHeight(field, x, z);
+      if (nearestCamp(x, z).distance < 115) continue;
       shadow(staticWorld, x + 12, y + 3, z + 7, 85, 59);
       mesh(staticWorld, "sphere", 0xe1f2ff, x, y + 24, z, 25, 27, 25);
       mesh(staticWorld, "sphere", 0xeef4ff, x, y + 54, z, 20, 20, 20);
@@ -355,17 +394,21 @@ export function createGift3D(parent: HTMLElement) {
     }
     for (const p of w.players) {
       const { base } = field.runners[p.id];
-      const footprint = snow ? snowFootprint(field, base.x, base.y, 79, 79) : undefined;
-      const y = footprint ? footprint.high + 3 : terrainHeight(field, base.x, base.y);
-      stations.set(p.id, tent(base.x, base.y, colors[p.id % colors.length], y, footprint?.low));
+      const y = landHeight(field, base.x, base.y);
+      stations.set(p.id, tent(base.x, base.y, colors[p.id % colors.length], y, snow));
       players.set(p.id, animal(p.id, p.avatar ?? p.id));
     }
+    renderer.shadowMap.needsUpdate = true;
     built = true;
   }
-  const groundY = (s: GiftState, x: number, z: number) =>
-    s.map === "christmas" && Math.abs(x) < 91 && Math.abs(Math.abs(z) - s.height * .48) < 49
-      ? Math.max(terrainHeight(s, x, z), 13 + (1 - (x / 96) ** 2) * 10)
-      : terrainHeight(s, x, z);
+  function groundY(s: GiftState, x: number, z: number) {
+    const height = landHeight(s, x, z);
+    const { closest, distance } = nearestCamp(x, z);
+    if (closest && distance < 79) return height + 7;
+    return s.map === "christmas" && Math.abs(x) < 91 && Math.abs(Math.abs(z) - s.height * .48) < 49
+      ? Math.max(height, 13 + (1 - (x / 96) ** 2) * 10)
+      : height;
+  }
   function refill(group: T.Group, list: readonly { kind: Kind }[], storage: boolean) {
     group.clear();
     list.forEach(({ kind }, i) => {
@@ -391,6 +434,8 @@ export function createGift3D(parent: HTMLElement) {
       const old = previous?.players.find(q => q.id === p.id) ?? p;
       const x = T.MathUtils.lerp(old.x, p.x, blend), z = T.MathUtils.lerp(old.y, p.y, blend);
       model.group.position.set(x, groundY(s, x, z), z);
+      // The camp badge already identifies its owner when they stand beside the tent.
+      model.label.sprite.visible = Math.hypot(x - runner.base.x, z - runner.base.y) >= 115;
       const running = Math.hypot(p.vx, p.vy) > 15;
       model.body.rotation.y = Math.atan2(p.fx, p.fy);
       model.body.rotation.z = runner.stun > w.t ? Math.sin(now / 42) * .33 : 0;
@@ -469,6 +514,7 @@ export function createGift3D(parent: HTMLElement) {
       const geo = new Set<T.BufferGeometry>(Object.values(shapes));
       const mats = new Set<T.Material>(materials.values());
       scene.traverse(o => {
+        if (o instanceof T.InstancedMesh) o.dispose();
         if (o instanceof T.Mesh) { geo.add(o.geometry); mats.add(o.material); }
         if (o instanceof T.Sprite) { o.material.map?.dispose(); mats.add(o.material); }
       });

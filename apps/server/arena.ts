@@ -1,3 +1,4 @@
+import { advanceBird, birdAction, birdLeaders, createBirdRound, regularRounds, type BirdMatch, type Entry } from "../../games/bird-count";
 import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { games, playableGameIds } from "../../packages/shared/registry";
@@ -50,6 +51,7 @@ import {
 
 interface ArenaSocket {
   id: string;
+  request?: { socket: { localAddress?: string } };
   on(event: string, handler: (...args: unknown[]) => void): unknown;
   emit(event: string, payload: unknown): unknown;
   join(room: string): unknown;
@@ -96,6 +98,7 @@ export function createArena(
     giftItemDown?: boolean;
   }
   interface Room {
+    bird?: BirdMatch;
     pingChanged?: boolean;
     view: RoomView;
     host: string;
@@ -201,6 +204,7 @@ export function createArena(
     announce(r);
   }
   function leaveGame(r: Room) {
+    r.bird = r.view.bird = undefined;
     r.view.kitchenPractice = undefined;
     r.view.kitchenMap = undefined;
     r.view.kitchenMode = undefined;
@@ -267,7 +271,22 @@ export function createArena(
     r.view.count = 2;
     r.dealAt = Date.now() + 1400;
   }
+  function openBirdRound(r: Room, round: number, entries: Entry[], eligible: number[]) {
+    r.world = undefined;
+    r.view.round = round;
+    r.view.phase = "COUNTDOWN";
+    r.view.paused = false;
+    r.bird = createBirdRound(randomUUID(), round, entries, eligible,
+      () => randomInt(0x1000000) / 0x1000000, r.members.filter(m => m.bot).map(m => m.id));
+    r.view.bird = r.bird.view;
+    if (r.hostSocket) io.to(r.hostSocket).emit("birdFlock", r.bird.flock);
+  }
   function fresh(r: Room) {
+    if (r.view.game === "bird-count") {
+      const entries = r.bird?.view.entries ?? r.members.map(m => ({ id: m.id, points: 0, count: 0 }));
+      openBirdRound(r, r.bird?.view.round ?? 1, entries, r.bird?.view.eligible ?? entries.map(e => e.id));
+      return;
+    }
     const nextSkills = r.footballNextSkills;
     r.footballNextSkills = undefined;
     const v = r.view;
@@ -649,6 +668,19 @@ export function createArena(
         snapshot(room);
       }
     });
+    s.on("syncBirdFlock", () => {
+      if (room?.hostSocket === s.id && room.bird) s.emit("birdFlock", room.bird.flock);
+    });
+    const birdPacket = z.object({ key: z.string().uuid(), count: z.number().int().min(0).max(60), confirm: z.boolean() });
+    s.on("birdAction", raw => {
+      if (!room?.bird || room.view.paused || member?.socket !== s.id) return;
+      const packet = birdPacket.safeParse(raw);
+      if (!packet.success || packet.data.key !== room.bird.view.key) return;
+      if (birdAction(room.bird, member.id, packet.data.count, packet.data.confirm)) {
+        if (room.bird.view.stage === "reveal") room.view.phase = "ROUND_RESULT";
+        announce(room);
+      }
+    });
     s.on("cardAction", (raw) => {
       if (!room?.cards || room.view.phase !== "PLAYING" || room.view.paused || !member || member.socket !== s.id || !member.online) return;
       const action = cardActionSchema.safeParse(raw);
@@ -729,6 +761,21 @@ export function createArena(
         for (const id of Object.keys(next.party).map(Number)) next.party[id].weapon = previous.party[id]?.weapon ?? 0;
       }
       announce(r);
+    });
+    s.on("releaseControls", () => {
+      if (!room || !member || member.socket !== s.id) return;
+      member.input = neutral();
+      member.held = false;
+      member.footballSkillDown = false;
+      member.giftItemDown = false;
+      member.seen = -Infinity;
+      const footballer = room.world?.football?.players[member.id];
+      if (footballer) {
+        footballer.held = false;
+        footballer.charge = 0;
+      }
+      const fighter = room.world?.capture?.fighters[member.id];
+      if (fighter) fighter.charge = fighter.queued = undefined;
     });
     s.on("input", (raw) => {
       if (
@@ -892,6 +939,8 @@ export function createArena(
           if (v.phase !== "GAME_SELECTION") return;
           const c = config.safeParse(payload);
           if (!c.success) return problem(s, "Cấu hình không hợp lệ.");
+          if (c.data.queue.includes("bird-count") && c.data.queue.length !== 1)
+            return problem(s, "Bird Count là một trận riêng gồm 10 ván.");
           if (c.data.queue.some((id) => r.members.length > games[id].max))
             return problem(s, "Phòng vượt số ghế của một trò đã chọn.");
           Object.assign(v, c.data, {
@@ -904,6 +953,7 @@ export function createArena(
             round: 1,
             leg: 0,
           });
+          if (v.game === "bird-count") v.rounds = regularRounds;
           break;
         }
         case "cardConfigure": {
@@ -1041,6 +1091,7 @@ export function createArena(
         case "resume":
           if (!v.paused) return;
           v.paused = false;
+          if (r.bird) break;
           if (r.cards && r.cardPausedAt !== undefined) {
             const elapsed = Date.now() - r.cardPausedAt;
             if (r.cards.deadline) r.cards.deadline += elapsed;
@@ -1055,6 +1106,7 @@ export function createArena(
           break;
         case "next":
           if (v.phase !== "ROUND_RESULT") return;
+          if (r.bird) return;
           if (v.cardSettings) {
             v.round++;
             startCards(r, true);
@@ -1075,6 +1127,7 @@ export function createArena(
           break;
         case "rematch":
           if (v.phase !== "FINAL_RESULT") return;
+          r.bird = v.bird = undefined;
           if (v.cardSettings) {
             v.phase = "TUTORIAL";
             v.round = 1;
@@ -1192,7 +1245,38 @@ export function createArena(
             }
             announce(r);
           }
-          if (r.pingChanged && isPartyWaiting(v.phase)) announce(r);
+          if (isPartyWaiting(v.phase)) {
+            const now = Date.now();
+            for (const seat of r.members) {
+              if (seat.ping !== undefined && now - (seat.pingAt ?? 0) > 7000) {
+                seat.ping = undefined;
+                r.pingChanged = true;
+              }
+            }
+            if (r.pingChanged) announce(r);
+          }
+        }
+        if (r.bird) {
+          const match = r.bird;
+          if (!v.paused && match.view.stage !== "final") {
+            const previous = match.view.stage;
+            advanceBird(match, 1 / 60);
+            const bird = match.view;
+            if (bird.stage === "reveal" && bird.left <= 1e-6) {
+              const leaders = birdLeaders(bird.entries);
+              if (bird.round >= regularRounds && (leaders.length === 1 || (bird.round > regularRounds && bird.winner !== undefined))) {
+                bird.stage = "final";
+                v.phase = "FINAL_RESULT";
+              } else {
+                openBirdRound(r, bird.round + 1, bird.entries, bird.round >= regularRounds ? leaders : bird.eligible);
+              }
+              announce(r);
+            } else if (previous !== bird.stage || due(12)) {
+              v.phase = bird.stage === "ready" ? "COUNTDOWN" : bird.stage === "count" ? "PLAYING" : "ROUND_RESULT";
+              announce(r);
+            }
+          }
+          continue;
         }
         if (v.cardSettings) {
           if (r.cards && !v.paused && step % 6 === 0) {
@@ -1419,6 +1503,7 @@ export function createArena(
   }
   return {
     hasRoom: (code: string) => rooms.has(code),
+    roomUrl: (code: string) => rooms.get(code)?.view.url,
     hasRooms: () => rooms.size > 0,
     advance,
   };

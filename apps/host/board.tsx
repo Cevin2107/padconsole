@@ -16,14 +16,14 @@ import { SumoHud } from "../../games/sumo-battle/ui";
 import { TerritoryHud } from "../../games/color-rush/ui";
 import type { TileUpdate } from "../../games/color-rush/types";
 
-type Renderer = {
+export type Renderer = {
   snapshot(world: World): void;
   destroy(): void;
   tilePacket?(packet: TileUpdate): void;
 };
 type MountRenderer = (parent: HTMLElement) => Renderer | Promise<Renderer>;
 
-export async function loadRenderer(id: GameId): Promise<MountRenderer> {
+export async function loadRenderer(id: GameId, sync: () => void = () => { socket.emit("syncTiles"); }): Promise<MountRenderer> {
   switch (id) {
     case "animal-park":
       return (await import("../../games/animal-park/scene")).createParkRenderer;
@@ -40,14 +40,14 @@ export async function loadRenderer(id: GameId): Promise<MountRenderer> {
       return parent => createFootball3D(parent) ?? loadCanvas(id).then(mount => mount(parent));
     }
     default:
-      return loadCanvas(id);
+      return loadCanvas(id, sync);
   }
 }
 
-async function loadCanvas(id: GameId): Promise<MountRenderer> {
+async function loadCanvas(id: GameId, sync: () => void = () => { socket.emit("syncTiles"); }): Promise<MountRenderer> {
   const [graphics, sceneFactory] = await Promise.all([
     import("phaser"),
-    id === "color" ? import("../../games/color-rush/temple-scene").then(m => () => new m.TempleScene(() => socket.emit("syncTiles")))
+    id === "color" ? import("../../games/color-rush/temple-scene").then(m => () => new m.TempleScene(sync))
       : id === "gift-thief" ? import("../../games/gift-thief/scene").then(m => () => new m.GiftScene())
       : id === "bomb-tag" ? import("../../games/bomb-tag/scene").then(m => () => new m.BombTagScene())
       : id === "animal-kart" ? import("../../games/animal-kart/scene").then(m => () => new m.KartScene())

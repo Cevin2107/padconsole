@@ -1,3 +1,4 @@
+import type { BirdView } from "../../games/bird-count";
 import type { Territory, TerritoryResult } from "../../games/color-rush/types";
 import type { CardSettings, PublicCards } from "../cards/protocol";
 import type { ParkState } from "../../games/animal-park";
@@ -43,6 +44,7 @@ export const colors = [
 export const maps = ["Đảo nổi", "Sông băng", "Miệng núi lửa"] as const;
 export type MapName = (typeof maps)[number];
 export type GameId =
+  | "bird-count"
   | "sumo"
   | "bomb-tag"
   | "crown-capture"
@@ -65,6 +67,7 @@ export type GameId =
   | "zombie"
   | "dodge";
 export const supportsBots = (game: GameId) =>
+  game === "bird-count" ||
   game === "animal-park" ||
   game === "symbol-survival" || game === "crown-capture" || game === "gift-thief" ||
   game === "forklift-frenzy" || game === "animal-kitchen" || game === "zombie" ||
@@ -199,6 +202,7 @@ export type Phase =
 export const isPartyWaiting = (phase: Phase) =>
   phase === "LOBBY" || phase === "GAME_SELECTION" || phase === "TUTORIAL";
 export interface RoomView {
+  bird?: BirdView;
   captureMap?: string;
   captureResult?: ReturnType<typeof captureResults>;
   parkStart?: number;

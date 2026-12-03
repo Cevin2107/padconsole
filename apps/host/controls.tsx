@@ -187,7 +187,7 @@ export function HostControls({
             Tạm dừng
           </button>
         )}
-        {result && (
+        {result && room.game !== "bird-count" && (
           <button
             className="primary"
             onClick={() =>

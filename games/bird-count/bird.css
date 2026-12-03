@@ -1,0 +1,296 @@
+.bird-party,
+.bird-phone {
+  --ink: #f7f3d8;
+  --sub: #bfcdb4;
+  --line: #b9d59a35;
+  color: var(--ink);
+  background: #182b24;
+}
+.bird-party {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: clamp(10px, 2vw, 30px);
+  gap: 1.2vw;
+  overflow: hidden;
+}
+.bird-header {
+  display: grid;
+  grid-template-columns: 1fr 3fr 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.bird-header h1 {
+  font-size: clamp(19px, 3.1vw, 54px);
+  text-align: center;
+  margin: 0;
+  color: var(--ink);
+}
+.bird-header div {
+  display: grid;
+  gap: 3px;
+}
+.bird-header div span {
+  font-size: clamp(9px, 1.05vw, 17px);
+  color: var(--sub);
+}
+.bird-header div strong {
+  font-size: clamp(12px, 1.65vw, 27px);
+}
+.bird-time {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.bird-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8fr) minmax(0, 1fr);
+  gap: 1vw;
+  min-height: 0;
+}
+.bird-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 4px;
+  min-height: 0;
+}
+.bird-seat {
+  border-inline-start: 3px solid var(--seat);
+  padding: 5px 6px;
+  min-width: 0;
+  border-radius: 7px;
+  background: #243d31;
+  display: grid;
+  gap: 2px;
+}
+.bird-seat strong {
+  font-size: clamp(10px, 1.18vw, 22px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bird-seat b {
+  font-size: clamp(19px, 4.2vw, 66px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  animation: bird-tap 0.16s ease-out;
+}
+.bird-seat span {
+  font-size: clamp(8px, 1.02vw, 17px);
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.bird-seat[data-status="correct"] {
+  background: #376342;
+}
+.bird-seat[data-status="wrong"] {
+  background: #623936;
+}
+.bird-field {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: clamp(10px, 2vw, 27px);
+  overflow: hidden;
+  border: 1px solid #d7edad66;
+  background: radial-gradient(ellipse at 44% 25%, #cbdba1, #829e72);
+  box-shadow: inset 0 0 50px #2d4e4640;
+}
+.bird-meadow,
+.bird-meadow canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.bird-ready {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #284636;
+  font-size: clamp(72px, 18vw, 240px);
+  font-weight: 900;
+  text-shadow: 0 3px #fff6;
+}
+.bird-number {
+  position: absolute;
+  transform: translate(-50%, -70%);
+  background: #213028;
+  padding: 0.15em 0.4em;
+  border-radius: 1em;
+  color: white;
+  font-weight: 800;
+  font-size: clamp(9px, 1vw, 15px);
+  pointer-events: none;
+}
+.bird-results {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(88%, 370px);
+  background: #182b24f2;
+  border: 1px solid #b9d59a75;
+  border-radius: 16px;
+  padding: clamp(6px, 1.3vw, 22px);
+  box-shadow: 0 12px 30px #15291e70;
+}
+.bird-results h2 {
+  font-size: clamp(13px, 1.55vw, 24px);
+  margin: 0 0 0.35em;
+}
+.bird-results ol {
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.bird-results li {
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1.4em 1fr auto;
+  align-items: center;
+  gap: 5px;
+  padding: 0.23em 0.4em;
+  background: #c0ddad12;
+  border-radius: 5px;
+  font-size: clamp(9px, 1.13vw, 16px);
+}
+.bird-results li strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bird-result-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.bird-phone {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr minmax(145px, 40%);
+  padding: clamp(12px, 4vh, 32px) max(17px, env(safe-area-inset-right));
+  gap: 14px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.bird-readout {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(4px, 2vh, 12px);
+  border-inline-start: 4px solid var(--seat);
+  padding-inline-start: clamp(12px, 4vw, 36px);
+}
+.bird-readout p,
+.bird-readout span {
+  margin: 0;
+  color: var(--sub);
+}
+.bird-readout > b {
+  font-size: clamp(43px, 30vh, 148px);
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+  animation: bird-tap 0.16s ease-out;
+}
+.bird-buttons {
+  display: grid;
+  grid-template-rows: 1fr 2fr;
+  gap: 10px;
+  max-height: 100%;
+  padding-top: 38px;
+}
+.bird-buttons button {
+  width: 100%;
+  font-size: clamp(15px, 4vh, 32px);
+  background: #d3e698;
+  color: #1b3527;
+  touch-action: manipulation;
+}
+.bird-buttons button:first-child {
+  background: #435f4c;
+  color: #fff5d0;
+  border: 1px solid var(--line);
+}
+.bird-buttons button span {
+  display: block;
+  font-size: 0.64em;
+}
+.bird-buttons button b {
+  display: block;
+  font-size: 1.85em;
+  line-height: 1;
+}
+.bird-buttons button:active:enabled {
+  transform: scale(0.97);
+}
+.bird-demo .bird-party {
+  height: auto;
+  aspect-ratio: 16/9;
+  padding: 8px;
+}
+.bird-demo .bird-header h1 {
+  font-size: clamp(12px, 2vw, 25px);
+}
+.bird-demo .bird-seat b {
+  font-size: clamp(14px, 2.6vw, 30px);
+}
+.bird-demo .bird-header div strong {
+  font-size: 12px;
+}
+.bird-demo .bird-header div span {
+  font-size: 9px;
+}
+.bird-render-error {
+  margin: 16px;
+  color: #21352b;
+  position: relative;
+}
+.bird-party {
+  padding-bottom: max(56px, 4.5vw);
+}
+.bird-party[data-stage="reveal"] .bird-layout,
+.bird-party[data-stage="final"] .bird-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bird-party[data-stage="reveal"] .bird-side,
+.bird-party[data-stage="final"] .bird-side {
+  display: none;
+}
+.bird-party[data-stage="reveal"] .bird-field {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(180px, 1fr);
+  background: #20372c;
+}
+.bird-party[data-stage="reveal"] .bird-meadow {
+  position: relative;
+}
+.bird-party[data-stage="reveal"] .bird-results {
+  position: relative;
+  inset: auto;
+  transform: none;
+  width: auto;
+  align-self: center;
+  margin: clamp(5px, 1.3vw, 18px);
+}
+.bird-demo .bird-party {
+  padding-bottom: 8px;
+}
+@keyframes bird-tap {
+  from {
+    transform: scale(0.92);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bird-seat b,
+  .bird-readout > b {
+    animation: none;
+  }
+}

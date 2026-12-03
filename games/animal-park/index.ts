@@ -284,7 +284,7 @@ export function parkHud(w: World, id: number) {
 }
 export type ParkHud = ReturnType<typeof parkHud>;
 export const animalPark: Module = {
-  id: "animal-park", title: "Animal Park", icon: "animal-park", description: "Cùng nhảy, xếp chồng và đưa cả đội qua cổng.", action: "NHẢY", min: 2, max: 8, seconds: 1080,
+  id: "animal-park", title: "Animal Park", icon: "animal-park-icon", description: "Cùng nhảy, xếp chồng và đưa cả đội qua cổng.", action: "NHẢY", min: 2, max: 8, seconds: 1080,
   playerCollision: false, init: setupPark, move: (p: Body, input, w) => { w.park!.runners[p.id].input = input; }, update: updatePark,
   rank: (_p, w) => w.park!.cleared,
 };

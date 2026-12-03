@@ -31,8 +31,6 @@ test("Bomb Tag with a phone and a bot reaches results and rematches", async ({
     });
     if (await fullscreen.isVisible()) {
       await fullscreen.tap();
-      await phone.getByRole("dialog", { name: "Mở rộng tay cầm" })
-        .getByRole("button", { name: "Chạm để bật toàn màn hình" }).tap();
     }
     await expect(phone.locator(".stick")).toBeVisible();
     await expect(page.getByRole("button", { name: "Tạm dừng", exact: true })).toBeVisible();

@@ -15,7 +15,7 @@ export const soundtracks = {
   "animal-football": { title: "Undaunted", source: "USUAN1400025" },
   zombie: { title: "Epic Unease", source: "USUAN1100406" },
   "animal-kitchen": { title: "Carefree", source: "USUAN1400037" },
-} as const satisfies Record<PlayableGameId, { title: string; source: string }>;
+} as const satisfies Partial<Record<PlayableGameId, { title: string; source: string }>>;
 
 export const soundtrackSource = (isrc: string) =>
   "https://incompetech.com/music/royalty-free/index.html?isrc=" + isrc;

@@ -28,9 +28,6 @@ test("Golden Temple, Dash, host reload, timeout, scoring and rematch", async ({
     await phones[0]
       .getByRole("button", { name: "Bật toàn màn hình", exact: true })
       .tap();
-    await phones[0].getByRole("dialog", { name: "Mở rộng tay cầm" })
-      .getByRole("button", { name: "Chạm để bật toàn màn hình" })
-      .tap();
     await page.getByRole("button", { name: /Color Rush/ }).click();
     await page.getByLabel("Số hiệp mỗi trận").selectOption("1");
     await page.getByLabel("Thời gian Color Rush").selectOption("30");

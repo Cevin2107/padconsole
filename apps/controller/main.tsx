@@ -40,6 +40,7 @@ const MapVote = lazy(() => import("../../packages/shared/map-vote").then(m => ({
 const ParkPad = lazy(() => import("../../games/animal-park/ui").then(m => ({ default: m.ParkPad })));
 const CapturePad = lazy(() => import("../../games/crown-capture/ui").then(m => ({ default: m.CapturePad })));
 const SymbolPad = lazy(() => import("../../games/symbol-survival/ui").then(m => ({ default: m.SymbolPad })));
+const BirdPhone = lazy(() => import("../../games/bird-count/ui").then(m => ({ default: m.BirdPhone })));
 const GiftPad = lazy(() => import("../../games/gift-thief/ui").then(m => ({ default: m.GiftPad })));
 const KitchenPad = lazy(() => import("../../games/animal-kitchen/ui").then(m => ({ default: m.KitchenPad })));
 const ZombiePhone = lazy(() => import("../../games/zombie-survival/ui").then(m => ({ default: m.ZombiePhone })));
@@ -266,6 +267,8 @@ function App() {
   if (!r) return <JoinRoom hint={hint} online={online} error={error} exitNotice={exitNotice} />;
   const me = r.seats.find((p) => p.id === id);
   if (!me) return <main>Đang nhận ghế…</main>;
+  if (r.game === "bird-count" && r.bird && ["COUNTDOWN", "PLAYING", "ROUND_RESULT", "FINAL_RESULT"].includes(r.phase))
+    return <BirdPhone key={r.bird.key} room={r} me={me} online={online} />;
   if (r.phase === "FOOTBALL_TEAMS") return <main className="phone"><FootballTeamPad room={r} id={id} /></main>;
   if (r.phase === "FOOTBALL_MODE" || r.phase === "FOOTBALL_LINEUP") return <main className="phone waiting-phone"><section className="brief phone-state"><h1>{r.phase === "FOOTBALL_MODE" ? "Chủ phòng đang chọn chế độ" : "Đội hình đã sẵn sàng"}</h1><p>Animal Football · Phòng {r.code}</p></section></main>;
   if (r.phase === "MAP_VOTE") return <main className="phone map-vote-phone"><MapVote room={r} player={id} online={online} /></main>;
@@ -328,7 +331,7 @@ function App() {
           <span>{subtitle}</span>
         </div>}
         <Connection online={online}>
-          {online ? (ms ? ms + " ms" : "Đã kết nối") : "Đang kết nối lại"}
+          {online ? (ms === undefined ? "Đã kết nối" : ms + " ms") : "Đang kết nối lại"}
         </Connection>
         {!controllerActive && <ModeSwitch role="player" />}
       </header>
@@ -438,7 +441,7 @@ function App() {
     ? ["countdown", "battle"].includes(hud.zombie?.stage ?? "") && (hud.zombie?.state.hp ?? 100) > 0
     : hud.alive;
   const playing = arcade && online && !r.paused &&
-    (r.phase === "COUNTDOWN" || (r.phase === "PLAYING" && alive));
+    (r.phase === "COUNTDOWN" || (r.phase === "PLAYING" && (alive || r.game === "bird-count")));
   return <LandscapeController preparing={preparing} playing={playing}>{content()}</LandscapeController>;
 }
 class ControllerErrorBoundary extends React.Component<

@@ -49,7 +49,7 @@ export function useRoom(role: "host" | "player") {
     [exitNotice, setExitNotice] = useState(""),
     [lastCode, setLastCode] = useState(""),
     [online, setOnline] = useState(false),
-    [ms, setMs] = useState(0);
+    [ms, setMs] = useState<number>();
   const hint = new URLSearchParams(location.search).get("code") || "";
   useEffect(() => {
     function login() {
@@ -95,7 +95,7 @@ export function useRoom(role: "host" | "player") {
     }
     function off() {
       setOnline(false);
-      setMs(0);
+      setMs(undefined);
       setHand(undefined);
     }
     function roomLeft(message: string) {
@@ -112,7 +112,7 @@ export function useRoom(role: "host" | "player") {
         const connection = socket.id;
         socket.timeout(1800).volatile.emit("pingTime", (err: Error | null) => {
           if (!socket.connected || socket.id !== connection) return;
-          if (err) { setMs(0); return; }
+          if (err) { setMs(undefined); return; }
           const ping = Math.round(performance.now() - t);
           setMs(ping);
           if (role === "player") {

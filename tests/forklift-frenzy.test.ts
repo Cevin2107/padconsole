@@ -134,7 +134,7 @@ describe("Forklift Frenzy", () => {
       }
     }
     const w = match(3);
-    w.t = 30 - 1 / 60;
+    w.t = 90 - 1 / 60;
     tick(w, forkliftFrenzy, new Map());
     expect(w.forklift!.bays).toMatchObject(corners);
     expect(w.forklift!.bays.map((b) => b.id)).toEqual(
@@ -142,7 +142,7 @@ describe("Forklift Frenzy", () => {
     );
   });
 
-  it("scales central supply and eliminates one player after each 30-second round", () => {
+  it("scales central supply and eliminates one player after each 90-second round", () => {
     const w = match(4),
       s = w.forklift!;
     const [first, second, third, fourth] = w.players;
@@ -151,32 +151,32 @@ describe("Forklift Frenzy", () => {
       s.cargo.every((c) => Math.abs(c.x) <= 3.9 && Math.abs(c.y) < 3),
     ).toBe(true);
     expect(match(12).forklift!.cargo).toHaveLength(18);
-    expect(w.limit).toBe(90);
+    expect(w.limit).toBe(270);
     s.trucks[first.id].delivered = 3;
     s.trucks[first.id].totalDelivered = 3;
     s.trucks[second.id].delivered = 2;
     s.trucks[third.id].delivered = 1;
     fourth.score = 10; // Fewer deliveries takes precedence over cargo value.
-    w.t = 29;
+    w.t = 89;
     for (let i = 0; i < 59; i++) tick(w, forkliftFrenzy, new Map());
     expect(s.eliminated).toEqual([]);
     tick(w, forkliftFrenzy, new Map());
     expect(s.eliminated).toEqual([fourth.id]);
-    expect(s.roundEnd).toBe(60);
+    expect(s.roundEnd).toBe(180);
     expect(s.cargo).toHaveLength(5);
     expect(s.trucks[first.id].delivered).toBe(0);
     expect(s.trucks[first.id].totalDelivered).toBe(3);
 
     third.score = 2;
     s.trucks[first.id].delivered = 1;
-    w.t = 60 - 1 / 60;
+    w.t = 180 - 1 / 60;
     tick(w, forkliftFrenzy, new Map());
     expect(s.eliminated).toEqual([fourth.id, second.id]);
     expect(s.cargo).toHaveLength(3);
     expect(w.done).toBe(false);
 
     s.trucks[first.id].delivered = 1;
-    w.t = 90 - 1 / 60;
+    w.t = 270 - 1 / 60;
     tick(w, forkliftFrenzy, new Map());
     expect(w.done).toBe(true);
     expect(w.players.filter((p) => p.alive)).toEqual([first]);
