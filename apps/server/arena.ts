@@ -1,4 +1,4 @@
-import { advanceBird, birdAction, birdLeaders, createBirdRound, regularRounds, type BirdMatch, type Entry } from "../../games/bird-count";
+import { advanceBird, birdAction, birdLeaders, createBirdRound, finishBirdMatch, regularRounds, type BirdMatch, type Entry } from "../../games/bird-count";
 import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { games, playableGameIds } from "../../packages/shared/registry";
@@ -1264,7 +1264,7 @@ export function createArena(
             const bird = match.view;
             if (bird.stage === "reveal" && bird.left <= 1e-6) {
               const leaders = birdLeaders(bird.entries);
-              if (bird.round >= regularRounds && leaders.length === 1) {
+              if (finishBirdMatch(bird)) {
                 bird.stage = "final";
                 v.phase = "FINAL_RESULT";
               } else {

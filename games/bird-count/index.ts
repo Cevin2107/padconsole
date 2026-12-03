@@ -224,3 +224,12 @@ export function birdLeaders(entries: Entry[]) {
     .filter((e) => compareBirdStandings(e, top) === 0)
     .map((e) => e.id);
 }
+
+export function finishBirdMatch(view: BirdView) {
+  if (view.round < regularRounds) return false;
+  return (
+    view.round > regularRounds ||
+    view.entries.every((entry) => entry.points === 0) ||
+    birdLeaders(view.entries).length === 1
+  );
+}

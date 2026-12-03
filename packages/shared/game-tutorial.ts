@@ -10,7 +10,7 @@ const tutorials: Partial<
   "bird-count": {
     goal: "Đếm mọi chú chim trên đồng cỏ. Mỗi đáp án đúng ghi 1 điểm.",
     controls: ["COUNT cộng 1 cho mỗi chú chim.", "CONFIRM chốt ngay và khóa đáp án của bạn."],
-    format: "Ván kết thúc khi mọi người đã chốt. Chung cuộc xếp theo số ván đúng, rồi đến tổng thời gian của các ván đúng. Hòa cả hai thì chơi ván phụ.",
+    format: "Ván kết thúc khi mọi người đã chốt. Chung cuộc xếp theo số ván đúng rồi đến tổng thời gian của các ván đúng. Nhóm dẫn đầu có điểm và hòa cả hai chỉ chơi thêm một ván phụ.",
   },
   "symbol-survival": {
     goal: "Đứng trên ô đúng ký hiệu khi sàn sụp. Người trụ lại cuối cùng thắng.",

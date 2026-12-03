@@ -190,7 +190,12 @@ function Board({
             <section className="bird-results">
               <h2>
                 {stage === "final"
-                  ? name(ordered[0].id) + " chiến thắng"
+                  ? !ordered[0].points
+                    ? "Cả phòng chưa có đáp án đúng"
+                    : ordered[1] &&
+                        compareBirdStandings(ordered[0], ordered[1]) === 0
+                      ? "Đồng hạng nhất"
+                      : name(ordered[0].id) + " chiến thắng"
                   : view.winner === undefined
                     ? "Chưa có đáp án đúng"
                     : name(view.winner) + " đếm đúng đầu tiên"}

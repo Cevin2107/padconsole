@@ -110,7 +110,7 @@ for (const size of [1, 2, 4, 6, 8]) {
         }
         clients[0].emit("birdAction", {
           key: flock!.key,
-          count: flock!.birds.length,
+          count: size === 8 ? 0 : flock!.birds.length,
           confirm: true,
         });
         await expect
@@ -123,11 +123,9 @@ for (const size of [1, 2, 4, 6, 8]) {
         ).toBeVisible();
         await phone.getByRole("button", { name: /CONFIRM/ }).tap();
         await expect(
-          phone
-            .getByRole("status")
-            .filter({
-              hasText: size === 2 ? "Sai đáp án" : "Đã chốt · Chờ mọi người",
-            }),
+          phone.getByRole("status").filter({
+            hasText: size === 2 ? "Sai đáp án" : "Đã chốt · Chờ mọi người",
+          }),
         ).toBeVisible();
         for (const peer of clients.slice(1))
           peer.emit("birdAction", {
@@ -137,7 +135,7 @@ for (const size of [1, 2, 4, 6, 8]) {
           });
         await expect(page.locator(".bird-results li")).toHaveCount(size);
         expect(view?.bird?.entries.filter((e) => e.points === 1)).toHaveLength(
-          1,
+          size === 8 ? 0 : 1,
         );
         expect(leaked).toBe(false);
         if (size === 8)
@@ -148,9 +146,6 @@ for (const size of [1, 2, 4, 6, 8]) {
           page.getByText("Ván 2 / 10", { exact: true }),
         ).toBeVisible();
         if (size === 8) {
-          const firstWinner = view!.bird!.entries.find(
-            (entry) => entry.points === 1,
-          )!.id;
           for (let round = 2; round <= 10; round++) {
             await expect(
               page.getByText("Ván " + round + " / 10", { exact: true }),
@@ -161,10 +156,10 @@ for (const size of [1, 2, 4, 6, 8]) {
               await page.screenshot({
                 path: info.outputPath("bird-expert.png"),
               });
-            for (const [id, peer] of bySeat)
+            for (const peer of bySeat.values())
               peer.emit("birdAction", {
                 key: flock!.key,
-                count: id === firstWinner ? flock!.birds.length : 0,
+                count: 0,
                 confirm: true,
               });
             await phone.getByRole("button", { name: /CONFIRM/ }).tap();
@@ -176,8 +171,11 @@ for (const size of [1, 2, 4, 6, 8]) {
             page.getByRole("heading", { name: "Bảng xếp hạng chung cuộc" }),
           ).toBeVisible();
           await expect(page.locator(".bird-results li").first()).toContainText(
-            "10 đúng",
+            "0 đúng",
           );
+          await expect(
+            page.getByRole("heading", { name: "Cả phòng chưa có đáp án đúng" }),
+          ).toBeVisible();
           await page.screenshot({ path: info.outputPath("bird-final.png") });
           await page
             .getByRole("button", { name: "Chơi lại", exact: true })

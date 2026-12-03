@@ -5,11 +5,42 @@ import {
   birdLeaders,
   birdRanges,
   createBirdRound,
+  finishBirdMatch,
 } from "../games/bird-count";
 
 const seats = (size: number) =>
   Array.from({ length: size }, (_, id) => ({ id, count: 0, points: 0 }));
 describe("Bird Count", () => {
+  test.each([1, 10, 11])(
+    "all wrong still closes round %i after the last submission",
+    (round) => {
+      const match = createBirdRound(
+        "wrong",
+        round,
+        seats(2),
+        [0, 1],
+        () => 0.51,
+      );
+      advanceBird(match, 3);
+      expect(birdAction(match, 0, 1, true)).toBe(true);
+      expect(match.view.stage).toBe("count");
+      expect(birdAction(match, 1, 2, true)).toBe(true);
+      expect(match.view.stage).toBe("reveal");
+      expect(match.view.winner).toBeUndefined();
+      expect(match.view.ranks).toEqual([0, 1]);
+      expect(finishBirdMatch(match.view)).toBe(round >= 10);
+    },
+  );
+  test("a scoring tie allows exactly one extra round even if it has no correct answers", () => {
+    const entries = seats(2).map((e) => ({ ...e, points: 1 }));
+    const match = createBirdRound("tied", 10, entries, [0, 1], () => 0.51);
+    expect(finishBirdMatch(match.view)).toBe(false);
+    match.view.round++;
+    advanceBird(match, 3);
+    birdAction(match, 0, 0, true);
+    birdAction(match, 1, 0, true);
+    expect(finishBirdMatch(match.view)).toBe(true);
+  });
   test("bots count and submit through the same round logic", () => {
     const match = createBirdRound(
       "bots",
