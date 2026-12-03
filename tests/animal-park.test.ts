@@ -69,6 +69,7 @@ it("resets the whole party after a fall and waits intact for a reconnect", () =>
 
 it("requires enough weight and only moves a heavy box when enough players push", () => {
   const w = field(8, 2), plate = w.park!.level.plate!;
+  for (const p of w.players.slice(2)) p.x = plate.x - 50;
   for (const p of w.players.slice(0, 2)) p.x = plate.x + 30 + p.id * 45;
   tick(w, animalPark, new Map());
   expect(w.park!.gateOpen).toBe(false);
@@ -78,6 +79,7 @@ it("requires enough weight and only moves a heavy box when enough players push",
   setupPark(w, 3);
   const initial = w.park!.boxX!;
   const right = { ...neutral(), x: 1 };
+  for (const p of w.players.slice(3)) p.x = initial - 130;
   for (const p of w.players.slice(0, 3)) p.x = initial - 58;
   tick(w, animalPark, new Map([[0, right], [1, right]]));
   expect(w.park!.boxX).toBe(initial);
@@ -97,6 +99,48 @@ it("moves an attached rider and constrains the rope", () => {
   expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(s.level.rope! + 3);
 });
 
+it("lets the rope go slack, then transfers a pull to a stationary partner in an ordinary level", () => {
+  const w = field(2), [a, b] = w.players;
+  const left = { ...neutral(), x: -1 };
+  a.x = 395; b.x = 440;
+  for (let i = 0; i < 12; i++) tick(w, animalPark, new Map([[a.id, left]]));
+  expect(b.x).toBe(440);
+  for (let i = 0; i < 90; i++) tick(w, animalPark, new Map([[a.id, left]]));
+  expect(b.x).toBeLessThan(410);
+  expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThanOrEqual(w.park!.level.rope! + .1);
+  expect(a.y).toBe(705);
+  expect(b.y).toBe(705);
+});
+
+it("does not let one team member pull another through a locked gate", () => {
+  const w = field(2);
+  setupPark(w, 0, undefined, false, "town");
+  const gate = w.park!.level.gates![0];
+  const [a, b] = w.players;
+  a.x = gate.x - 20; b.x = gate.x + 380;
+  for (let i = 0; i < 30; i++) tick(w, animalPark, new Map([[b.id, { ...neutral(), x: 1 }]]));
+  expect(a.x).toBeLessThan(gate.x);
+  expect(b.x).toBeGreaterThan(gate.x);
+  expect(w.park!.signals.A).toBe(false);
+});
+
+it("keeps the bus docked until everyone boards, then records the crossing for every rider", () => {
+  const w = field(2);
+  setupPark(w, 2, undefined, false, "city");
+  const s = w.park!, deck = s.level.platforms[2];
+  const [a, b] = w.players;
+  Object.assign(a, { x: 621, y: deck.y });
+  Object.assign(b, { x: 500, y: 705 });
+  for (let i = 0; i < 40; i++) tick(w, animalPark, new Map());
+  expect(s.liftLoads[2]).toBe(1);
+  expect(slabs(s, w.t)[2].x).toBe(deck.x);
+  Object.assign(b, { x: 640, y: deck.y });
+  for (let i = 0; i < 170; i++) tick(w, animalPark, new Map());
+  expect(slabs(s, w.t)[2].x).toBeGreaterThan(deck.x + 230);
+  expect(s.runners[a.id].rides & 4).toBe(4);
+  expect(s.runners[b.id].rides & 4).toBe(4);
+});
+
 it("requires a teammate for the high key and all players for chapter completion", () => {
   const w = field(2, 1), [base, jumper] = w.players;
   const jump = { ...neutral(), action: true, shoot: true };
@@ -114,6 +158,7 @@ it("requires a teammate for the high key and all players for chapter completion"
   const s = w.park!;
   s.gateOpen = true;
   for (const key of s.keys) key.owner = jumper.id;
+  base.x = s.level.exit[0] - 130;
   Object.assign(jumper, { x: s.level.exit[0], y: s.level.exit[1] });
   tick(w, animalPark, new Map());
   expect(s.transition).toBeUndefined();
@@ -137,9 +182,9 @@ it.each([2, 8])("solves the town hold-and-release gate with %i real simulation i
   const w = field(count);
   setupPark(w, 0, undefined, false, "town");
   const s = w.park!;
-  driveTown(w, [451, ...Array(count - 1).fill(970)], 245);
+  driveTown(w, [707, ...Array(count - 1).fill(970)], 245);
   expect(s.signals.B).toBe(true);
-  expect(w.players[0].x).toBeLessThan(500);
+  expect(w.players[0].x).toBeLessThan(755);
   driveTown(w, Array(count).fill(1057), 165);
   expect(s.signals.A).toBe(false);
   expect(w.players.every(p => p.x > 900)).toBe(true);
@@ -155,10 +200,10 @@ it.each([2, 8])("crosses the temporary town bridge with %i players without aband
   const s = w.park!;
   const holders = s.level.switches![0].need;
   expect(slabs(s, 0)[2].disabled).toBe(true);
-  const staging = [...Array(holders).fill(476), ...Array(count - holders).fill(554)];
+  const staging = [...Array(holders).fill(555), ...Array(count - holders).fill(582)];
   driveTown(w, staging, 160);
   expect(s.signals.A).toBe(true);
-  driveTown(w, [...Array(holders).fill(476), ...Array(count - holders).fill(1095)], 225);
+  driveTown(w, [...Array(holders).fill(555), ...Array(count - holders).fill(1070)], 225);
   expect(s.signals.B).toBe(true);
   driveTown(w, Array(count).fill(1180), 220);
   expect(s.signals.A).toBe(false);
@@ -216,14 +261,21 @@ it.each([2, 8])("splits an overloaded city elevator and carries the correct load
   expect(raised.y).toBeLessThan(480);
   expect(w.players[0].y).toBeCloseTo(raised.y);
   expect(w.players[count - 1].y).toBe(705);
+  expect(s.runners[0].rides).not.toBe(0);
+  expect(s.runners[count - 1].rides).toBe(0);
+  s.keys[0].owner = 0;
+  const [x, y] = s.level.exit;
+  for (const p of w.players) Object.assign(p, { x, y });
+  tick(w, animalPark, new Map());
+  expect(s.door).toBe(false);
 });
 
 it("spawns distinct teams and requires both teams to signal before opening the city exit", () => {
   const w = field(8);
   setupPark(w, 3, undefined, false, "city");
   const s = w.park!;
-  expect(w.players.filter(p => p.x < 500)).toHaveLength(4);
-  expect(w.players.filter(p => p.x > 1100)).toHaveLength(4);
+  expect(w.players.filter(p => p.x < 800)).toHaveLength(4);
+  expect(w.players.filter(p => p.x > 800)).toHaveLength(4);
   const [a, b] = s.level.switches!;
   Object.assign(w.players[0], { x: a.x + 25, y: a.y });
   tick(w, animalPark, new Map());
@@ -234,3 +286,51 @@ it("spawns distinct teams and requires both teams to signal before opening the c
   expect(s.door).toBe(false);
 });
 
+
+it.each([2, 4, 8])("playtest: traffic can be stopped and the last player can leave the switch (%i players)", count => {
+  const w = field(count);
+  setupPark(w, 1, undefined, false, "city");
+  const s = w.park!;
+  driveTown(w, [523, ...Array(count - 1).fill(928)], 290);
+  expect(s.transition).toBeUndefined();
+  expect(s.signals.B).toBe(true);
+  expect(w.players[0].x).toBeLessThan(565);
+  driveTown(w, Array(count).fill(1100), 180);
+  expect(s.signals.A).toBe(false);
+  expect(s.signals.B).toBe(true);
+  expect(w.players.every(p => p.x > 1000)).toBe(true);
+});
+
+it("playtest: the delivery cannot be completed by jumping away from an undocked crate", () => {
+  const w = field(2, 3), s = w.park!;
+  driveTown(w, [870, 870], 275);
+  expect(s.boxX).toBeGreaterThan(880);
+  driveTown(w, [929, 929], 60, [0, 1]);
+  expect(w.players.every(p => Math.abs(p.y - 644) < 2)).toBe(true);
+  driveTown(w, [925, 925], 10);
+  driveTown(w, [1045, 1045], 60, [0, 1]);
+  expect(w.players.every(p => Math.abs(p.y - 574) < 2)).toBe(true);
+  driveTown(w, [1130, 1130], 45);
+  expect(s.keys[0].owner).toBeDefined();
+  const [x, y] = s.level.exit;
+  s.boxX = 850;
+  for (const p of w.players) Object.assign(p, { x, y });
+  tick(w, animalPark, new Map());
+  expect(s.door).toBe(false);
+});
+
+it("playtest: staggered arrivals share an elevator trip instead of getting left behind", () => {
+  const w = field(4);
+  setupPark(w, 0, undefined, false, "city");
+  const s = w.park!, deck = s.level.platforms[1];
+  const [a, b] = w.players;
+  Object.assign(a, { x: 536, y: deck.y });
+  for (let i = 0; i < 34; i++) tick(w, animalPark, new Map());
+  expect(s.liftLoads[1]).toBe(1);
+  expect(slabs(s, w.t)[1].y).toBe(deck.y);
+  Object.assign(b, { x: 570, y: deck.y });
+  for (let i = 0; i < 170; i++) tick(w, animalPark, new Map());
+  expect(s.liftLoads[1]).toBe(2);
+  expect(s.runners[a.id].rides & 2).toBe(2);
+  expect(s.runners[b.id].rides & 2).toBe(2);
+});

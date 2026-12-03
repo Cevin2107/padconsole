@@ -66,7 +66,15 @@ test(`Animal Park runs ${chapter} with eight seats`, async ({ page, browser, bas
     await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [r, j] });
     await expect.poll(() => world?.players[0].y ?? 705).toBeLessThan(665);
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    if (chapter === "city") return;
+    if (chapter === "city") {
+      await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [r] });
+      await expect.poll(() => world?.players[0].x ?? 0, { intervals: [25] }).toBeGreaterThan(515);
+      await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect.poll(() => world?.park?.liftLoads[1]).toBe(1);
+      await expect.poll(() => world?.players[0].y ?? 705).toBeLessThan(545);
+      await shot(page, "05-thang-may-dang-nang");
+      return;
+    }
     await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [r] });
     await expect(page.getByText("Cùng thử lại!", { exact: true })).toBeVisible();
     await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -87,8 +95,11 @@ test("Animal Park advances a player and a manually added cooperative bot", async
   test.setTimeout(60000);
   const phone = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true });
   let world: World | undefined;
+  let firstKey: number | undefined;
   page.on("websocket", ws => ws.on("framereceived", ({ payload }) => {
-    if (typeof payload === "string" && payload.startsWith('42["world",')) world = JSON.parse(payload.slice(2))[1];
+    if (typeof payload !== "string" || !payload.startsWith('42["world",')) return;
+    world = JSON.parse(payload.slice(2))[1] as World;
+    if (world.park?.index === 0) firstKey ??= world.park.keys[0]?.owner;
   }));
   try {
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -115,8 +126,6 @@ test("Animal Park advances a player and a manually added cooperative bot", async
     await expect(page.locator(".chip")).toHaveCount(2);
     await page.getByRole("button", { name: "Bắt đầu", exact: true }).click();
     await expect.poll(() => world?.players.filter(p => p.bot).length).toBe(1);
-    await expect.poll(() => world?.park?.keys[0].owner, { timeout: 20000 }).toBe(1);
-    await page.screenshot({ path: info.outputPath("bot-nhat-chia-khoa.png") });
     const controls = await phone.context().newCDPSession(phone);
     const right = (await phone.getByRole("button", { name: "Sang phải" }).boundingBox())!;
     const jump = (await phone.getByRole("button", { name: "NHẢY", exact: true }).boundingBox())!;
@@ -125,8 +134,10 @@ test("Animal Park advances a player and a manually added cooperative bot", async
     await controls.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
     await expect.poll(() => world?.players[0].x ?? 0, { intervals: [20] }).toBeGreaterThan(584);
     await controls.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a, b] });
-    await expect.poll(() => world?.players[0].x ?? 0, { timeout: 12000 }).toBeGreaterThan(1390);
+    await expect.poll(() => world?.park?.cleared, { timeout: 12000 }).toBe(1);
     await controls.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    expect(firstKey).toBe(1);
+    await page.screenshot({ path: info.outputPath("bot-nhat-chia-khoa.png") });
     await expect.poll(() => world?.park?.index, { timeout: 10000 }).toBe(1);
     await expect(phone.locator(".park-pad-status")).toContainText("Vai kề vai");
   } finally {

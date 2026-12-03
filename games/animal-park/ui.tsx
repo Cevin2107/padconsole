@@ -43,9 +43,13 @@ export function ParkParty({ world }: { world?: World }) {
   if (!world || !state) return null;
   const chapter = parkWorld(state.world);
   const ready = world.players.filter(p => state.runners[p.id].inDoor).length;
+  const rides = state.level.platforms.reduce((mask, platform, i) => platform.requiredRide ? mask | (1 << i) : mask, 0);
+  const transported = world.players.filter(p => (state.runners[p.id].rides & rides) === rides).length;
   return <div className="park-hud">
     <header><span>{chapter.title.toLocaleUpperCase("vi-VN")} · {state.index + 1}/{chapter.levels.length}</span><strong>{state.level.title}</strong></header>
-    <div className="park-objectives"><b>Chìa khóa {state.keys.filter(k => k.owner !== undefined).length}/{state.keys.length}</b><span>Ở cổng {ready}/{world.players.length}</span></div>
+    <div className="park-objectives"><b>Chìa khóa {state.keys.filter(k => k.owner !== undefined).length}/{state.keys.length}</b>
+      {rides !== 0 && <span>Đã đi đủ tuyến {transported}/{world.players.length}</span>}
+      <span>Ở cổng {ready}/{world.players.length}</span></div>
     <p className="park-hint">{state.level.hint}</p>
     {(state.transition || state.waiting) && <div className="park-banner" role="status">
       <strong>{state.waiting ? "Đang chờ đồng đội kết nối lại" : state.transition?.kind === "clear" ? "Cả đội vượt ải!" : "Cùng thử lại!"}</strong>

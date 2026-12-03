@@ -38,16 +38,18 @@ export function parkBot(w: World, p: Body): Input {
   const floors = platforms.filter(f => !f.disabled);
   const stand = floors.find(f => Math.abs(p.y - f.y) < 10 && p.x >= f.x - 14 && p.x <= f.x + f.w + 14);
   const usedLift = runner.support < -1 ? platforms[-runner.support - 2] : undefined;
-  const ride = platforms.find(f => !f.disabled && f.riders &&
+  const ride = platforms.find((f, i) => !f.disabled && (f.riders || f.requiredRide) &&
+    (!f.requiredRide || !(runner.rides & (1 << i))) &&
     (f.rise && y < p.y - 130 && f.x < x && p.x < f.x + f.w ||
      f.travel && x > f.x + f.w && p.x < f.x + f.w));
-  if (usedLift?.riders) {
+  if (usedLift?.riders || usedLift?.requiredRide) {
+    if (usedLift.requiredRide && !(runner.rides & (1 << (-runner.support - 2)))) return neutral();
     const forward = floors.filter(f => f !== usedLift && f.x > usedLift.x &&
       f.x - (usedLift.x + usedLift.w) < 125 && Math.abs(p.y - f.y) < 47);
     if (!forward.length) return neutral();
   } else if (ride) {
     // Wait for the deck to return, and queue outside if this trip already has enough riders.
-    const i = platforms.indexOf(ride), max = ride.riders!.max;
+    const max = ride.riders?.max ?? w.players.length;
     const queued = bots.filter(q => q.x <= ride.x + ride.w && !s.runners[q.id].inDoor);
     const beforeMe = Math.max(0, queued.indexOf(p));
     const canBoard = Math.abs(p.y - ride.y) < 36 && beforeMe < max;

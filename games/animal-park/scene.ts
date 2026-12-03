@@ -162,6 +162,10 @@ export function createParkRenderer(parent: HTMLElement) {
         for (let y = 500; y < plate.y; y += 30) box(plate.gate - 14, y, 28, 7, 2, "#a1d1a1");
       }
     }
+    if (s.level.box?.dock !== undefined) {
+      const { dock, y } = s.level.box;
+      box(dock - 39, y - 7, 78, 9, 3, Math.abs(s.boxX! - dock) <= 25 ? "#78c083" : "#efc169");
+    }
     if (s.boxX !== undefined && s.boxY !== undefined) {
       box(s.boxX - 36, s.boxY - 61, 72, 61, 10, "#a46c47");
       box(s.boxX - 31, s.boxY - 58, 62, 46, 7, "#dda976");
@@ -191,8 +195,9 @@ export function createParkRenderer(parent: HTMLElement) {
     for (const [i, floor] of slabs(s, w.t).entries()) {
       if (!floor.riders) continue;
       const count = s.liftLoads[i] ?? 0;
-      text(count > floor.riders.max ? "QUÁ TẢI " + count + "/" + floor.riders.max :
-        (floor.rise ? "Thang máy " : "Bến xe ") + count + "/" + (floor.rise ? floor.riders.max : floor.riders.min),
+      const status = count > floor.riders.max ? "QUÁ TẢI" : (s.liftClock[i] ?? 0) > 0 ? "ĐANG CHẠY" :
+        count < floor.riders.min ? "CHỜ ĐỦ NGƯỜI" : s.liftReadyAt?.[i] !== undefined ? "ĐANG ĐÓN THÊM" : "SẴN SÀNG";
+      text(status + " · " + count + "/" + floor.riders.min + "–" + floor.riders.max,
         floor.x + floor.w / 2, floor.y + 50, 18, count > floor.riders.max ? "#7a3539" : "#344054");
     }
     for (const car of parkTraffic(s, w.t)) {
