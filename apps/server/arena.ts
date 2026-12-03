@@ -978,7 +978,7 @@ export function createArena(
           break;
         case "start":
           if (v.phase !== "TUTORIAL") return;
-          if (v.game === "animal-park" && !v.cardSettings && r.members.length === 1 &&
+          if ((v.game === "animal-park" || v.game === "bird-count") && !v.cardSettings && r.members.length === 1 &&
             r.members[0].online && r.members[0].ready && !r.members[0].bot) {
             addRoomBot(r);
             announce(r);
@@ -1264,7 +1264,7 @@ export function createArena(
             const bird = match.view;
             if (bird.stage === "reveal" && bird.left <= 1e-6) {
               const leaders = birdLeaders(bird.entries);
-              if (bird.round >= regularRounds && (leaders.length === 1 || (bird.round > regularRounds && bird.winner !== undefined))) {
+              if (bird.round >= regularRounds && leaders.length === 1) {
                 bird.stage = "final";
                 v.phase = "FINAL_RESULT";
               } else {

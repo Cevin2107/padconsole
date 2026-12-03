@@ -3,6 +3,7 @@ import { socket } from "../../packages/shared/client";
 import { colors, type RoomView, type Seat } from "../../packages/shared/model";
 import {
   advanceBird,
+  compareBirdStandings,
   createBirdRound,
   regularRounds,
   type BirdView,
@@ -102,7 +103,7 @@ function Board({
     seats.find((p) => p.id === id)?.name ?? "Ghế " + (id + 1);
   const ordered =
     stage === "final"
-      ? [...view.entries].sort((a, b) => b.points - a.points)
+      ? [...view.entries].sort(compareBirdStandings)
       : view.ranks.map((id) => view.entries.find((e) => e.id === id)!);
   const players = view.entries.filter((e) => view.eligible.includes(e.id));
   const split = Math.ceil(players.length / 2);
@@ -122,7 +123,9 @@ function Board({
           <span>
             {seconds(e.at ?? view.elapsed)}
             {e.correct === undefined
-              ? ""
+              ? e.at === undefined
+                ? ""
+                : " · Đã chốt"
               : e.correct
                 ? " · ✓ Đúng"
                 : " · × Sai"}
@@ -150,7 +153,7 @@ function Board({
         <div className="bird-time">
           <span>
             {stage === "count"
-              ? "Còn lại"
+              ? "Đã chốt"
               : stage === "reveal"
                 ? "Ván tiếp theo"
                 : "Thời gian"}
@@ -160,7 +163,11 @@ function Board({
               ? "Tạm dừng"
               : stage === "final"
                 ? "Kết thúc"
-                : Math.ceil(view.left) + "s"}
+                : stage === "count"
+                  ? players.filter((e) => e.at !== undefined).length +
+                    "/" +
+                    players.length
+                  : Math.ceil(view.left) + "s"}
           </strong>
         </div>
       </header>
@@ -193,13 +200,19 @@ function Board({
                   <li key={item.id}>
                     <span>
                       {stage === "final"
-                        ? ordered.findIndex((e) => e.points === item.points) + 1
+                        ? ordered.findIndex(
+                            (e) => compareBirdStandings(e, item) === 0,
+                          ) + 1
                         : i + 1}
                     </span>
                     <strong>{name(item.id)}</strong>
                     <span>
                       {stage === "final"
-                        ? item.points + " điểm"
+                        ? item.points +
+                          " đúng" +
+                          (item.points
+                            ? " · " + seconds((item.correctTicks ?? 0) / 60)
+                            : "")
                         : item.at === undefined
                           ? "Chưa chốt"
                           : item.count +
@@ -339,13 +352,15 @@ export function BirdPhone({
           ? "✓ Chính xác"
           : entry?.correct === false
             ? "× Sai đáp án"
-            : view.stage === "ready"
-              ? "Nhìn lên màn Party"
-              : view.stage === "count"
-                ? confirming
-                  ? "Đang chốt…"
-                  : "Đếm từng chú chim"
-                : "Đã kết thúc ván";
+            : entry?.at !== undefined
+              ? "Đã chốt · Chờ mọi người"
+              : view.stage === "ready"
+                ? "Nhìn lên màn Party"
+                : view.stage === "count"
+                  ? confirming
+                    ? "Đang chốt…"
+                    : "Đếm từng chú chim"
+                  : "Đã kết thúc ván";
   return (
     <main
       className="bird-phone"

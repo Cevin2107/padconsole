@@ -34,6 +34,7 @@ export type Entry = {
   id: number;
   count: number;
   points: number;
+  correctTicks?: number;
   at?: number;
   correct?: boolean;
 };
@@ -125,21 +126,25 @@ export function createBirdRound(
       stage: "ready",
       left: 3,
       elapsed: 0,
-      entries: entries.map(({ id, points }) => ({ id, points, count: 0 })),
+      entries: entries.map(({ id, points, correctTicks }) => ({
+        id,
+        points,
+        correctTicks,
+        count: 0,
+      })),
       ranks: [],
       eligible,
     },
   };
 }
 
-export function rankBirdRound(entries: Entry[], answer: number) {
+export function rankBirdRound(entries: Entry[]) {
   return entries
     .slice()
     .sort(
       (a, b) =>
         Number(!!b.correct) - Number(!!a.correct) ||
         Number(b.at !== undefined) - Number(a.at !== undefined) ||
-        Math.abs(a.count - answer) - Math.abs(b.count - answer) ||
         (a.at ?? Infinity) - (b.at ?? Infinity) ||
         a.id - b.id,
     )
@@ -149,10 +154,18 @@ export function rankBirdRound(entries: Entry[], answer: number) {
 function reveal(match: BirdMatch) {
   const v = match.view;
   v.answer = match.flock.birds.length;
-  v.ranks = rankBirdRound(
-    v.entries.filter((e) => v.eligible.includes(e.id)),
-    v.answer,
-  );
+  const eligible = v.entries.filter((e) => v.eligible.includes(e.id));
+  for (const entry of eligible) {
+    if (entry.at === undefined) continue;
+    entry.correct = entry.count === v.answer;
+    if (entry.correct) {
+      entry.points++;
+      entry.correctTicks =
+        (entry.correctTicks ?? 0) + Math.round(entry.at * 60);
+    }
+  }
+  v.ranks = rankBirdRound(eligible);
+  v.winner = eligible.find((e) => e.id === v.ranks[0] && e.correct)?.id;
   v.stage = "reveal";
   v.left = 3;
 }
@@ -179,15 +192,7 @@ export function birdAction(
   entry.count = count;
   if (!confirm) return true;
   entry.at = v.elapsed;
-  entry.correct = count === match.flock.birds.length;
-  if (entry.correct) {
-    entry.points++;
-    v.winner = id;
-  }
-  if (
-    entry.correct ||
-    v.entries.every((e) => !v.eligible.includes(e.id) || e.at !== undefined)
-  )
+  if (v.entries.every((e) => !v.eligible.includes(e.id) || e.at !== undefined))
     reveal(match);
   return true;
 }
@@ -198,13 +203,8 @@ export function advanceBird(match: BirdMatch, dt: number) {
   v.left = Math.max(0, v.left - dt);
   if (v.stage === "ready" && v.left <= 1e-6) {
     v.stage = "count";
-    v.left = birdCount.seconds;
   } else if (v.stage === "count") {
     v.elapsed += dt;
-    if (v.left <= 1e-6) {
-      reveal(match);
-      return;
-    }
     for (const [id, bot] of match.bots) {
       if (!v.eligible.includes(id)) continue;
       const count = Math.floor(bot.guess * Math.min(1, v.elapsed / bot.time));
@@ -214,7 +214,13 @@ export function advanceBird(match: BirdMatch, dt: number) {
   }
 }
 
+export function compareBirdStandings(a: Entry, b: Entry) {
+  return b.points - a.points || (a.correctTicks ?? 0) - (b.correctTicks ?? 0);
+}
+
 export function birdLeaders(entries: Entry[]) {
-  const top = Math.max(...entries.map((e) => e.points));
-  return entries.filter((e) => e.points === top).map((e) => e.id);
+  const [top] = [...entries].sort(compareBirdStandings);
+  return entries
+    .filter((e) => compareBirdStandings(e, top) === 0)
+    .map((e) => e.id);
 }

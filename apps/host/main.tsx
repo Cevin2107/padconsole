@@ -588,6 +588,7 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
     return <><InviteMenu room={r} floating /><Board r={r} /></>;
   const game = games[r.game],
     result = r.phase.endsWith("RESULT");
+  const canStartWithBot = r.game === "animal-park" || r.game === "bird-count";
   const tutorial = gameTutorial(r);
   return (
     <main className="host">
@@ -667,12 +668,12 @@ function HostScreen({ room: r, error, online }: { room?: RoomView; error: string
           {r.game === "animal-kitchen" && <KitchenModePicker room={r} command={cmd} />}
           <p className="ready-hint">
             {r.seats.filter((p) => p.ready && p.online).length}/{r.seats.length}{" "}
-            người sẵn sàng{r.seats.length < 2 && (r.game === "animal-park" && r.seats.length === 1 ? " · Tự thêm một bot khi bắt đầu" : " · Cần ít nhất 2 người")}
+            người sẵn sàng{r.seats.length < 2 && (canStartWithBot && r.seats.length === 1 ? " · Tự thêm một bot khi bắt đầu" : r.game === "bird-count" ? " · Kết nối ít nhất một tay cầm" : " · Cần ít nhất 2 người")}
           </p>
           <button
             className="primary"
             disabled={
-              r.seats.length < (r.game === "animal-park" ? 1 : 2) || r.seats.some((p) => !p.ready || !p.online)
+              r.seats.length < (canStartWithBot && !r.seats[0]?.bot ? 1 : 2) || r.seats.some((p) => !p.ready || !p.online)
             }
             onClick={() => cmd("start")}
           >

@@ -3,9 +3,11 @@ import { io, type Socket } from "socket.io-client";
 import type { RoomView } from "../packages/shared/model";
 import type { Flock } from "../games/bird-count";
 
-for (const size of [2, 4, 6, 8]) {
+for (const size of [1, 2, 4, 6, 8]) {
   test(
-    "Bird Count LAN with " + size + " seats",
+    size === 1
+      ? "Bird Count starts with one phone and a bot"
+      : "Bird Count LAN with " + size + " seats",
     async ({ browser, page, baseURL }, info) => {
       const clients: Socket[] = [];
       const bySeat = new Map<number, Socket>();
@@ -72,7 +74,9 @@ for (const size of [2, 4, 6, 8]) {
           ),
         );
         await page.getByRole("button", { name: "Chọn game" }).click();
-        await page.getByRole("button", { name: /Bird Count/ }).click();
+        const game = page.getByRole("button", { name: /Bird Count/ });
+        await game.click();
+        await expect(game).toHaveAttribute("aria-pressed", "true");
         await page.getByRole("button", { name: "Xem hướng dẫn" }).click();
         await page
           .getByRole("button", { name: "Bắt đầu", exact: true })
@@ -91,20 +95,44 @@ for (const size of [2, 4, 6, 8]) {
         await expect(
           page.locator(".bird-seat").filter({ hasText: "Mai" }).locator("b"),
         ).toHaveText("02");
+        if (size === 1) {
+          await expect(page.locator(".bird-seat")).toHaveCount(2);
+          await expect(
+            page.locator(".bird-seat").filter({ hasText: "Bot" }),
+          ).toBeVisible();
+          return;
+        }
         if (size === 8) {
           await page.screenshot({ path: info.outputPath("bird-party.png") });
           await phone.screenshot({
             path: info.outputPath("bird-controller.png"),
           });
         }
+        clients[0].emit("birdAction", {
+          key: flock!.key,
+          count: flock!.birds.length,
+          confirm: true,
+        });
+        await expect
+          .poll(() =>
+            view?.bird?.entries.some((entry) => entry.at !== undefined),
+          )
+          .toBe(true);
+        await expect(
+          page.getByRole("heading", { name: "Có bao nhiêu chú chim?" }),
+        ).toBeVisible();
         await phone.getByRole("button", { name: /CONFIRM/ }).tap();
         await expect(
-          phone.getByRole("status").filter({ hasText: "Sai đáp án" }),
+          phone
+            .getByRole("status")
+            .filter({
+              hasText: size === 2 ? "Sai đáp án" : "Đã chốt · Chờ mọi người",
+            }),
         ).toBeVisible();
-        for (const peer of clients)
+        for (const peer of clients.slice(1))
           peer.emit("birdAction", {
             key: flock!.key,
-            count: flock!.birds.length,
+            count: 0,
             confirm: true,
           });
         await expect(page.locator(".bird-results li")).toHaveCount(size);
@@ -123,13 +151,9 @@ for (const size of [2, 4, 6, 8]) {
           const firstWinner = view!.bird!.entries.find(
             (entry) => entry.points === 1,
           )!.id;
-          const opponent = [...bySeat.keys()].find((id) => id !== firstWinner)!;
-          for (let round = 2; round <= 11; round++) {
+          for (let round = 2; round <= 10; round++) {
             await expect(
-              page.getByText(
-                round > 10 ? "Ván phụ 1" : "Ván " + round + " / 10",
-                { exact: true },
-              ),
+              page.getByText("Ván " + round + " / 10", { exact: true }),
             ).toBeVisible();
             await expect.poll(() => view?.bird?.stage).toBe("count");
             await expect.poll(() => flock?.key).toBe(view!.bird!.key);
@@ -137,18 +161,13 @@ for (const size of [2, 4, 6, 8]) {
               await page.screenshot({
                 path: info.outputPath("bird-expert.png"),
               });
-            if (round === 11) {
-              expect(view?.bird?.eligible).toEqual(
-                expect.arrayContaining([firstWinner, opponent]),
-              );
-              expect(view?.bird?.eligible).toHaveLength(2);
-            }
-            const shooter = bySeat.get(round % 2 ? firstWinner : opponent)!;
-            shooter.emit("birdAction", {
-              key: flock!.key,
-              count: flock!.birds.length,
-              confirm: true,
-            });
+            for (const [id, peer] of bySeat)
+              peer.emit("birdAction", {
+                key: flock!.key,
+                count: id === firstWinner ? flock!.birds.length : 0,
+                confirm: true,
+              });
+            await phone.getByRole("button", { name: /CONFIRM/ }).tap();
             await expect(
               page.getByRole("heading", { name: /chú chim$/ }),
             ).toBeVisible();
@@ -157,7 +176,7 @@ for (const size of [2, 4, 6, 8]) {
             page.getByRole("heading", { name: "Bảng xếp hạng chung cuộc" }),
           ).toBeVisible();
           await expect(page.locator(".bird-results li").first()).toContainText(
-            "6 điểm",
+            "10 đúng",
           );
           await page.screenshot({ path: info.outputPath("bird-final.png") });
           await page
